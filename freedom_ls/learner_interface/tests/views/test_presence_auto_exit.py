@@ -360,7 +360,8 @@ def test_the_toast_after_an_exit_from_a_ruled_quiz_says_the_attempt_ended(
     )
 
     callout = _toasts(page)[0]
-    assert "Your attempt at Safety quiz has ended." in callout.text_content()
+    [ended] = callout.cssselect('[data-testid="exit-ended-attempt"]')
+    assert "Safety quiz" in ended.text_content()
 
 
 @pytest.mark.django_db
@@ -378,11 +379,9 @@ def test_the_toast_puts_the_ended_sentence_before_the_go_back_link(
     )
 
     callout = _toasts(page)[0]
-    text = " ".join(callout.text_content().split())
-    assert text.endswith(
-        "so we brought you back here. Your attempt at Safety quiz has ended. "
-        f"Go back to {course.title}"
-    )
+    markup = lxml.html.tostring(callout, encoding="unicode")
+    home = reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
+    assert markup.index("exit-ended-attempt") < markup.index(f'href="{home}"')
 
 
 @pytest.mark.django_db
@@ -399,10 +398,10 @@ def test_the_toast_after_an_exit_from_an_unruled_quiz_does_not_say_it_ended(
 
     callout = _toasts(page)[0]
     sitting.refresh_from_db()
-    assert ("has ended" in callout.text_content(), sitting.completed_time) == (
-        False,
-        None,
-    )
+    assert (
+        callout.cssselect('[data-testid="exit-ended-attempt"]'),
+        sitting.completed_time,
+    ) == ([], None)
 
 
 @pytest.mark.django_db
@@ -417,7 +416,7 @@ def test_an_exit_from_a_topic_leaves_the_toast_as_it_was(mock_site_context) -> N
     )
 
     callout = _toasts(page)[0]
-    assert "has ended" not in callout.text_content()
+    assert not callout.cssselect('[data-testid="exit-ended-attempt"]')
 
 
 @pytest.mark.django_db
@@ -434,10 +433,10 @@ def test_an_exit_from_a_ruled_quiz_with_no_open_sitting_still_records_the_exit(
         client.get(reverse("learner_interface:dashboard")).content
     )
     callout = _toasts(page)[0]
-    assert (AutoExit.objects.count(), "has ended" in callout.text_content()) == (
-        1,
-        False,
-    )
+    assert (
+        AutoExit.objects.count(),
+        callout.cssselect('[data-testid="exit-ended-attempt"]'),
+    ) == (1, [])
 
 
 @pytest.mark.django_db

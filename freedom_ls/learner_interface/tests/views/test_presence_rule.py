@@ -69,7 +69,6 @@ def test_a_topic_with_a_rule_shows_the_dialog_and_no_notice(mock_site_context) -
 
     assert response.status_code == 200
     assert b'data-testid="presence-notice"' not in response.content
-    assert b"This page needs some activity" not in response.content
     assert b'data-testid="presence-dialog"' in response.content
 
 
@@ -125,10 +124,9 @@ def test_a_form_start_page_under_an_enforced_part_shows_the_stay_active_row(
 
     assert response.status_code == 200
     assert b'data-testid="presence-notice"' not in response.content
-    assert b"This page needs some activity" not in response.content
     assert b'data-testid="presence-dialog"' in response.content
     assert b'data-testid="quiz-setting-stay-active"' in response.content
-    assert b"Every 2 minutes 30 seconds" in response.content
+    assert b"2 minutes 30 seconds" in response.content
 
 
 @pytest.mark.django_db

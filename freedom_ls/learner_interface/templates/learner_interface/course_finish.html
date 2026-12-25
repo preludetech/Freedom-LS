@@ -20,7 +20,7 @@
                     <c-icon name="achievement" class="size-16 text-warning" />
                 </div>
 
-                <h1 class="mb-4">
+                <h1 class="mb-4" data-testid="course-finish-complete">
                     Congratulations!
                 </h1>
 
@@ -61,11 +61,11 @@
                             {% comment %}One width for every button, so the column lines up
                             whatever the label.{% endcomment %}
                             {% if item.is_retry %}
-                                <c-button href="{{ item.url }}" icon_left="retry" class="sm:w-40 justify-center">
+                                <c-button href="{{ item.url }}" icon_left="retry" class="sm:w-40 justify-center" data-testid="outstanding-action" data-action="retry">
                                     Retry quiz
                                 </c-button>
                             {% else %}
-                                <c-button href="{{ item.url }}" icon_left="next" class="sm:w-40 justify-center">
+                                <c-button href="{{ item.url }}" icon_left="next" class="sm:w-40 justify-center" data-testid="outstanding-action" data-action="{% if item.is_quiz %}start-quiz{% elif item.is_form %}start-form{% else %}open{% endif %}">
                                     {% if item.is_quiz %}Start quiz{% elif item.is_form %}Start form{% else %}Go to item{% endif %}
                                 </c-button>
                             {% endif %}
@@ -78,7 +78,7 @@
 
         <!-- Course Progress Summary -->
         {% if course_progress %}
-            <div class="mb-8 p-6 bg-surface border border-border rounded-lg shadow-sm">
+            <div class="mb-8 p-6 bg-surface border border-border rounded-lg shadow-sm" data-testid="course-summary">
                 <h2 class="mb-4">
                     Course Summary
                 </h2>
@@ -88,14 +88,14 @@
                     registration, so created_at would label the registration date as the
                     start date. Nullable, so the row is wrapped like Completed below.{% endcomment %}
                     {% if course_progress.started_at %}
-                        <div class="flex justify-between">
+                        <div class="flex justify-between" data-testid="finish-started-row">
                             <span class="font-medium">Started:</span>
                             <span><c-date :value="course_progress.started_at" /></span>
                         </div>
                     {% endif %}
                     {% comment %}No Completed row while the completion is withheld — it would render blank.{% endcomment %}
                     {% if course_progress.completed_time %}
-                        <div class="flex justify-between">
+                        <div class="flex justify-between" data-testid="finish-completed-row">
                             <span class="font-medium">Completed:</span>
                             <span><c-date :value="course_progress.completed_time" /></span>
                         </div>

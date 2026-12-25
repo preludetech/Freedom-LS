@@ -13,7 +13,7 @@ partial alone in place. Cancel returns to cancel_url, the item the learner came 
             <c-callout tone="error" tabindex="-1" autofocus>{{ form.non_field_errors.0 }}</c-callout>
         {% endif %}
         <p class="text-sm">While this course is paused you can't open its content. Your results stay visible. Your deadlines move by the time paused.</p>
-        <p class="text-sm">You have {{ self_pause.pauses_left }} of {{ self_pause.max_pauses }} pause{{ self_pause.max_pauses|pluralize }} left.{% if self_pause.max_pause_days %} Each pause can last up to {{ self_pause.max_pause_days }} day{{ self_pause.max_pause_days|pluralize }}.{% endif %}</p>
+        <p class="text-sm" data-testid="pauses-left">You have {{ self_pause.pauses_left }} of {{ self_pause.max_pauses }} pause{{ self_pause.max_pauses|pluralize }} left.{% if self_pause.max_pause_days %} <span data-testid="pause-max-length">Each pause can last up to {{ self_pause.max_pause_days }} day{{ self_pause.max_pause_days|pluralize }}.</span>{% endif %}</p>
         <div class="space-y-2">
             <label for="id_reason">Reason</label>
             <textarea name="reason"
@@ -39,14 +39,14 @@ partial alone in place. Cancel returns to cancel_url, the item the learner came 
                    value="{{ form.planned_resume_on.value|default_if_none:'' }}"
                    {% if form.planned_resume_on.errors %}aria-invalid="true"{% endif %}
                    aria-describedby="resume-help{% if form.planned_resume_on.errors %} resume-error{% endif %}">
-            <p id="resume-help" class="text-sm text-muted">{% if self_pause.latest_resume_on %}Leave this blank and the course resumes on <c-date :value="self_pause.latest_resume_on" />.{% else %}Leave this blank to stay paused until you resume.{% endif %}</p>
+            <p id="resume-help" class="text-sm text-muted" data-resumes="{% if self_pause.latest_resume_on %}on-date{% else %}manually{% endif %}">{% if self_pause.latest_resume_on %}Leave this blank and the course resumes on <c-date :value="self_pause.latest_resume_on" />.{% else %}Leave this blank to stay paused until you resume.{% endif %}</p>
             {% if form.planned_resume_on.errors %}
                 <p id="resume-error" class="text-error text-sm">{{ form.planned_resume_on.errors.0 }}</p>
             {% endif %}
         </div>
         <div class="flex items-center gap-3">
             <c-button type="submit">Pause course</c-button>
-            <c-button variant="secondary" href="{{ cancel_url }}">Cancel</c-button>
+            <c-button variant="secondary" href="{{ cancel_url }}" data-testid="pause-cancel">Cancel</c-button>
         </div>
     </form>
 </div>

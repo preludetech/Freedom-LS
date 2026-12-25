@@ -9,12 +9,15 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import cast
 
+import lxml.html
 import pytest
 import time_machine
 
+from django.contrib import messages
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages import get_messages
 from django.contrib.sites.models import Site
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -27,12 +30,14 @@ from freedom_ls.course_access.backends import (
     CourseAccessDecision,
     FreeOnlyCourseAccessBackend,
 )
+from freedom_ls.deadlines.actions import DeadlineActionCode
 from freedom_ls.deadlines.factories import (
     CoursePauseFactory,
     OrganisationDeadlineConfigFactory,
     SiteDeadlineConfigFactory,
 )
 from freedom_ls.deadlines.models import CoursePause
+from freedom_ls.deadlines.self_pause import used_up_message
 from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
@@ -112,7 +117,7 @@ class ContentWithheldBackend(FreeOnlyCourseAccessBackend):
 WITHHELD = override_settings(COURSE_ACCESS_BACKEND=f"{__name__}.ContentWithheldBackend")
 
 
-CONTROLS = ("Pause course", "course-pause-link", "Resume course", "course-pause-form")
+CONTROLS = ("course-pause-link", "course-resume-error", "course-pause-form")
 
 
 def _assert_no_pause_controls(html: str) -> None:
@@ -144,7 +149,7 @@ class TestCourseDetailHasNoControls:
         html = client.get(_detail(course)).content.decode()
 
         _assert_no_pause_controls(html)
-        assert "You have used your only pause." not in html
+        assert 'data-testid="pause-refusal"' not in html
 
     def test_course_detail_creates_no_record(self, mock_site_context: Site) -> None:
         _allow_pausing()
@@ -170,9 +175,8 @@ class TestPlayerPauseLink:
 
         html = client.get(_item(course)).content.decode()
 
-        link = re.search(r'<a[^>]*href="([^"]*)"[^>]*>\s*Pause course', html, re.S)
-        assert link is not None
-        assert link.group(1).startswith(_pause_url(course) + "?next=")
+        [link] = lxml.html.fromstring(html).cssselect("#course-pause-link a")
+        assert link.get("href").startswith(_pause_url(course) + "?next=")
         assert html.index('id="course-pause-link"') > html.index(
             'id="course-toc-region"'
         )
@@ -191,10 +195,12 @@ class TestPlayerPauseLink:
                 ended_at=datetime(2026, 1, 5, tzinfo=UTC),
             )
 
-        html = client.get(_item(course)).content.decode()
+        response = client.get(_item(course))
 
-        assert "You have used all 3 of your pauses." in html
-        assert "Pause course" not in html
+        html = response.content.decode()
+        assert response.context["self_pause"].refusal == used_up_message(3)
+        assert 'data-testid="pause-refusal"' in html
+        assert not lxml.html.fromstring(html).cssselect("#course-pause-link a")
 
     def test_with_one_pause_allowed_shows_the_only_pause_copy(
         self, mock_site_context: Site
@@ -208,9 +214,10 @@ class TestPlayerPauseLink:
             ended_at=datetime(2026, 1, 5, tzinfo=UTC),
         )
 
-        html = client.get(_item(course)).content.decode()
+        response = client.get(_item(course))
 
-        assert "You have used your only pause." in html
+        assert response.context["self_pause"].refusal == used_up_message(1)
+        assert 'data-testid="pause-refusal"' in response.content.decode()
 
     @pytest.mark.parametrize(
         "config",
@@ -298,10 +305,6 @@ class TestCoursePauseGet:
         ]
         assert 'id="course-toc-region"' in html
         assert 'name="reason"' in html
-        assert (
-            "While this course is paused you can't open its content. Your results"
-            " stay visible. Your deadlines move by the time paused." in _text(html)
-        )
 
     def test_cancel_links_back_to_a_same_site_next(
         self, mock_site_context: Site
@@ -314,7 +317,7 @@ class TestCoursePauseGet:
             _pause_url(course) + f"?next={_item(course)}"
         ).content.decode()
 
-        assert re.search(rf'href="{re.escape(_item(course))}"[^>]*>\s*Cancel', html)
+        assert _cancel_href(html) == _item(course)
 
     def test_cancel_ignores_an_off_site_next(self, mock_site_context: Site) -> None:
         _allow_pausing()
@@ -327,7 +330,7 @@ class TestCoursePauseGet:
 
         assert 'href="https://example.com/"' not in html
         assert 'value="https://example.com/"' not in html
-        assert re.search(rf'href="{re.escape(_home(course))}"[^>]*>\s*Cancel', html)
+        assert _cancel_href(html) == _home(course)
 
     def test_redirects_to_the_course_home_when_the_learner_may_not_pause(
         self, mock_site_context: Site
@@ -354,8 +357,8 @@ class TestCoursePausePost:
         pause = CoursePause._base_manager.get()
         assert (response.status_code, response["HX-Redirect"]) == (204, _home(course))
         assert (pause.reason, pause.started_by) == ("Holiday", user)
-        assert [str(m) for m in get_messages(response.wsgi_request)] == [
-            "You paused this course."
+        assert [m.level for m in get_messages(response.wsgi_request)] == [
+            messages.SUCCESS
         ]
 
     def test_without_htmx_redirects_plainly(self, mock_site_context: Site) -> None:
@@ -379,7 +382,7 @@ class TestCoursePausePost:
         html = response.content.decode()
         assert response.status_code == 422
         assert 'id="reason-error"' in html
-        assert "Give a reason." in html
+        assert response.context["form"].has_error("reason", code="required")
         assert CoursePause._base_manager.count() == 0
 
     def test_a_service_refusal_is_an_error_callout_that_keeps_the_input(
@@ -393,7 +396,9 @@ class TestCoursePausePost:
 
         html = response.content.decode()
         assert response.status_code == 422
-        assert "This course is complete." in html
+        assert response.context["form"].has_error(
+            NON_FIELD_ERRORS, code=DeadlineActionCode.COMPLETE
+        )
         assert 'role="alert"' in html
         assert ">Holiday</textarea>" in html
 
@@ -408,7 +413,9 @@ class TestCoursePausePost:
         response = client.post(_pause_url(course), {"reason": "Again"}, headers=HTMX)
 
         assert response.status_code == 422
-        assert "This course is already paused." in response.content.decode()
+        assert response.context["form"].has_error(
+            NON_FIELD_ERRORS, code=DeadlineActionCode.ALREADY_PAUSED
+        )
         assert CoursePause._base_manager.count() == 1
 
     def test_the_default_policy_refuses_the_post(self, mock_site_context: Site) -> None:
@@ -418,9 +425,8 @@ class TestCoursePausePost:
         response = client.post(_pause_url(course), {"reason": "Holiday"}, headers=HTMX)
 
         assert response.status_code == 422
-        assert (
-            "pause this course yourself. Ask your educator."
-            in response.content.decode()
+        assert response.context["form"].has_error(
+            NON_FIELD_ERRORS, code=DeadlineActionCode.NOT_ENABLED
         )
 
     def test_anonymous_is_sent_to_login(self, mock_site_context: Site) -> None:
@@ -488,8 +494,8 @@ class TestPauseFormLimits:
 
         html = client.get(_pause_url(course)).content.decode()
 
-        assert "You have 2 of 3 pauses left." in html
-        assert "Each pause can last up to 30 days." in html
+        assert "2 of 3" in _testid_text(html, "pauses-left")
+        assert "30 days" in _testid_text(html, "pause-max-length")
 
     def test_shows_only_the_count_without_a_maximum_length(
         self, mock_site_context: Site
@@ -500,9 +506,9 @@ class TestPauseFormLimits:
 
         html = client.get(_pause_url(course)).content.decode()
 
-        assert "You have 3 of 3 pauses left." in html
-        assert "Each pause can last" not in html
-        assert "Leave this blank to stay paused until you resume." in html
+        assert "3 of 3" in _testid_text(html, "pauses-left")
+        assert 'data-testid="pause-max-length"' not in html
+        assert 'data-resumes="manually"' in html
 
     @time_machine.travel(NOW, tick=False)
     def test_the_date_input_is_bounded_and_explains_the_blank_date(
@@ -517,7 +523,7 @@ class TestPauseFormLimits:
         assert 'name="planned_resume_on"' in html
         assert 'min="2026-09-02"' in html
         assert 'max="2026-10-01"' in html
-        assert "Leave this blank and the course resumes on" in html
+        assert 'data-resumes="on-date"' in html
         assert "1 Oct 2026" in html
 
     @time_machine.travel(NOW, tick=False)
@@ -555,11 +561,24 @@ class TestPauseFormLimits:
 
         html = response.content.decode()
         assert response.status_code == 422
-        assert "Pick a resume date on or before 1 Oct 2026." in html
+        assert response.context["form"].has_error(
+            NON_FIELD_ERRORS, code=DeadlineActionCode.RESUME_DATE_TOO_LATE
+        )
+        assert "1 Oct 2026" in response.context["form"].non_field_errors()[0]
         assert 'role="alert"' in html
         assert ">Holiday</textarea>" in html
         assert 'value="2026-10-02"' in html
-        assert "You have 2 of 3 pauses left." in html
+        assert "2 of 3" in _testid_text(html, "pauses-left")
+
+
+def _testid_text(html: str, testid: str) -> str:
+    [node] = lxml.html.fromstring(html).cssselect(f'[data-testid="{testid}"]')
+    return " ".join(node.text_content().split())
+
+
+def _cancel_href(html: str) -> str:
+    [link] = lxml.html.fromstring(html).cssselect('[data-testid="pause-cancel"]')
+    return str(link.get("href"))
 
 
 def _paused_by(course: Course, *, own: bool, **pause_fields: object) -> Client:
@@ -588,14 +607,12 @@ class TestPausedPanel:
 
         html = client.get(_item(course)).content.decode()
 
-        text = _text(html)
         assert 'data-testid="course-paused-panel"' in html
-        assert "Paused by your educator" not in text
-        assert "Your progress is saved. Your deadlines move by the time paused." in text
-        assert "Resume course" in html
+        assert 'data-testid="paused-by-educator"' not in html
+        assert f'hx-post="{_resume_url(course)}"' in html
         assert 'id="course-resume-error"' in html
         assert "private reason" not in html
-        assert "Pause course" not in html
+        assert 'id="course-pause-link"' not in html
 
     def test_the_own_pause_panel_names_the_planned_resume_date(
         self, mock_site_context: Site
@@ -605,7 +622,7 @@ class TestPausedPanel:
 
         text = _text(client.get(_item(course)).content.decode())
 
-        assert "Paused until 5 Jan 2099" in text
+        assert "5 Jan 2099" in text
 
     def test_a_staff_pause_panel_has_no_button_and_hides_the_reason(
         self, mock_site_context: Site
@@ -615,8 +632,8 @@ class TestPausedPanel:
 
         html = client.get(_item(course)).content.decode()
 
-        assert "Paused by your educator." in _text(html)
-        assert "Resume course" not in html
+        assert 'data-testid="paused-by-educator"' in html
+        assert f'hx-post="{_resume_url(course)}"' not in html
         assert "course-resume-error" not in html
         assert "private reason" not in html
 
@@ -636,9 +653,9 @@ class TestCourseResume:
         pause = CoursePause._base_manager.get()
         assert (response.status_code, response["HX-Redirect"]) == (204, _home(course))
         assert pause.ended_at is not None
-        assert [str(m) for m in get_messages(response.wsgi_request)] == [
-            "You resumed this course. Your deadlines moved by 3 days."
-        ]
+        [toast] = get_messages(response.wsgi_request)
+        assert toast.level == messages.SUCCESS
+        assert "3 days" in str(toast)
 
     def test_a_staff_pause_is_refused_with_the_refusal_as_the_body(
         self, mock_site_context: Site
@@ -649,7 +666,6 @@ class TestCourseResume:
         response = client.post(_resume_url(course), headers=HTMX)
 
         assert response.status_code == 422
-        assert "Your educator paused this course." in response.content.decode()
         assert CoursePause._base_manager.get().ended_at is None
 
     def test_nothing_paused_redirects_and_queues_no_message(
@@ -725,8 +741,8 @@ def test_two_organisations_follow_their_own_policy(mock_site_context: Site) -> N
         _pause_url(courses["refusing"]), {"reason": "Holiday"}, headers=HTMX
     )
 
-    assert "Pause course" in allowed_html
-    assert "Pause course" not in refused_html
+    assert 'id="course-pause-link"' in allowed_html
+    assert 'id="course-pause-link"' not in refused_html
     assert (allowed_post.status_code, refused_post.status_code) == (204, 422)
 
 

@@ -11,6 +11,13 @@ from django.utils import translation
 
 from freedom_ls.form_engine import phone_numbers
 from freedom_ls.form_engine.phone_numbers import (
+    COUNTRY_MISSING,
+    EXTRA_DIGITS,
+    HAS_EXTENSION,
+    INVALID_FOR_COUNTRY,
+    INVALID_INTERNATIONAL,
+    LIKE_EXAMPLE,
+    WRONG_CALLING_CODE,
     browser_country,
     country_choices,
     display_phone,
@@ -22,10 +29,13 @@ from freedom_ls.form_engine.phone_numbers import (
     stored_phone_country,
 )
 
-ZA_MESSAGE = (
-    'You entered "{text}". Enter a valid phone number for South Africa, '
-    "like 71 123 4567."
-)
+ZA_LIKE = LIKE_EXAMPLE.format(example="71 123 4567")
+
+
+def _invalid_for_south_africa(text: str) -> str:
+    return INVALID_FOR_COUNTRY.format(text=text, country="South Africa", like=ZA_LIKE)
+
+
 ITALIAN_NATIONAL = phonenumbers.format_number(
     phonenumbers.example_number("IT"), PhoneNumberFormat.NATIONAL
 )
@@ -53,9 +63,8 @@ def test_valid_phone_answer_is_accepted_and_stored_as_e164(
 
 
 def test_national_number_without_a_country_asks_for_one() -> None:
-    assert phone_answer_error("082 123 4567", "") == (
-        'You entered "082 123 4567". Choose a country, or start the number '
-        "with + and its country code."
+    assert phone_answer_error("082 123 4567", "") == COUNTRY_MISSING.format(
+        text="082 123 4567"
     )
 
 
@@ -66,8 +75,8 @@ def test_national_number_without_a_country_asks_for_one() -> None:
 def test_number_typed_with_digits_before_the_calling_code_follows_is_rejected(
     text: str, extra: str
 ) -> None:
-    assert phone_answer_error(text, "ZA") == (
-        f'You entered "{text}". Leave out the {extra} at the start, like 71 123 4567.'
+    assert phone_answer_error(text, "ZA") == EXTRA_DIGITS.format(
+        text=text, extra=extra, like=ZA_LIKE
     )
 
 
@@ -78,15 +87,14 @@ def test_number_that_does_not_end_with_the_national_number_names_the_calling_cod
         phonenumbers, "national_significant_number", lambda number: "999999999"
     )
 
-    assert phone_answer_error("82 123 4567", "ZA") == (
-        'You entered "82 123 4567". Enter the number that follows +27, '
-        "like 71 123 4567."
+    assert phone_answer_error("82 123 4567", "ZA") == WRONG_CALLING_CODE.format(
+        text="82 123 4567", calling_code=27, like=ZA_LIKE
     )
 
 
 @pytest.mark.parametrize("text", ["hello", "99 123 4567", "82 12"])
 def test_invalid_national_number_names_the_country_and_an_example(text: str) -> None:
-    assert phone_answer_error(text, "ZA") == ZA_MESSAGE.format(text=text)
+    assert phone_answer_error(text, "ZA") == _invalid_for_south_africa(text)
 
 
 @pytest.mark.parametrize(
@@ -95,21 +103,18 @@ def test_invalid_national_number_names_the_country_and_an_example(text: str) -> 
 def test_invalid_international_number_asks_for_a_country_code(
     text: str, country: str
 ) -> None:
-    assert phone_answer_error(text, country) == (
-        f'You entered "{text}". Enter a valid phone number, starting with + '
-        "and its country code."
-    )
+    assert phone_answer_error(text, country) == INVALID_INTERNATIONAL.format(text=text)
 
 
 def test_number_with_an_extension_is_rejected() -> None:
-    assert phone_answer_error("82 123 4567 ext. 12", "ZA") == (
-        'You entered "82 123 4567 ext. 12". Enter the number without an extension.'
+    assert phone_answer_error("82 123 4567 ext. 12", "ZA") == HAS_EXTENSION.format(
+        text="82 123 4567 ext. 12"
     )
 
 
 @pytest.mark.parametrize("text", ["0800 FLOWERS", "82 123 4S67"])
 def test_number_written_with_letters_is_rejected(text: str) -> None:
-    assert phone_answer_error(text, "ZA") == ZA_MESSAGE.format(text=text)
+    assert phone_answer_error(text, "ZA") == _invalid_for_south_africa(text)
 
 
 def test_invalid_number_message_omits_the_example_when_the_country_has_none(
@@ -120,8 +125,8 @@ def test_invalid_number_message_omits_the_example_when_the_country_has_none(
         phonenumbers, "example_number_for_type", lambda country, kind: None
     )
 
-    assert phone_answer_error("hello", "ZA") == (
-        'You entered "hello". Enter a valid phone number for South Africa.'
+    assert phone_answer_error("hello", "ZA") == INVALID_FOR_COUNTRY.format(
+        text="hello", country="South Africa", like=""
     )
 
 

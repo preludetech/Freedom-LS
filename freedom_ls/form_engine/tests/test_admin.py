@@ -528,7 +528,7 @@ def test_the_change_page_marks_a_retired_question_and_a_chosen_retired_option(
 
     body = _change_page(staff_client, progress)
 
-    assert body.count("Retired") == 2
+    assert body.count('data-testid="retired-badge"') == 2
     assert "Gone option" in body
 
 
@@ -545,7 +545,7 @@ def test_the_change_page_marks_nothing_retired_for_live_content(
         form_progress=progress, question=question
     ).selected_options.add(option)
 
-    assert "Retired" not in _change_page(staff_client, progress)
+    assert 'data-testid="retired-badge"' not in _change_page(staff_client, progress)
 
 
 # ---------------------------------------------------------------------------
@@ -573,7 +573,7 @@ def test_the_change_page_walks_the_pages_in_form_order_and_marks_skips(
     body = _change_page(staff_client, progress)
 
     assert body.index("Aardvark page") < body.index("Zebra page")
-    assert "Not answered" in body
+    assert body.count('data-testid="answer-not-answered"') == 2
 
 
 @pytest.mark.django_db
@@ -716,7 +716,6 @@ def test_the_change_page_shows_the_declaration_read_only(staff_client: Client) -
     assert "I sat this quiz alone." in body
     assert "Ada Lovelace" in body
     assert "203.0.113.7" in body
-    assert "Signed at" in body
     assert "form-declaration-0-DELETE" not in body
     assert not response.context["inline_admin_formsets"][0].has_add_permission
 
@@ -725,7 +724,7 @@ def test_the_change_page_shows_the_declaration_read_only(staff_client: Client) -
 # Quiz answers are never shown in the admin
 # ---------------------------------------------------------------------------
 
-QUIZ_NOTE = "Answers to quizzes are not shown in the admin."
+QUIZ_NOTE_HOOK = 'data-testid="quiz-answers-hidden"'
 
 
 def _quiz_answer(
@@ -778,7 +777,7 @@ def test_a_quiz_sitting_change_page_shows_a_note_and_no_question_or_option_text(
 
     body = _change_page(staff_client, progress)
 
-    assert QUIZ_NOTE in body
+    assert QUIZ_NOTE_HOOK in body
     assert "Which planet is largest?" not in body
     assert "Jupiter the giant" not in body
 
@@ -793,7 +792,7 @@ def test_a_survey_sitting_change_page_still_shows_each_question_and_answer(
 
     assert "How was the venue?" in body
     assert "Lovely hall" in body
-    assert QUIZ_NOTE not in body
+    assert QUIZ_NOTE_HOOK not in body
 
 
 @pytest.mark.django_db

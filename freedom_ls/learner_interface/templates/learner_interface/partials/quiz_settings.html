@@ -40,8 +40,8 @@ disturbance rule do.
     </c-definition-list>
     {% if form.time_limit_minutes or disturbance_rule %}
         <p class="text-sm text-muted text-left">
-            {% if form.time_limit_minutes %}The clock keeps running if you leave.{% endif %}
-            {% if disturbance_rule.outcome == "auto_fail" %}If you sign out or leave for longer, your attempt ends and is failed with a score of 0.{% elif disturbance_rule %}If you sign out or leave for longer, your attempt is marked with your saved answers.{% endif %}
+            {% if form.time_limit_minutes %}<span data-testid="quiz-clock-note">The clock keeps running if you leave.</span>{% endif %}
+            {% if disturbance_rule.outcome == "auto_fail" %}<span data-testid="quiz-disturbance-note" data-outcome="auto_fail">If you sign out or leave for longer, your attempt ends and is failed with a score of 0.</span>{% elif disturbance_rule %}<span data-testid="quiz-disturbance-note" data-outcome="auto_mark">If you sign out or leave for longer, your attempt is marked with your saved answers.</span>{% endif %}
         </p>
     {% endif %}
 </div>

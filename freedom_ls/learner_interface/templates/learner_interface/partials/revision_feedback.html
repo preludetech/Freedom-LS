@@ -41,7 +41,7 @@ result's tone, with the link back to the section the question tests.
         {% endif %}
         {% for link in section_links %}
             <div>
-                <c-button variant="link" class="px-0" icon_left="topic" href="{{ link.url }}">Revisit: {{ link.title }}</c-button>
+                <c-button variant="link" class="px-0" icon_left="topic" href="{{ link.url }}" data-testid="revision-section-link">Revisit: {{ link.title }}</c-button>
             </div>
         {% endfor %}
     </c-callout>

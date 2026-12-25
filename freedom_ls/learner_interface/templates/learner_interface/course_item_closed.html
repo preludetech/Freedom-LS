@@ -21,13 +21,13 @@
             {% if submit_and_exit_url %}
                 <form method="post" action="{{ submit_and_exit_url }}" class="mx-auto max-w-reading">
                     {% csrf_token %}
-                    <c-button type="submit">Submit your answers</c-button>
+                    <c-button type="submit" data-testid="closed-submit-answers">Submit your answers</c-button>
                 </form>
             {% endif %}
 
             {% if results_url %}
                 <div class="mx-auto max-w-reading">
-                    <c-button href="{{ results_url }}" variant="{% if submit_and_exit_url %}secondary{% else %}primary{% endif %}">
+                    <c-button href="{{ results_url }}" variant="{% if submit_and_exit_url %}secondary{% else %}primary{% endif %}" data-testid="closed-see-results">
                         See your results
                     </c-button>
                 </div>
@@ -35,7 +35,7 @@
 
             <c-player-footer :previous_url="previous_url" class="mx-auto max-w-reading">
                 {% if next_url %}
-                    <c-button loading="true" loading_text="Loading..." href="{{ next_url }}" icon_right="next" size="small">
+                    <c-button loading="true" loading_text="Loading..." href="{{ next_url }}" icon_right="next" size="small" data-testid="next-button">
                         Next
                     </c-button>
                 {% endif %}

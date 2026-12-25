@@ -299,7 +299,6 @@ def test_results_of_a_completed_attempt_open_read_only_while_paused(
     assert response.context["previous_url"] is None
     assert f'href="{response.context["retry_url"]}"' not in html
     assert f'href="{_home_url(course)}"' in html
-    assert "Back to your paused course" in html
     assert all(row["url"] is None for row in response.context["course_index"])
 
 
@@ -322,7 +321,6 @@ def test_the_paused_panel_lists_completed_results_with_their_scores(
     html = response.content.decode()
     text = _text(html)
     assert 'data-testid="paused-results"' in html
-    assert "Your results" in text
     assert f'href="{_urls(course)["course_form_complete"]}"' in html
     assert form.title in text
     assert "50% · Failed" in text
@@ -376,11 +374,11 @@ def test_the_paused_panel_of_a_staff_pause_names_the_educator_and_offers_no_resu
 
     html = response.content.decode()
     text = _text(html)
-    assert ("Paused until 5 Jan 2099" in text) is planned
-    assert "Paused by your educator." in text
-    assert ("You can continue when they resume it." in text) is not planned
-    assert "Your progress is saved. Your deadlines move by the time paused." in text
-    assert "Resume course" not in html
+    assert ('data-testid="paused-until"' in html) is planned
+    assert ("5 Jan 2099" in text) is planned
+    assert 'data-testid="paused-by-educator"' in html
+    assert ('data-testid="paused-waits-for-educator"' in html) is not planned
+    assert 'id="course-resume-error"' not in html
     assert "private staff reason" not in html
 
 
@@ -395,7 +393,7 @@ def test_the_paused_panel_names_no_educator_when_the_pause_ends_as_it_renders(
     with patch("freedom_ls.learner_interface.views.open_pause", return_value=None):
         response = client.get(_urls(course)["view_course_item"])
 
-    assert "Paused by your educator." not in _text(response.content.decode())
+    assert 'data-testid="paused-by-educator"' not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -416,11 +414,11 @@ def test_the_detail_page_of_a_paused_learner_keeps_the_cta_and_shows_one_line(
     assert response.context["start_url"] is not None
     assert response.context["cta_label"] is not None
     assert 'data-testid="course-paused-note"' in html
-    assert ("Paused until 5 Jan 2099" in text) is planned
+    assert ("5 Jan 2099" in text) is planned
     assert 'data-testid="course-paused-callout"' not in html
     assert 'data-testid="outline-row-paused"' not in html
-    assert "Resume course" not in html
-    assert "Pause course" not in html
+    assert 'id="course-resume-error"' not in html
+    assert 'id="course-pause-link"' not in html
     assert "private staff reason" not in html
 
 

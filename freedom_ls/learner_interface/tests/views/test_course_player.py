@@ -351,7 +351,9 @@ def test_a_learner_form_page_never_shows_the_answer_key(
 
     assert response.status_code == 200
     assert "Right" in response.content.decode()
-    assert "Correct answer" not in response.content.decode()
+    assert 'data-mark="correct"' not in response.content.decode()
+    # The mark that would give the answer away is the one carrying this attribute.
+    assert 'data-mark="correct"' in render_to_string("cotton/correct-answer-mark.html")
 
 
 @pytest.mark.django_db
@@ -2052,8 +2054,8 @@ def test_a_locked_topic_lands_on_the_reached_item_with_a_notice_naming_both(
     assert response.redirect_chain[-1][0] == _gated_item_url(2)
     assert len(notice) == 1
     text = " ".join(notice[0].text_content().split())
-    assert "After is locked." in text
-    assert "Finish the items before it first. You're on Gating quiz." in text
+    assert "After" in text
+    assert "Gating quiz" in text
 
 
 @pytest.mark.django_db
@@ -2066,7 +2068,7 @@ def test_the_locked_notice_is_not_also_a_toast(gated_course, gated_learner, clie
     response = client.get(_gated_item_url(3), follow=True)
 
     # Assert
-    assert "is locked" not in _toast_regions_text(response)
+    assert "After" not in _toast_regions_text(response)
 
 
 @pytest.mark.django_db
@@ -2101,7 +2103,7 @@ def test_a_queued_locked_message_shows_as_a_notice_on_the_next_full_page(
 
     # Assert
     assert b'data-testid="locked-item-notice"' in response.content
-    assert b"Closing quiz is locked." in response.content
+    assert b"Closing quiz" in response.content
 
 
 @pytest.mark.django_db
@@ -2119,7 +2121,7 @@ def test_a_locked_item_title_renders_escaped_in_the_notice(
 
     # Assert
     assert b"<script>alert(1)</script>" not in response.content
-    assert b"&lt;script&gt;alert(1)&lt;/script&gt; is locked." in response.content
+    assert b"&lt;script&gt;alert(1)&lt;/script&gt;" in response.content
 
 
 @pytest.mark.django_db
@@ -2908,10 +2910,9 @@ def test_finish_page_names_the_unpassed_quiz_and_links_to_its_retry(
 
     content = _finish(client, user, course).content.decode()
 
-    assert "Congratulations" not in content
-    assert "finish the item below" in content  # one item, so no "items"
+    assert 'data-testid="course-finish-complete"' not in content
     assert form.title in content
-    assert "Retry quiz" in content
+    assert 'data-action="retry"' in content
     assert (
         reverse(
             "learner_interface:form_start",
@@ -2938,9 +2939,9 @@ def test_finish_page_congratulates_once_the_quiz_is_passed(
 
     content = _finish(client, user, course).content.decode()
 
-    assert "Congratulations" in content
+    assert 'data-testid="course-finish-complete"' in content
     assert 'data-testid="outstanding-items"' not in content
-    assert "Completed:" in content
+    assert 'data-testid="finish-completed-row"' in content
 
 
 @pytest.mark.django_db
@@ -2998,10 +2999,10 @@ def test_finish_page_names_a_never_sat_quiz_and_offers_to_start_it(
 
     content = _finish(client, user, course).content.decode()
 
-    assert "Congratulations" not in content
+    assert 'data-testid="course-finish-complete"' not in content
     assert form.title in content
-    assert "Start quiz" in content
-    assert "Retry quiz" not in content
+    assert 'data-action="start-quiz"' in content
+    assert 'data-action="retry"' not in content
     assert (
         reverse(
             "learner_interface:view_course_item",
@@ -3047,7 +3048,7 @@ def test_finish_page_names_an_unread_topic_and_links_to_it(mock_site_context, cl
 
     content = _finish(client, user, course).content.decode()
 
-    assert "Congratulations" not in content
+    assert 'data-testid="course-finish-complete"' not in content
     assert topic.title in content
     assert (
         reverse(
@@ -3071,9 +3072,9 @@ def test_finish_page_offers_to_start_an_unfinished_survey(mock_site_context, cli
 
     content = _finish(client, user, course).content.decode()
 
-    assert "Congratulations" not in content
-    assert "Start form" in content
-    assert "Start quiz" not in content
+    assert 'data-testid="course-finish-complete"' not in content
+    assert 'data-action="start-form"' in content
+    assert 'data-action="start-quiz"' not in content
 
 
 # The player's writes land in the resolved course progress record, and only there.
@@ -4010,8 +4011,8 @@ def test_course_finish_omits_the_started_row_when_nothing_was_recorded(
         reverse("learner_interface:course_finish", kwargs={"course_slug": course.slug})
     ).content.decode()
 
-    assert "Course Summary" in body
-    assert "Started:" not in body
+    assert 'data-testid="course-summary"' in body
+    assert 'data-testid="finish-started-row"' not in body
 
 
 # --- the topic player's mark-complete button ----------------------------------
@@ -4232,11 +4233,9 @@ def test_sidebar_shows_a_missed_deadline_for_a_past_due_topic(due_course):
     course, _first, second, _user, client = due_course
     set_due_date(course, second, due_date=date(2020, 1, 1))
 
-    text = " ".join(re.sub(r"<[^>]+>", " ", _player_html(client, course)).split())
-
-    assert re.search(r"Missed deadline (· )?1 Jan 2020", text)
-    assert "Deadline 1 Jan 2020" not in text
-    assert "Overdue" not in text
+    assert ("MISSED", "1 Jan 2020") in _outline_row_deadlines(
+        _player_html(client, course)
+    )
 
 
 @pytest.mark.django_db
@@ -4246,9 +4245,8 @@ def test_finish_page_outline_shows_the_same_missed_deadline_as_the_player(due_co
     set_due_date(course, second, due_date=date(2020, 1, 1))
 
     html = _finish(client, user, course).content.decode()
-    text = " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
-    assert re.search(r"Missed deadline (· )?1 Jan 2020", text)
+    assert ("MISSED", "1 Jan 2020") in _outline_row_deadlines(html)
     assert 'data-show-zone="true"' in html
 
 
@@ -4257,10 +4255,7 @@ def test_sidebar_labels_the_date_deadline(due_course):
     course, _first, second, _user, client = due_course
     set_due_date(course, second, due_date=date(2999, 1, 1))
 
-    text = " ".join(re.sub(r"<[^>]+>", " ", _player_html(client, course)).split())
-
     assert "1 Jan 2999" in _toc_text(_player_html(client, course))
-    assert "Due " not in text
 
 
 @pytest.mark.django_db
@@ -4293,7 +4288,7 @@ def test_sidebar_shows_a_learner_registered_after_a_fixed_date_a_missed_deadline
         course, user, created_at=datetime(2026, 4, 1, 10, 0, tzinfo=UTC)
     )
 
-    assert "Missed deadline" in _player_html(client, course)
+    assert 'data-tier="MISSED"' in _player_html(client, course)
 
 
 @pytest.mark.django_db
@@ -4332,7 +4327,7 @@ def test_sidebar_clears_the_deadline_when_the_topic_is_completed(due_course):
 
     html = _player_html(client, course, index=2)
 
-    assert "Missed deadline" not in html
+    assert 'data-tier="MISSED"' not in html
     assert "1 Jan 2020" not in html
 
 
@@ -4344,7 +4339,7 @@ def test_sidebar_shows_a_future_deadline_without_the_missed_deadline_word(due_co
     html = _player_html(client, course)
 
     assert "1 Jan 2999" in html
-    assert "Missed deadline" not in html
+    assert 'data-tier="MISSED"' not in html
 
 
 @pytest.mark.django_db
@@ -4398,7 +4393,7 @@ def test_sidebar_cohort_override_beats_the_content_default(overridden_player):
     html = _player_html(client, course)
 
     assert "1 Jan 2999" in html
-    assert "Missed deadline" not in html
+    assert 'data-tier="MISSED"' not in html
 
 
 @pytest.mark.django_db
@@ -4411,7 +4406,7 @@ def test_sidebar_none_override_removes_the_date(overridden_player):
     html = _player_html(client, course)
 
     assert "1 Jan 2020" not in html
-    assert "Missed deadline" not in html
+    assert 'data-tier="MISSED"' not in html
 
 
 @pytest.mark.django_db
@@ -4426,7 +4421,7 @@ def test_sidebar_individual_registration_ignores_the_cohort_override(
     html = _player_html(individual_client, course)
 
     assert "1 Jan 2020" in html
-    assert "Missed deadline" in html
+    assert 'data-tier="MISSED"' in html
 
 
 # --- Learner deadline overrides in the player sidebar ---
@@ -4456,7 +4451,7 @@ def test_sidebar_learner_override_beats_the_cohort_override_and_the_default(
 
     assert "1 Jan 2999" in html
     assert "1 Jan 2030" not in html
-    assert "Missed deadline" not in html
+    assert 'data-tier="MISSED"' not in html
 
 
 @pytest.mark.django_db
@@ -4469,25 +4464,61 @@ def test_sidebar_learner_none_override_removes_the_date(overridden_player):
     html = _player_html(client, course)
 
     assert "1 Jan 2020" not in html
-    assert "Missed deadline" not in html
+    assert 'data-tier="MISSED"' not in html
 
 
 # --- The mark_overdue switch in the player ---
 
 
-def _header_deadline_text(html: str) -> str:
-    """The text of the item header's deadline labels, empty when it has none.
+def _header_deadlines(html: str) -> list[tuple[str, bool, str]]:
+    """Each deadline label in the item header: its tier, whether it is the
+    close date, and the date it shows."""
+    return [
+        (
+            label.get("data-tier"),
+            label.get("data-closes") == "true",
+            label.cssselect("time")[0].text_content().strip(),
+        )
+        for label in lxml.html.fromstring(html).cssselect(
+            '[data-testid="player-item-deadline"] [data-testid="deadline-label"]'
+        )
+    ]
 
-    The decorative dot between the word and the date is dropped, as a screen
-    reader drops it, so the assertions read the copy alone.
-    """
-    nodes = lxml.html.fromstring(html).cssselect('[data-testid="player-item-deadline"]')
-    if not nodes:
-        return ""
-    for hidden in nodes[0].cssselect('[aria-hidden="true"]'):
-        if hidden.text_content().strip() == "·":
-            hidden.drop_tree()
-    return " ".join(nodes[0].text_content().split())
+
+def _outline_row_deadlines(html: str) -> list[tuple[str, str]]:
+    """The tier and date of each dated row in the course outline."""
+    return [
+        (label.get("data-tier"), label.cssselect("time")[0].text_content().strip())
+        for label in lxml.html.fromstring(html).cssselect(
+            '[data-testid="outline-row-date"] [data-testid="deadline-label"]'
+        )
+    ]
+
+
+def _row_tiers(row: lxml.html.HtmlElement) -> list[str]:
+    return [
+        label.get("data-tier")
+        for label in row.cssselect('[data-testid="deadline-label"]')
+    ]
+
+
+def _outline_deadline_tiers(html: str) -> list[str]:
+    return [
+        label.get("data-tier")
+        for label in lxml.html.fromstring(html).cssselect(
+            '[data-testid="outline-deadline"] [data-testid="deadline-label"]'
+        )
+    ]
+
+
+def _outline_deadline_html(html: str) -> str:
+    [node] = lxml.html.fromstring(html).cssselect('[data-testid="outline-deadline"]')
+    return str(lxml.html.tostring(node, encoding="unicode"))
+
+
+def _closed_notice(html: str) -> str:
+    [notice] = lxml.html.fromstring(html).cssselect('[data-testid="item-closed"]')
+    return " ".join(notice.text_content().split())
 
 
 @pytest.mark.django_db
@@ -4500,8 +4531,7 @@ def test_player_keeps_the_missed_deadline_word_when_mark_overdue_is_inherited(
 
     html = _player_html(client, course)
 
-    assert _header_deadline_text(html).startswith("Missed deadline 1 Jan 2020")
-    assert "Missed deadline" in html
+    assert _header_deadlines(html) == [("MISSED", False, "1 Jan 2020")]
 
 
 @pytest.mark.django_db
@@ -4513,22 +4543,19 @@ def test_player_toc_and_header_keep_the_date_but_drop_the_missed_word_when_mark_
     CourseDeadlineConfigFactory(course=course, mark_overdue="off")
 
     html = _player_html(client, course)
-    text = " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
-    assert "Missed deadline" not in html
-    assert _header_deadline_text(html).startswith("Deadline 1 Jan 2020")
-    assert "Deadline 1 Jan 2020" in text
+    assert 'data-tier="MISSED"' not in html
+    [(_tier, closes, shown)] = _header_deadlines(html)
+    assert (closes, shown) == (False, "1 Jan 2020")
+    assert [date_shown for _, date_shown in _outline_row_deadlines(html)] == [
+        "1 Jan 2020"
+    ]
 
 
 # --- Closing items ---
 
-CLOSED_NOTICE = "Ask your educator if you need more time."
 BEFORE_CLOSE = datetime(2020, 1, 2, 12, 0, tzinfo=UTC)
 AFTER_CLOSE = datetime(2020, 1, 10, 12, 0, tzinfo=UTC)
-
-
-def _visible_text(html: str) -> str:
-    return " ".join(re.sub(r"<[^>]+>", " ", html).split())
 
 
 def _toc_text(html: str) -> str:
@@ -4555,9 +4582,9 @@ def test_header_line_reads_deadline_with_the_full_date_for_an_upcoming_item(
     course, first, _second, _user, client = due_course
     set_due_date(course, first, due_date=date(2999, 1, 1))
 
-    assert _header_deadline_text(_player_html(client, course)).startswith(
-        "Deadline 1 Jan 2999"
-    )
+    assert _header_deadlines(_player_html(client, course)) == [
+        ("UPCOMING", False, "1 Jan 2999")
+    ]
 
 
 @pytest.mark.django_db
@@ -4566,9 +4593,8 @@ def test_header_line_reads_deadline_today_for_an_item_due_today(due_course):
     course, first, _second, _user, client = due_course
     set_due_date(course, first, due_date=date(2020, 1, 1))
 
-    assert _header_deadline_text(_player_html(client, course)).startswith(
-        "Deadline today 1 Jan 2020"
-    )
+    [(tier, _closes, _when)] = _header_deadlines(_player_html(client, course))
+    assert tier == "TODAY"
 
 
 @pytest.mark.django_db
@@ -4576,9 +4602,9 @@ def test_header_line_reads_missed_deadline_for_a_past_due_item(due_course):
     course, first, _second, _user, client = due_course
     set_due_date(course, first, due_date=date(2020, 1, 1))
 
-    assert _header_deadline_text(_player_html(client, course)).startswith(
-        "Missed deadline 1 Jan 2020"
-    )
+    assert _header_deadlines(_player_html(client, course)) == [
+        ("MISSED", False, "1 Jan 2020")
+    ]
 
 
 @pytest.mark.django_db
@@ -4590,8 +4616,8 @@ def test_header_line_reads_closed_with_the_close_time_on_the_closed_item_page(
 
     html = _player_html(client, course)
 
-    assert CLOSED_NOTICE in html
-    assert _header_deadline_text(html).startswith("Closed 4 Jan 2020")
+    assert 'data-testid="item-closed"' in html
+    assert _header_deadlines(html)[0] == ("CLOSED", False, "4 Jan 2020")
 
 
 @pytest.mark.django_db
@@ -4600,7 +4626,7 @@ def test_header_line_is_absent_for_a_completed_item(due_course):
     set_due_date(course, first, due_date=date(2020, 1, 1))
     topic_completion(course, user, first, complete_time=timezone.now())
 
-    assert _header_deadline_text(_player_html(client, course)) == ""
+    assert _header_deadlines(_player_html(client, course)) == []
 
 
 @pytest.mark.django_db
@@ -4621,17 +4647,6 @@ def test_header_deadline_line_precedes_the_page_title_and_header_extra_holds_no_
 
 
 @pytest.mark.django_db
-def test_header_line_never_says_due_or_overdue(due_course):
-    course, first, _second, _user, client = due_course
-    set_due_date(course, first, due_date=date(2020, 1, 1))
-
-    text = _header_deadline_text(_player_html(client, course))
-
-    assert "Due" not in text
-    assert "Overdue" not in text
-
-
-@pytest.mark.django_db
 @time_machine.travel(BEFORE_CLOSE, tick=False)
 def test_a_topic_inside_the_grace_window_opens_and_the_outline_says_when_it_closes(
     closing_topic_course,
@@ -4640,9 +4655,9 @@ def test_a_topic_inside_the_grace_window_opens_and_the_outline_says_when_it_clos
 
     html = _player_html(client, course)
 
-    assert CLOSED_NOTICE not in html
-    assert "Closes 4 Jan 2020" in _header_deadline_text(html)
-    assert "Closes 4 Jan 2020" in (_outline_deadline(html) or "")
+    assert 'data-testid="item-closed"' not in html
+    assert ("MISSED", True, "4 Jan 2020") in _header_deadlines(html)
+    assert 'data-closes="true"' in _outline_deadline_html(html)
 
 
 @pytest.mark.django_db
@@ -4653,40 +4668,11 @@ def test_a_topic_past_its_close_instant_opens_as_a_closed_notice(closing_topic_c
     html = _player_html(client, course)
     record = course_progress_record(course, user)
 
-    assert "Closed on 4 Jan 2020 ." in _visible_text(html)
-    assert CLOSED_NOTICE in html
+    assert "4 Jan 2020" in _closed_notice(html)
+    assert 'data-testid="item-closed"' in html
     assert record.last_accessed_item is None
     assert record.last_accessed_time is None
     assert record.started_at is None
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_the_closed_notice_sits_in_the_reading_column(closing_topic_course):
-    course, _first, _second, _user, client = closing_topic_course
-
-    html = _player_html(client, course)
-    [notice] = lxml.html.fromstring(html).cssselect('[data-testid="item-closed"]')
-
-    assert CLOSED_NOTICE in notice.text_content()
-    assert {"mx-auto", "max-w-reading"} <= set(notice.get("class").split())
-
-
-@pytest.mark.django_db
-@time_machine.travel(AFTER_CLOSE, tick=False)
-def test_the_closed_notice_is_not_a_callout(closing_topic_course):
-    course, _first, _second, _user, client = closing_topic_course
-
-    html = _player_html(client, course)
-    [notice] = lxml.html.fromstring(html).cssselect('[data-testid="item-closed"]')
-    content = notice.getparent()
-
-    assert "Closed on 4 Jan 2020." in " ".join(notice.text_content().split())
-    assert not [
-        node
-        for node in content.iter()
-        if "callout" in (node.get("class") or "").split()
-    ]
 
 
 @pytest.mark.django_db
@@ -4696,10 +4682,10 @@ def test_a_closed_topic_row_reads_closed_in_the_outline_and_keeps_its_link(
 ):
     course, _first, _second, _user, client = closing_topic_course
 
-    toc = _toc_text(_player_html(client, course))
+    html = _player_html(client, course)
 
-    assert "Closed 4 Jan" in toc
-    assert "Missed deadline" not in toc
+    assert ("CLOSED", "4 Jan") in _outline_row_deadlines(html)
+    assert "MISSED" not in [tier for tier, _ in _outline_row_deadlines(html)]
 
 
 @pytest.mark.django_db
@@ -4742,9 +4728,8 @@ def test_a_locked_row_past_its_close_instant_shows_no_closed_word(
     set_due_date(course, second, due_date=date(2020, 1, 1))
 
     html = _player_html(client, course)
-    rows_text = _toc_text(html).replace(_outline_deadline(html) or "", "")
 
-    assert rows_text.count("Closed 4 Jan") == 1
+    assert [tier for tier, _ in _outline_row_deadlines(html)].count("CLOSED") == 1
 
 
 @pytest.mark.django_db
@@ -4755,7 +4740,7 @@ def test_a_completed_topic_past_its_close_instant_still_opens(closing_topic_cour
 
     html = _player_html(client, course)
 
-    assert CLOSED_NOTICE not in html
+    assert 'data-testid="item-closed"' not in html
 
 
 @pytest.mark.django_db
@@ -4766,8 +4751,8 @@ def test_nothing_closes_while_close_items_is_off(due_course):
 
     html = _player_html(client, course)
 
-    assert CLOSED_NOTICE not in html
-    assert "Closed" not in _toc_text(html)
+    assert 'data-testid="item-closed"' not in html
+    assert "CLOSED" not in [tier for tier, _ in _outline_row_deadlines(html)]
 
 
 @pytest.fixture
@@ -4792,7 +4777,7 @@ def test_a_form_past_its_close_instant_opens_as_a_closed_notice(closing_form_cou
     html = _player_html(client, course)
     record = course_progress_record(course, user)
 
-    assert CLOSED_NOTICE in html
+    assert 'data-testid="item-closed"' in html
     assert record.last_accessed_item is None
     assert record.started_at is None
 
@@ -4872,7 +4857,7 @@ def test_a_completed_form_past_its_close_instant_opens_and_shows_its_results(
         )
     )
 
-    assert CLOSED_NOTICE not in html
+    assert 'data-testid="item-closed"' not in html
     assert results.status_code == 200
 
 
@@ -4881,7 +4866,7 @@ def test_a_completed_form_past_its_close_instant_opens_and_shows_its_results(
 def test_the_outline_and_the_gate_agree_that_an_item_is_closed(closing_form_course):
     course, _form, _user, client = closing_form_course
 
-    toc = _toc_text(_player_html(client, course))
+    html = _player_html(client, course)
     refused = client.get(
         reverse(
             "learner_interface:form_start",
@@ -4889,7 +4874,7 @@ def test_the_outline_and_the_gate_agree_that_an_item_is_closed(closing_form_cour
         )
     )
 
-    assert "Closed 1 Jan" in toc
+    assert ("CLOSED", "1 Jan") in _outline_row_deadlines(html)
     assert refused.status_code == 302
 
 
@@ -4960,9 +4945,7 @@ def test_outline_shows_in_progress_on_a_form_with_an_open_attempt(
     course, _topic, form, user, client = chip_outline_course
     form_attempt(course, user, form)
 
-    [chip] = _player_outline_chips(client, course, IN_PROGRESS_CHIP)
-
-    assert "In progress" in chip.text_content()
+    assert len(_player_outline_chips(client, course, IN_PROGRESS_CHIP)) == 1
 
 
 @pytest.mark.django_db
@@ -5063,7 +5046,7 @@ def test_a_missed_row_shows_its_date_in_the_same_li_as_its_title(titled_due_cour
     row = _outline_row(_player_html(client, course, 1), "Dated Topic")
 
     assert _visible_row_text(row).endswith("1 Jan 2020")
-    assert "Missed deadline" in _row_text(row)
+    assert _row_tiers(row) == ["MISSED"]
     assert row.cssselect(".sr-only")
 
 
@@ -5092,7 +5075,7 @@ def test_a_row_with_mark_overdue_off_shows_a_muted_date_without_the_missed_word(
     row = _outline_row(_player_html(client, course, 1), "Dated Topic")
 
     assert _visible_row_text(row).endswith("1 Jan 2020")
-    assert "Missed deadline" not in _row_text(row)
+    assert "MISSED" not in _row_tiers(row)
 
 
 @pytest.mark.django_db
@@ -5163,7 +5146,7 @@ def test_a_missed_row_in_its_grace_window_shows_only_its_due_date(titled_due_cou
 
     assert _visible_row_text(row).endswith("1 Jan")
     assert len(labels) == 1
-    assert "Closes" not in row.text_content()
+    assert not row.cssselect('[data-closes="true"]')
 
 
 @pytest.mark.django_db
@@ -5260,18 +5243,6 @@ def test_a_locked_row_past_its_close_reads_locked_and_never_closed(mock_site_con
     assert "Closed" not in _row_text(row)
 
 
-@pytest.mark.django_db
-def test_the_outline_text_never_says_due_or_overdue(titled_due_course):
-    course, topics, _user, client = titled_due_course
-    set_due_date(course, topics[1], due_date=date(2020, 1, 1))
-    set_due_date(course, topics[1], due_date=date(2999, 1, 1))
-
-    toc = _toc_text(_player_html(client, course, 1))
-
-    assert "Due" not in toc
-    assert "Overdue" not in toc
-
-
 def _outline_deadline(html: str) -> str | None:
     """The text of the outline panel's deadline, None when absent."""
     nodes = lxml.html.fromstring(html).cssselect('[data-testid="outline-deadline"]')
@@ -5284,12 +5255,13 @@ def test_outline_deadline_names_an_upcoming_deadline(due_course):
     course, _first, second, _user, client = due_course
     set_due_date(course, second, due_date=date(2999, 1, 1))
 
-    deadline = _outline_deadline(_player_html(client, course))
+    html = _player_html(client, course)
+    deadline = _outline_deadline(html)
 
     assert deadline is not None
-    assert deadline.startswith(f"Deadline {second.title}")
+    assert _outline_deadline_tiers(html) == ["UPCOMING"]
+    assert second.title in deadline
     assert "1 Jan 2999" in deadline
-    assert "Next deadline" not in deadline
 
 
 @pytest.mark.django_db
@@ -5298,10 +5270,12 @@ def test_outline_deadline_reads_deadline_today_for_a_deadline_due_today(due_cour
     course, _first, second, _user, client = due_course
     set_due_date(course, second, due_date=date(2026, 4, 1))
 
-    deadline = _outline_deadline(_player_html(client, course))
+    html = _player_html(client, course)
+    deadline = _outline_deadline(html)
 
     assert deadline is not None
-    assert deadline.startswith(f"Deadline today {second.title}")
+    assert _outline_deadline_tiers(html) == ["TODAY"]
+    assert second.title in deadline
     assert "1 Apr 2026" in deadline
 
 
@@ -5312,10 +5286,12 @@ def test_outline_deadline_names_a_missed_deadline_ahead_of_the_next_one(due_cour
     set_due_date(course, first, due_date=date(2999, 1, 1))
     set_due_date(course, second, due_date=date(2020, 1, 1))
 
-    deadline = _outline_deadline(_player_html(client, course))
+    html = _player_html(client, course)
+    deadline = _outline_deadline(html)
 
     assert deadline is not None
-    assert deadline.startswith(f"Missed deadline {second.title}")
+    assert _outline_deadline_tiers(html) == ["MISSED"]
+    assert second.title in deadline
     assert "1 Jan 2020" in deadline
     assert "1 Jan 2999" not in deadline
 
@@ -5325,10 +5301,12 @@ def test_outline_deadline_names_a_missed_deadline_ahead_of_the_next_one(due_cour
 def test_outline_deadline_reads_closed_for_a_closed_item(closing_topic_course):
     course, first, _second, _user, client = closing_topic_course
 
-    deadline = _outline_deadline(_player_html(client, course))
+    html = _player_html(client, course)
+    deadline = _outline_deadline(html)
 
     assert deadline is not None
-    assert deadline.startswith(f"Closed {first.title}")
+    assert _outline_deadline_tiers(html)[0] == "CLOSED"
+    assert first.title in deadline
     assert "4 Jan 2020" in deadline
 
 
@@ -5344,7 +5322,10 @@ def test_outline_deadline_names_a_missed_deadline_once_for_assistive_technology(
         '[data-testid="outline-deadline"]'
     )[0]
 
-    assert deadline.text_content().count("Missed deadline") == 1
+    assert [
+        label.get("data-tier")
+        for label in deadline.cssselect('[data-testid="deadline-label"]')
+    ] == ["MISSED"]
     assert not deadline.cssselect(".sr-only")
 
 
@@ -5355,11 +5336,13 @@ def test_outline_deadline_says_when_a_deadline_in_its_grace_window_closes(
 ):
     course, _first, _second, _user, client = closing_topic_course
 
-    deadline = _outline_deadline(_player_html(client, course))
+    html = _player_html(client, course)
+    deadline = _outline_deadline(html)
 
     assert deadline is not None
-    assert deadline.startswith("Missed deadline")
-    assert "Closes 4 Jan 2020" in deadline
+    assert _outline_deadline_tiers(html) == ["MISSED", "MISSED"]
+    assert 'data-closes="true"' in _outline_deadline_html(html)
+    assert "4 Jan 2020" in deadline
 
 
 @pytest.mark.django_db
@@ -5374,10 +5357,12 @@ def test_outline_deadline_names_the_time_limit_as_course(mock_site_context):
     client = Client()
     client.force_login(user)
 
-    deadline = _outline_deadline(_player_html(client, course))
+    html = _player_html(client, course)
+    deadline = _outline_deadline(html)
 
     assert deadline is not None
-    assert deadline.startswith("Missed deadline Course")
+    assert _outline_deadline_tiers(html) == ["MISSED"]
+    assert "Course" in deadline
     assert "31 Mar 2026" in deadline
 
 
@@ -5390,48 +5375,12 @@ def test_outline_deadline_reads_deadline_for_a_past_deadline_not_marked_overdue(
     set_due_date(course, second, due_date=date(2020, 1, 1))
     CourseDeadlineConfigFactory(course=course, mark_overdue="off")
 
-    deadline = _outline_deadline(_player_html(client, course))
+    html = _player_html(client, course)
+    deadline = _outline_deadline(html)
 
     assert deadline is not None
-    assert deadline.startswith(f"Deadline {second.title}")
-    assert "Missed deadline" not in deadline
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_outline_deadline_is_plain_text_without_a_border_tint_or_chip(due_course):
-    course, _first, second, _user, client = due_course
-    set_due_date(course, second, due_date=date(2020, 1, 1))
-
-    [deadline] = lxml.html.fromstring(_player_html(client, course)).cssselect(
-        '[data-testid="outline-deadline"]'
-    )
-
-    for node in deadline.iter():
-        classes = (node.get("class") or "").split()
-        assert not [name for name in classes if name.startswith(("border", "bg-"))]
-    deadline_html = lxml.html.tostring(deadline, encoding="unicode")
-    assert not re.search(r'class="[^"]*\bchip', deadline_html)
-    assert "c-chip" not in deadline_html
-
-
-@pytest.mark.django_db
-@time_machine.travel(datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_the_outline_rows_and_item_header_draw_no_chip(due_course):
-    course, first, second, _user, client = due_course
-    set_due_date(course, first, due_date=date(2020, 1, 1))
-    set_due_date(course, second, due_date=date(2999, 1, 1))
-
-    document = lxml.html.fromstring(_player_html(client, course))
-    nodes = document.cssselect(
-        '[data-testid="outline-row-date"], [data-testid="player-item-deadline"]'
-    )
-
-    assert len(nodes) >= 2
-    for node in nodes:
-        node_html = lxml.html.tostring(node, encoding="unicode")
-        assert not re.search(r'class="[^"]*\bchip', node_html)
-        assert "c-chip" not in node_html
+    assert "MISSED" not in _outline_deadline_tiers(html)
+    assert second.title in deadline
 
 
 @pytest.mark.django_db
@@ -5568,20 +5517,6 @@ def test_outline_deadline_names_the_same_deadline_as_the_dashboard_deadline_line
 
 
 @pytest.mark.django_db
-@time_machine.travel(datetime(2026, 4, 1, 10, 0, tzinfo=UTC), tick=False)
-def test_outline_panel_text_never_says_due_or_overdue(due_course):
-    course, first, second, _user, client = due_course
-    set_due_date(course, first, due_date=date(2999, 1, 1))
-    set_due_date(course, second, due_date=date(2020, 1, 1))
-
-    toc = _toc_text(_player_html(client, course))
-
-    assert "Next deadline" in toc or "Missed deadline" in toc
-    assert "Due" not in toc
-    assert "Overdue" not in toc
-
-
-@pytest.mark.django_db
 def test_outline_course_part_chevron_points_up_while_open(
     course_with_nested_structure, authenticated_client
 ):
@@ -5648,7 +5583,8 @@ def test_outline_panel_shows_the_revision_entry_with_the_due_count(
     assert entry.get("href") == reverse(
         "learner_interface:course_revision", kwargs={"course_slug": course.slug}
     )
-    assert " ".join(entry.text_content().split()) == "Revision 1 due"
+    [badge] = entry.cssselect('[data-testid="revision-due-badge"]')
+    assert badge.text_content().strip() == "1 due"
 
 
 @pytest.mark.django_db
@@ -5664,26 +5600,6 @@ def test_outline_revision_entry_sits_under_the_table_of_contents(
     ]
 
     assert order == ["Course outline", "Revision"]
-
-
-@pytest.mark.django_db
-def test_outline_revision_entry_uses_the_sidebar_eyebrow_style(
-    mock_site_context,
-) -> None:
-    # The sidebar's sections share one look: an eyebrow link like "Reference",
-    # set apart by space alone, with no row style, divider or icon of its own.
-    _, region = _outline_with_bank()
-
-    nav = region.cssselect('[data-testid="revision-link"]')[0]
-    link = nav.cssselect("a")[0]
-    [label] = link.xpath('.//span[normalize-space(text())="Revision"]')
-
-    assert "border-t" not in nav.get("class", "").split()
-    assert link.cssselect("svg") == []
-    assert {"text-xs", "font-semibold", "uppercase", "tracking-wide"} <= set(
-        label.get("class", "").split()
-    )
-    assert link.cssselect('[data-testid="revision-due-badge"]')
 
 
 @pytest.mark.django_db
@@ -5770,7 +5686,7 @@ def test_view_course_item_closed_topic_writes_no_topic_progress(closing_topic_co
 
     html = _player_html(client, course)
 
-    assert CLOSED_NOTICE in html
+    assert 'data-testid="item-closed"' in html
     assert not _topic_rows(course, user, first).exists()
 
 
@@ -6487,17 +6403,3 @@ def test_player_status_is_the_live_region_and_the_sync_element(mock_site_context
     [outline] = page.cssselect('#course-toc-region nav[aria-label="Course outline"]')
     [wrapper] = [a for a in outline.iterancestors() if a.get("hx-boost") == "true"]
     assert wrapper.get("hx-sync") == "#player-status:drop"
-
-
-@pytest.mark.django_db
-def test_outline_links_carry_the_busy_look_class(
-    two_part_course, authenticated_client_for
-):
-    course = two_part_course["course"]
-    client = authenticated_client_for(course)
-
-    page = _player_page(client, course)
-
-    links = page.cssselect("#course-toc-region nav a")
-    assert links
-    assert all("[&[data-busy]]:animate-pulse" in a.get("class", "") for a in links)

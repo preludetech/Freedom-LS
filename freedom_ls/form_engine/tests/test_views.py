@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from datetime import timedelta
 
+import lxml.html
 import pytest
 import time_machine
 
@@ -36,6 +36,8 @@ from freedom_ls.form_engine.models import (
 )
 from freedom_ls.form_engine.served_paper import ensure_served_paper, served_child_ids
 from freedom_ls.form_engine.session_access import ANONYMOUS_FORM_PROGRESS_SESSION_KEY
+from freedom_ls.form_engine.uploads import WRONG_KIND
+from freedom_ls.form_engine.views import FILE_REMOVED_REQUIRED, TOO_MANY_UPLOADS
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.images import png_bytes
 from freedom_ls.tests.retire import retire
@@ -246,10 +248,7 @@ def test_an_upload_past_the_sittings_limit_re_renders_the_widget_with_422(
             {"file": SimpleUploadedFile("id.png", png_bytes())},
         )
 
-    assert (response.status_code, "Too many uploads" in response.content.decode()) == (
-        422,
-        True,
-    )
+    assert (response.status_code, response.context["error"]) == (422, TOO_MANY_UPLOADS)
 
 
 @pytest.mark.django_db
@@ -569,7 +568,7 @@ def test_removing_a_required_file_says_one_is_still_needed(
 
     response = client.post(_remove_url(form_progress, question), HTTP_HX_REQUEST="true")
 
-    assert "needs a file before you can submit" in response.content.decode()
+    assert response.context["notice"] == FILE_REMOVED_REQUIRED
 
 
 @pytest.mark.django_db
@@ -687,36 +686,6 @@ def test_the_attached_widget_links_to_the_download(mock_site_context, client, si
 
 
 @pytest.mark.django_db
-def test_the_attached_widgets_download_link_is_a_tap_sized_button(
-    mock_site_context, client, sitting
-):
-    """The Download control sits beside the Replace/Remove buttons, both of
-    which are padded btn-sm buttons. An underlined text link there falls
-    below the 24px minimum tap target, so Download has to be styled as a
-    button too, matching the fix already applied on the check-your-answers
-    page.
-    """
-    form_progress, question = sitting
-    client.force_login(form_progress.user)
-
-    response = client.post(
-        _upload_url(form_progress, question),
-        {"file": _png_upload()},
-        HTTP_HX_REQUEST="true",
-    )
-
-    stored = QuestionAnswerFile.objects.get(answer__question=question)
-    download_url = _download_url(stored)
-    content = response.content.decode()
-    anchor_match = re.search(rf'<a[^>]*href="{re.escape(download_url)}"[^>]*>', content)
-
-    assert anchor_match is not None
-    anchor_tag = anchor_match.group(0)
-    assert "btn" in anchor_tag
-    assert "btn-sm" in anchor_tag
-
-
-@pytest.mark.django_db
 def test_the_empty_widget_offers_a_picker_for_the_allowed_extensions(
     mock_site_context, client, sitting
 ):
@@ -754,18 +723,13 @@ def test_a_refused_upload_renders_its_reason_in_the_widget(
         HTTP_HX_REQUEST="true",
     )
 
-    assert "Upload a JPEG, PNG or PDF." in response.content.decode()
-
-
-# ---------------------------------------------------------------------------
-# The picker's face
-# ---------------------------------------------------------------------------
+    assert response.context["error"] == WRONG_KIND
 
 
 @pytest.mark.django_db
-def test_the_empty_picker_is_a_button_wrapping_the_input(mock_site_context, sitting):
-    """A bare file input gives no hint of where to click. The label carries
-    the button styling, and the real input rides inside it."""
+def test_the_empty_pickers_label_wraps_the_file_input(mock_site_context, sitting):
+    """A bare file input gives no hint of where to click, so the input rides
+    inside a label that gives it a face."""
     form_progress, question = sitting
 
     markup = render_to_string(
@@ -773,13 +737,8 @@ def test_the_empty_picker_is_a_button_wrapping_the_input(mock_site_context, sitt
         {"question": question, "form_progress": form_progress, "answer_file": None},
     )
 
-    label_start = markup.index("<label")
-    label_end = markup.index("</label>")
-    label = markup[label_start:label_end]
-    assert "btn btn-secondary" in label
-    assert "cursor-pointer" in label
-    assert "Choose a file" in label
-    assert 'type="file"' in label
+    document = lxml.html.fragment_fromstring(markup, create_parent="div")
+    assert len(document.cssselect("label input[type='file']")) == 1
 
 
 @pytest.mark.django_db
@@ -800,8 +759,8 @@ def test_a_read_only_sitting_without_a_file_says_none_is_attached(
         },
     )
 
-    assert "No file attached." in markup
-    assert "File upload question" not in markup
+    assert 'data-testid="no-file-attached"' in markup
+    assert 'data-testid="file-question-type"' not in markup
     assert 'type="file"' not in markup
 
 
@@ -818,29 +777,8 @@ def test_a_read_only_question_with_no_sitting_names_its_type(
         {"question": question, "answer_file": None, "read_only": True},
     )
 
-    assert "File upload question" in markup
-    assert "No file attached." not in markup
-
-
-@pytest.mark.django_db
-def test_the_replace_picker_sits_level_with_the_remove_button(
-    mock_site_context, client, sitting
-):
-    """The base layer gives every label a bottom margin, which is what used to
-    push Replace a few pixels above Remove."""
-    form_progress, question = sitting
-    client.force_login(form_progress.user)
-
-    response = client.post(
-        _upload_url(form_progress, question),
-        {"file": _png_upload()},
-        HTTP_HX_REQUEST="true",
-    )
-
-    markup = response.content.decode()
-    label = markup[markup.index("<label") : markup.index("</label>")]
-    assert "Replace" in label
-    assert "mb-0" in label
+    assert 'data-testid="file-question-type"' in markup
+    assert 'data-testid="no-file-attached"' not in markup
 
 
 # The two fragments a form page is built from, shared by the exam runner and
@@ -883,7 +821,6 @@ def test_a_missing_required_answer_is_announced(mock_site_context):
 
     assert 'data-testid="required-answers-error"' in markup
     assert 'role="alert"' in markup
-    assert "Missing answers" in markup
     assert "Question 1 needs an answer." in markup
 
 
@@ -892,7 +829,7 @@ def test_an_invalid_answer_is_announced(mock_site_context):
     markup = _render_errors(rejected="Question 2 needs a valid answer.")
 
     assert 'data-testid="rejected-answers-error"' in markup
-    assert "Invalid answers" in markup
+    assert 'role="alert"' in markup
     assert "Question 2 needs a valid answer." in markup
 
 

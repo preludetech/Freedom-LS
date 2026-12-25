@@ -14,6 +14,7 @@ from pydantic import ValidationError as PydanticValidationError
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.contrib.sites.models import Site
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.http import (
@@ -1226,7 +1227,7 @@ def course_pause(request: HttpRequest, course_slug: str) -> HttpResponse:
                 planned_resume_on=form.cleaned_data["planned_resume_on"],
             )
         except DeadlineActionError as error:
-            form.add_error(None, str(error))
+            form.add_error(None, ValidationError(str(error), code=error.code))
         else:
             messages.success(request, "You paused this course.")
             # The course's home lands on the paused panel.

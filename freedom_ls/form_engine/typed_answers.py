@@ -42,6 +42,12 @@ class RejectedAnswer:
     country: str = ""  # the country selected beside a phone number
 
 
+# Why a typed answer is refused. `text` is what the person typed.
+DATE_FORMAT = 'You entered "{text}". Enter a date in the format YYYY-MM-DD.'
+TIME_FORMAT = 'You entered "{text}". Enter a time in the format HH:MM.'
+WHOLE_NUMBER = "Enter a whole number."
+
+
 def parsed_date(text: str) -> date | None:
     """`text` as a date, or None when it does not parse.
 
@@ -108,7 +114,7 @@ def _with_scheme(text: str) -> str:
 def _number_shape(decimal_places: int) -> str:
     """What a number question with this many decimal places will accept."""
     if decimal_places == 0:
-        return "Enter a whole number."
+        return WHOLE_NUMBER
     places = "place" if decimal_places == 1 else "places"
     return f"Enter a number with at most {decimal_places} decimal {places}."
 
@@ -142,13 +148,13 @@ def answer_error(question: FormQuestion, text: str, country: str = "") -> str | 
     if question.type == QuestionType.DATE:
         date_value = parsed_date(text)
         if date_value is None:
-            return f'You entered "{text}". Enter a date in the format YYYY-MM-DD.'
+            return DATE_FORMAT.format(text=text)
         return _bounds_error(question, text, date_value, parsed_date, "date")
 
     if question.type == QuestionType.TIME:
         time_value = parsed_time(text)
         if time_value is None:
-            return f'You entered "{text}". Enter a time in the format HH:MM.'
+            return TIME_FORMAT.format(text=text)
         return _bounds_error(question, text, time_value, parsed_time, "time")
 
     if question.type == QuestionType.NUMBER:

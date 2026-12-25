@@ -71,7 +71,7 @@ def test_a_self_pause_with_no_reason_is_invalid() -> None:
     form = SelfPauseForm({"reason": ""})
 
     assert not form.is_valid()
-    assert form.errors["reason"] == ["Give a reason."]
+    assert form.has_error("reason", code="required")
 
 
 def test_a_self_pause_with_a_reason_and_no_resume_date_is_valid() -> None:

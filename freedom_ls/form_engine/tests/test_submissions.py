@@ -18,8 +18,9 @@ from freedom_ls.form_engine.factories import (
 )
 from freedom_ls.form_engine.models import FormQuestion
 from freedom_ls.form_engine.paging import unanswered_required_on_page
+from freedom_ls.form_engine.phone_numbers import INVALID_FOR_COUNTRY, LIKE_EXAMPLE
 from freedom_ls.form_engine.submissions import submitted_phone_country
-from freedom_ls.form_engine.typed_answers import RejectedAnswer
+from freedom_ls.form_engine.typed_answers import DATE_FORMAT, RejectedAnswer
 
 # ``FormProgress.save_answers`` stores a row only for questions the learner
 # actually answered. A blank row would count toward the answered tally shown in
@@ -282,7 +283,7 @@ def test_rejected_answer_is_returned_with_the_submitted_text(
 
     assert rejected[date_question.id] == RejectedAnswer(
         text="banana",
-        message='You entered "banana". Enter a date in the format YYYY-MM-DD.',
+        message=DATE_FORMAT.format(text="banana"),
     )
 
 
@@ -371,9 +372,10 @@ def test_rejected_phone_answer_comes_back_with_its_country_and_keeps_the_old_row
 
     assert rejected[phone_question.id] == RejectedAnswer(
         text="hello",
-        message=(
-            'You entered "hello". Enter a valid phone number for South Africa, '
-            "like 71 123 4567."
+        message=INVALID_FOR_COUNTRY.format(
+            text="hello",
+            country="South Africa",
+            like=LIKE_EXAMPLE.format(example="71 123 4567"),
         ),
         country="ZA",
     )

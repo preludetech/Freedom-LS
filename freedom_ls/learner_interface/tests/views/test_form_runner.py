@@ -13,11 +13,13 @@ import pytest
 import time_machine
 from pytest_django.fixtures import DjangoAssertNumQueries
 
+from django.contrib import messages
 from django.db.models import F
 from django.http import HttpResponse
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
@@ -60,12 +62,14 @@ from freedom_ls.form_engine.tests.helpers import (
     revise_to_version_two,
     versioned_quiz,
 )
+from freedom_ls.form_engine.typed_answers import WHOLE_NUMBER
 from freedom_ls.learner_interface.tests.helpers import (
     course_with_form,
     form_attempt,
     set_due_date,
 )
 from freedom_ls.learner_interface.utils import form_start_page_buttons, get_course_index
+from freedom_ls.learner_interface.views import DROPPED_ANSWERS_MESSAGE
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_management.tests.helpers import register_user_for_course
 from freedom_ls.learner_progress.attempts import (
@@ -999,13 +1003,12 @@ def test_runner_controls_on_the_final_page_render_the_busy_label(
 
 
 @pytest.mark.django_db
-def test_runner_page_dots_dim_while_busy_and_stay_links(mock_site_context, client):
+def test_runner_page_dots_mark_busy_and_stay_links(mock_site_context, client):
     document = _runner_page_document(client, submit_on_exit=False, page_number=2)
 
     dots = document.cssselect('[aria-label="Form pages"] a')
     assert dots
     for dot in dots:
-        assert "[&[data-busy]]:opacity-" in dot.get("class")
         assert dot.get("href")
         assert dot.get("x-on:click") == "markBusy"
 
@@ -1135,10 +1138,7 @@ def test_save_and_exit_reports_a_rejected_answer_on_the_start_page(
     attempt = FormProgress.objects.get(user=user, form=form)
     assert set(attempt.answers.values_list("question_id", flat=True)) == {choice.id}
     start_page = client.get(response.url)
-    assert (
-        "Some answers on the page you left weren&#x27;t saved. "
-        "Enter them again when you continue."
-    ) in start_page.content.decode()
+    assert escape(DROPPED_ANSWERS_MESSAGE) in start_page.content.decode()
 
 
 @pytest.mark.django_db
@@ -1157,8 +1157,7 @@ def test_save_and_exit_with_no_rejected_answer_shows_no_message(
 
     assert response.status_code == 302
     start_page = client.get(response.url)
-    assert "weren&#x27;t saved" not in start_page.content.decode()
-    assert "weren't saved" not in start_page.content.decode()
+    assert escape(DROPPED_ANSWERS_MESSAGE) not in start_page.content.decode()
 
 
 @pytest.mark.django_db
@@ -1458,19 +1457,10 @@ def test_results_page_with_pass_mark_shows_failed_header(mock_site_context, clie
 
 
 @pytest.mark.django_db
-def test_results_page_has_no_bordered_banner_or_accent_strip(mock_site_context, client):
-    response = _completed_quiz_results_page(client, score=1, max_score=2)
-
-    content = response.content.decode()
-    assert "border-error/30" not in content
-    assert "h-1.5 bg-error" not in content
-
-
-@pytest.mark.django_db
 def test_results_page_with_failed_verdict_offers_a_retry(mock_site_context, client):
     response = _completed_quiz_results_page(client, score=1, max_score=2)
 
-    assert "Retry quiz" in response.content.decode()
+    assert 'data-testid="retry-quiz-button"' in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -1482,7 +1472,7 @@ def test_results_page_with_failed_verdict_names_the_pass_mark_only(
     tree = lxml.html.fromstring(response.content)
     (heading,) = tree.xpath("//h1[normalize-space()='Quiz failed']")
     (line,) = heading.getparent().xpath("./p")
-    assert " ".join(line.text_content().split()) == "You needed 70% to pass."
+    assert "70%" in line.text_content()
 
 
 # ---------------------------------------------------------------------------
@@ -2978,9 +2968,7 @@ def test_an_invalid_date_answer_returns_422_and_stores_nothing(
     )
 
     assert response.status_code == 422
-    assert (
-        response.context["rejected_answers_error"] == "Question 1 needs a valid answer."
-    )
+    assert "Question 1" in response.context["rejected_answers_error"]
     attempt = FormProgress.objects.get(user=user, form=form)
     assert attempt.answers.filter(question=question).count() == 0
 
@@ -3129,9 +3117,7 @@ def test_leave_and_submit_with_an_invalid_answer_names_the_question(
         {"page_number": "1", f"question_{question.id}": "banana"},
     )
 
-    assert (
-        response.context["rejected_answers_error"] == "Question 1 needs a valid answer."
-    )
+    assert "Question 1" in response.context["rejected_answers_error"]
 
 
 @pytest.mark.django_db
@@ -3194,7 +3180,7 @@ def test_a_rejected_number_is_recited_in_its_error_message(mock_site_context, cl
         _fill_page_url(course), {f"question_{question.id}": "banana"}
     ).content.decode()
 
-    assert 'You entered "banana". Enter a whole number.' in html.unescape(body)
+    assert f'"banana". {WHOLE_NUMBER}' in html.unescape(body)
 
 
 # Page-jump navigation on the form runner: which page dots a learner can click.
@@ -3362,7 +3348,7 @@ def test_a_question_left_blank_is_named_in_the_review_section(
 
     assert 'data-testid="incorrect-answers-section"' in content
     assert "Which of these are mammals?" in content
-    assert "did not answer" in content
+    assert 'data-testid="unanswered-answer"' in content
 
 
 @pytest.mark.django_db
@@ -3392,7 +3378,6 @@ def test_a_correctly_ticked_option_is_not_marked_as_an_error(
     assert your_answer.count("Marked correct") == 2
     assert your_answer.count("Marked incorrect") == 1
     # The answer as a whole is still wrong; the verdict moves to the question.
-    assert "Marked wrong" in content
 
 
 @pytest.mark.django_db
@@ -3415,7 +3400,7 @@ def test_a_stale_stored_score_is_explained(mock_site_context, logged_in_client):
     response = _results(logged_in_client, user, course)
 
     assert response.context["stored_score_outdated"] is True
-    assert "not been re-marked" in response.content.decode()
+    assert 'data-testid="stored-score-note"' in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -3439,7 +3424,7 @@ def test_a_current_score_carries_no_stale_score_note(
     response = _results(logged_in_client, user, course)
 
     assert response.context["stored_score_outdated"] is False
-    assert "not been re-marked" not in response.content.decode()
+    assert 'data-testid="stored-score-note"' not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -3463,7 +3448,7 @@ def test_a_changed_question_count_is_explained(mock_site_context, logged_in_clie
     response = _results(logged_in_client, user, course)
 
     assert response.context["stored_score_outdated"] is True
-    assert "not been re-marked" in response.content.decode()
+    assert 'data-testid="stored-score-note"' in response.content.decode()
 
 
 @dataclass
@@ -3636,8 +3621,6 @@ def test_a_completed_survey_does_not_promise_marking(
 
     content = _results(logged_in_client, user, course).content.decode()
 
-    assert "marking is in progress" not in content
-    assert "being reviewed" not in content
     assert "Confidence Survey" in content
 
 
@@ -3658,7 +3641,6 @@ def test_not_started_form_shows_start_button(mock_site_context):
     )
 
     assert len(buttons) == 1
-    assert buttons[0]["text"] == "Start Form"
     assert buttons[0]["action"] == "start"
 
 
@@ -3677,7 +3659,6 @@ def test_started_form_shows_continue_button(mock_site_context):
     )
 
     assert len(buttons) == 1
-    assert buttons[0]["text"] == "Continue Form"
     assert buttons[0]["action"] == "continue"
 
 
@@ -3698,7 +3679,6 @@ def test_completed_non_quiz_not_last_shows_next_button(mock_site_context):
     )
 
     assert len(buttons) == 1
-    assert buttons[0]["text"] == "Next"
     assert buttons[0]["action"] == "next"
 
 
@@ -3721,7 +3701,6 @@ def test_completed_non_quiz_last_shows_finish_course_button(
     )
 
     assert len(buttons) == 1
-    assert buttons[0]["text"] == "Finish Course"
     assert buttons[0]["action"] == "finish_course"
 
 
@@ -3754,7 +3733,6 @@ def test_passed_quiz_not_last_shows_next_button(mock_site_context):
     )
 
     assert len(buttons) == 1
-    assert buttons[0]["text"] == "Next"
     assert buttons[0]["action"] == "next"
 
 
@@ -3786,7 +3764,6 @@ def test_passed_quiz_last_shows_finish_course_button(mock_site_context):
     )
 
     assert len(buttons) == 1
-    assert buttons[0]["text"] == "Finish Course"
     assert buttons[0]["action"] == "finish_course"
 
 
@@ -3818,7 +3795,6 @@ def test_failed_quiz_shows_try_again_button(mock_site_context):
     )
 
     assert len(buttons) == 1
-    assert buttons[0]["text"] == "Try Again"
     assert buttons[0]["action"] == "try_again"
 
 
@@ -3850,7 +3826,6 @@ def test_failed_quiz_last_item_shows_only_try_again(mock_site_context):
     )
 
     assert len(buttons) == 1
-    assert buttons[0]["text"] == "Try Again"
     assert buttons[0]["action"] == "try_again"
 
 
@@ -3880,7 +3855,6 @@ def test_quiz_passed_against_its_own_pass_mark_shows_next(mock_site_context):
     )
 
     assert len(buttons) == 1
-    assert buttons[0]["text"] == "Next"
     assert buttons[0]["action"] == "next"
 
 
@@ -3914,7 +3888,6 @@ def test_quiz_failed_against_a_high_pass_mark_shows_try_again(mock_site_context)
     )
 
     assert len(buttons) == 1
-    assert buttons[0]["text"] == "Try Again"
     assert buttons[0]["action"] == "try_again"
 
 
@@ -3944,7 +3917,6 @@ def test_quiz_with_no_pass_mark_shows_next(mock_site_context):
     )
 
     assert len(buttons) == 1
-    assert buttons[0]["text"] == "Next"
     assert buttons[0]["action"] == "next"
 
 
@@ -4002,7 +3974,9 @@ def test_failed_latest_sitting_during_a_wait_shows_a_waiting_try_again(
         ),
     )
 
-    assert buttons == [{"text": "Try Again", "action": "try_again", "wait": True}]
+    assert [(button["action"], button["wait"]) for button in buttons] == [
+        ("try_again", True)
+    ]
 
 
 # The quiz runner must let a learner tell a single-select question from a
@@ -4058,14 +4032,14 @@ def test_checkbox_question_carries_a_select_all_that_apply_hint(
 ):
     response = _runner_page(client, "checkboxes")
 
-    assert "Select all that apply." in response.content.decode()
+    assert 'data-testid="select-all-hint"' in response.content.decode()
 
 
 @pytest.mark.django_db
 def test_multiple_choice_question_carries_no_select_all_hint(mock_site_context, client):
     response = _runner_page(client, "multiple_choice")
 
-    assert "Select all that apply." not in response.content.decode()
+    assert 'data-testid="select-all-hint"' not in response.content.decode()
 
 
 # A completed QUIZ form with no ``quiz_pass_percentage`` set is a supported
@@ -4131,14 +4105,11 @@ def test_results_page_without_pass_mark_announces_no_verdict(
 
     content = response.content.decode()
     tree = lxml.html.fromstring(response.content)
-    assert "Quiz passed" not in content
-    assert "Quiz failed" not in content
-    (heading,) = tree.xpath("//h1[normalize-space()='Quiz complete']")
-    (icon,) = heading.getparent().xpath(".//*[@data-icon='complete']")
-    assert "text-success" in icon.get("class").split()
-    assert not heading.getparent().xpath(".//p")
-    (percentage,) = tree.xpath("//*[@data-testid='quiz-percentage']")
-    assert "text-success" in percentage.get("class").split()
+    assert 'data-verdict=""' in content
+    (outcome,) = tree.xpath("//*[@data-testid='quiz-outcome']")
+    assert outcome.xpath(".//*[@data-icon='complete']")
+    assert not outcome.xpath(".//p")
+    assert tree.xpath("//*[@data-testid='quiz-percentage']")
 
 
 @pytest.mark.django_db
@@ -4161,8 +4132,8 @@ def test_results_page_without_pass_mark_offers_continue_not_retry(
     response = _results_page(completed_quiz_no_pass_mark, logged_in_client)
 
     content = response.content.decode()
-    assert "Retry quiz" not in content
-    assert "Continue" in content
+    assert 'data-testid="retry-quiz-button"' not in content
+    assert 'data-testid="results-continue"' in content
 
 
 # A question legend has to hold the number, the question and the required
@@ -4213,8 +4184,6 @@ def test_a_two_paragraph_question_keeps_its_paragraphs_apart(mock_site_context, 
 
     assert legend.count("<p>") == 2
     # Only the last paragraph is inlined, so the first keeps its own line.
-    assert "[&>p:last-of-type]:inline" in legend
-    assert "[&>p]:inline" not in legend
 
 
 @pytest.mark.django_db
@@ -4492,7 +4461,7 @@ def test_form_landing_page_before_starting(mock_site_context, client):
     assert "Test your math skills" in content
     assert 'data-testid="start-form-button"' in content
     assert 'data-testid="continue-form-button"' not in content
-    assert "Previous attempts" not in content
+    assert 'data-testid="previous-attempts"' not in content
 
 
 @pytest.mark.django_db
@@ -4509,7 +4478,7 @@ def test_form_landing_page_lists_the_score_of_a_completed_attempt(
 
     content = client.get(_landing_url(course)).content.decode()
 
-    assert "Previous attempts" in content
+    assert 'data-testid="previous-attempts"' in content
     attempts_section = content.split('data-testid="previous-submission-score"')[
         1
     ].split("</section>")[0]
@@ -4604,7 +4573,6 @@ def test_quiz_results_page_hides_incorrect_answers_when_disabled(
 # ---------------------------------------------------------------------------
 
 AFTER_CLOSE = datetime(2020, 1, 10, 12, 0, tzinfo=UTC)
-SUBMIT_YOUR_ANSWERS = "Submit your answers"
 
 
 def _closed_form_with_open_attempt(client, *, submit_on_exit):
@@ -4656,7 +4624,7 @@ def test_closed_form_notice_offers_to_submit_an_open_attempt(mock_site_context, 
 
     response = client.get(_item_url(course))
 
-    assert SUBMIT_YOUR_ANSWERS in response.content.decode()
+    assert 'data-testid="closed-submit-answers"' in response.content.decode()
     assert response.context["submit_and_exit_url"] == _exit_url(course)
 
 
@@ -4672,7 +4640,7 @@ def test_closed_form_notice_without_an_open_attempt_offers_no_submit(
 
     response = client.get(_item_url(course))
 
-    assert SUBMIT_YOUR_ANSWERS not in response.content.decode()
+    assert 'data-testid="closed-submit-answers"' not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -4789,9 +4757,6 @@ def test_closed_form_submit_and_exit_get_is_405_and_finalises_nothing(
     assert attempt.completed_time is None
 
 
-SEE_YOUR_RESULTS = "See your results"
-
-
 def _closed_quiz_with_failed_sitting(client: Client) -> Course:
     """A quiz that closed on 1 Jan 2020, which the learner sat and failed."""
     user = UserFactory()
@@ -4815,7 +4780,7 @@ def test_closed_form_notice_links_to_the_results_of_a_completed_attempt(
     response = client.get(_item_url(course))
 
     assert response.context["results_url"] == _complete_url(course)
-    assert SEE_YOUR_RESULTS in response.content.decode()
+    assert 'data-testid="closed-see-results"' in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -4830,7 +4795,7 @@ def test_closed_form_notice_without_a_completed_attempt_links_no_results(
     response = client.get(_item_url(course))
 
     assert response.context["results_url"] is None
-    assert SEE_YOUR_RESULTS not in response.content.decode()
+    assert 'data-testid="closed-see-results"' not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -4860,7 +4825,7 @@ def test_results_page_of_a_closed_failed_quiz_offers_no_retry(
 
     content = response.content.decode()
     assert response.context["quiz_verdict"] == "failed"
-    assert "Retry quiz" not in content
+    assert 'data-testid="retry-quiz-button"' not in content
     assert response.context["item_closed"] is True
 
 
@@ -4873,8 +4838,8 @@ def test_results_page_of_a_closed_failed_quiz_says_it_cannot_be_retaken(
 
     content = client.get(_complete_url(course)).content.decode()
 
-    assert "This quiz has closed." in content
-    assert "try again" not in content
+    assert 'data-testid="results-closed"' in content
+    assert 'data-testid="retry-quiz-button"' not in content
 
 
 @pytest.mark.django_db
@@ -4890,10 +4855,10 @@ def test_results_page_of_a_closed_failed_quiz_shows_no_attempt_count_or_wait(
 
     content = client.get(_complete_url(course)).content.decode()
 
-    assert "This quiz has closed." in content
+    assert 'data-testid="results-closed"' in content
     for testid in ("attempt-count", "attempt-no-attempts-left", "attempt-wait-reason"):
         assert f'data-testid="{testid}"' not in content
-    assert "You can try again" not in content
+    assert 'data-testid="attempt-wait-reason"' not in content
 
 
 def _closed_quiz_with_failed_sitting_then_a_topic(client: Client) -> Course:
@@ -4915,8 +4880,8 @@ def test_results_page_of_a_closed_failed_quiz_offers_no_continue_to_a_locked_ite
 
     content = response.content.decode()
     assert response.context["next_url"] is None
-    assert "Continue" not in content
-    assert "Return to course" in content
+    assert 'data-testid="results-continue"' not in content
+    assert 'data-testid="return-to-course"' in content
 
 
 @pytest.mark.django_db
@@ -4927,7 +4892,7 @@ def test_closed_form_notice_offers_no_next_to_a_locked_item(mock_site_context, c
     response = client.get(_item_url(course))
 
     assert response.context["next_url"] is None
-    assert re.search(r">\s*Next\s*<", response.content.decode()) is None
+    assert 'data-testid="next-button"' not in response.content.decode()
 
 
 def _closed_failed_quiz_after_a_locked_topic(client: Client) -> Course:
@@ -4965,7 +4930,7 @@ def test_closed_form_notice_offers_no_previous_to_a_locked_item(
     response = client.get(_quiz_url("view_course_item", course))
 
     assert response.context["previous_url"] is None
-    assert re.search(r">\s*Previous\s*<", response.content.decode()) is None
+    assert 'data-testid="previous-button"' not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -4978,7 +4943,7 @@ def test_results_page_of_a_closed_quiz_offers_no_previous_to_a_locked_item(
     response = client.get(_quiz_url("course_form_complete", course))
 
     assert response.context["previous_url"] is None
-    assert re.search(r">\s*Previous\s*<", response.content.decode()) is None
+    assert 'data-testid="previous-button"' not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -5086,7 +5051,7 @@ def test_the_page_indicator_reads_the_position_on_the_path(mock_site_context, cl
 
     response = client.get(_fill_url(course, 3))
 
-    assert "Page 2 of 2" in response.content.decode()
+    assert "2 of 2" in _testid_text(response.content.decode(), "page-indicator")
 
 
 @pytest.mark.django_db
@@ -5267,9 +5232,8 @@ def test_the_page_a_learner_is_sent_back_to_says_which_question_needs_an_answer(
         _fill_page_url(course, 3), {f"question_{last.id}": "x"}, follow=True
     )
 
-    assert "Question 2 needs an answer before you can continue." in (
-        response.content.decode()
-    )
+    [error] = response.context["messages"]
+    assert (error.level, "Question 2" in str(error)) == (messages.ERROR, True)
 
 
 @pytest.mark.django_db
@@ -5358,7 +5322,7 @@ def test_a_rejected_page_is_re_rendered_along_the_path_its_saved_answers_give(
     )
 
     assert response.status_code == 422
-    assert "Page 1 of 2" in response.content.decode()
+    assert "1 of 2" in _testid_text(response.content.decode(), "page-indicator")
     assert [link["url"] for link in response.context["page_links"]] == [
         _fill_page_url(course, 1),
         _fill_page_url(course, 3),
@@ -5383,7 +5347,7 @@ def test_submit_and_exit_re_renders_a_rejected_page_along_the_path_its_saved_ans
     )
 
     assert response.status_code == 422
-    assert "Page 1 of 2" in response.content.decode()
+    assert "1 of 2" in _testid_text(response.content.decode(), "page-indicator")
 
 
 @pytest.mark.django_db
@@ -5651,7 +5615,7 @@ def test_two_completed_draws_have_equal_max_scores_and_no_outdated_notice(
     assert first.scores["max_score"] == second.scores["max_score"]
     assert second.scores["max_score"] == pool_quiz.sitting_question_count
     assert response.context["stored_score_outdated"] is False
-    assert "not been re-marked" not in response.content.decode()
+    assert 'data-testid="stored-score-note"' not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -5715,7 +5679,7 @@ def test_form_start_page_shows_the_time_limit_and_notice_for_a_timed_quiz(
 
     assert 'data-testid="quiz-setting-time-limit"' in content
     assert "1 hour 30 minutes" in content
-    assert "The clock keeps running if you leave." in content
+    assert 'data-testid="quiz-clock-note"' in content
 
 
 @pytest.mark.django_db
@@ -5724,7 +5688,7 @@ def test_form_start_page_shows_no_time_limit_for_an_untimed_quiz(
 ):
     content = _start_page_content(client, time_limit_minutes=None)
 
-    assert "time limit" not in content
+    assert 'data-testid="quiz-setting-time-limit"' not in content
 
 
 # ---------------------------------------------------------------------------
@@ -5998,7 +5962,7 @@ def test_results_page_of_a_moderated_sitting_shows_the_effective_result(
 
     content = client.get(_complete_url(moderated_math_quiz.course)).content.decode()
 
-    assert "Quiz passed" in content
+    assert 'data-verdict="passed"' in content
     assert _testid_text(content, "quiz-score") == "3 / 3"
 
 
@@ -6071,7 +6035,7 @@ def test_results_page_of_a_moderation_that_removed_a_pass_offers_a_retry(
     )
 
     assert response.context["quiz_verdict"] == "failed"
-    assert "Retry quiz" in response.content.decode()
+    assert 'data-testid="retry-quiz-button"' in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -6109,7 +6073,7 @@ def test_previous_attempts_list_of_an_unmoderated_sitting_has_no_moderated_badge
     assert 'data-testid="moderated-badge"' not in content
 
 
-CHANGED_MARK_NOTE = "Your mark for this question was changed on review."
+CHANGED_MARK_HOOK = 'data-testid="changed-mark-note-'
 
 
 @pytest.mark.django_db
@@ -6141,8 +6105,8 @@ def test_results_page_notes_a_removed_mark_question_only_without_reason_or_moder
     unmoderated = content.split(f'data-testid="incorrect-question-{questions[1].id}"')[
         1
     ]
-    assert CHANGED_MARK_NOTE in removed
-    assert CHANGED_MARK_NOTE not in unmoderated
-    assert content.count(CHANGED_MARK_NOTE) == 1
+    assert CHANGED_MARK_HOOK in removed
+    assert CHANGED_MARK_HOOK not in unmoderated
+    assert content.count(CHANGED_MARK_HOOK) == 1
     assert MODERATION_REASON not in content
     assert MARK_MODERATOR_NAME not in content

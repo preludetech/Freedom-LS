@@ -39,6 +39,10 @@ from freedom_ls.form_engine.page_flow import (
     resolve_page,
     submit_page,
 )
+from freedom_ls.form_engine.paging import (
+    rejected_answers_message,
+    unanswered_required_message,
+)
 
 
 def _post_data(pairs: dict[str, list[str]]) -> QueryDict:
@@ -122,10 +126,8 @@ def test_a_missing_required_answer_refuses_the_submission(two_page_form, sitting
     submission = submit_page(current, _post_data({}), sitting)
 
     assert submission.accepted is False
-    assert (
-        submission.required_answers_error
-        == f"Question {required.question_number()} needs an answer "
-        "before you can continue."
+    assert submission.required_answers_error == unanswered_required_message(
+        [required], full_path(two_page_form)
     )
 
 
@@ -162,9 +164,8 @@ def test_an_answer_that_is_not_valid_for_its_type_refuses_the_submission(
 
     assert submission.accepted is False
     assert date_question.id in submission.rejected_answers
-    assert (
-        submission.rejected_answers_error
-        == f"Question {date_question.question_number()} needs a valid answer."
+    assert submission.rejected_answers_error == rejected_answers_message(
+        [date_question], full_path(two_page_form)
     )
 
 

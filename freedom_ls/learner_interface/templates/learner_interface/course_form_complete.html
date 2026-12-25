@@ -26,13 +26,13 @@
             {% endcomment %}
             <div class="mb-8 space-y-2">
                 {% if quiz_verdict == "failed" %}
-                    <c-outcome-header icon="error" tone="error" heading="Quiz failed">
-                        You needed {{ form.quiz_pass_percentage }}% to pass.{% if access_ended %} <span data-testid="results-access-ended">Your access to this course has ended.</span>{% elif item_closed %} This quiz has closed.{% endif %}
+                    <c-outcome-header icon="error" tone="error" heading="Quiz failed" data-testid="quiz-outcome" data-verdict="failed">
+                        You needed {{ form.quiz_pass_percentage }}% to pass.{% if access_ended %} <span data-testid="results-access-ended">Your access to this course has ended.</span>{% elif item_closed %} <span data-testid="results-closed">This quiz has closed.</span>{% endif %}
                     </c-outcome-header>
                 {% elif quiz_verdict == "passed" %}
-                    <c-outcome-header icon="success" tone="success" heading="Quiz passed" />
+                    <c-outcome-header icon="success" tone="success" heading="Quiz passed" data-testid="quiz-outcome" data-verdict="passed" />
                 {% else %}
-                    <c-outcome-header icon="complete" tone="success" heading="Quiz complete" />
+                    <c-outcome-header icon="complete" tone="success" heading="Quiz complete" data-testid="quiz-outcome" data-verdict="" />
                 {% endif %}
                 {% if time_expired %}
                     <p class="text-center text-muted" data-testid="time-expired-note">
@@ -128,7 +128,7 @@
                                                     <span>{{ option.text }}</span>
                                                 </div>
                                             {% empty %}
-                                                <p class="text-muted italic">
+                                                <p class="text-muted italic" data-testid="unanswered-answer">
                                                     You did not answer this question.
                                                 </p>
                                             {% endfor %}
@@ -244,19 +244,19 @@
                     {% if attempt_decision.refusal == "waiting" %}
                         {% include "learner_interface/partials/attempt_decision.html#attempt-retry-button" with action_url=retry_url label="Retry quiz" testid="retry-quiz-button" wait=True %}
                     {% else %}
-                        <c-button loading="true" loading_text="Loading..." href="{{ retry_url }}" icon_left="retry" size="small">
+                        <c-button loading="true" loading_text="Loading..." href="{{ retry_url }}" icon_left="retry" size="small" data-testid="retry-quiz-button">
                             Retry quiz
                         </c-button>
                     {% endif %}
                 {% else %}
                     {% if next_url %}
-                        <c-button loading="true" loading_text="Loading..." href="{{ next_url }}" icon_right="next" size="small">
+                        <c-button loading="true" loading_text="Loading..." href="{{ next_url }}" icon_right="next" size="small" data-testid="results-continue">
                             Continue
                         </c-button>
                     {% else %}
                         <c-button loading="true" loading_text="Loading..." href="{% url 'learner_interface:view_course_item' course_slug=course.slug index=1 %}"
                                   icon_right="home"
-                                  size="small">
+                                  size="small" data-testid="return-to-course">
                             Return to course
                         </c-button>
                     {% endif %}

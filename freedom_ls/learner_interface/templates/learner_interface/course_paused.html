@@ -18,9 +18,9 @@ form, its latest score and verdict, linking to its read-only results page.
     <c-page flush="true" class="pt-0 lg:pt-0">
         <div class="mx-auto max-w-reading flex flex-col items-center gap-3 py-12 text-center" data-testid="course-paused-panel">
             <span aria-hidden="true" class="inline-flex text-muted"><c-icon name="paused" class="size-12" /></span>
-            <p class="font-semibold text-on-surface">{% if planned_resume_on %}Paused until <c-date :value="planned_resume_on" />{% else %}Paused{% endif %}</p>
+            <p class="font-semibold text-on-surface">{% if planned_resume_on %}<span data-testid="paused-until">Paused until <c-date :value="planned_resume_on" /></span>{% else %}Paused{% endif %}</p>
             {% if pause_is_staff %}
-                <p>Paused by your educator.{% if not planned_resume_on %} You can continue when they resume it.{% endif %}</p>
+                <p data-testid="paused-by-educator">Paused by your educator.{% if not planned_resume_on %} <span data-testid="paused-waits-for-educator">You can continue when they resume it.</span>{% endif %}</p>
             {% endif %}
             <p class="text-muted">Your progress is saved. Your deadlines move by the time paused.</p>
             {% if pause_is_own %}

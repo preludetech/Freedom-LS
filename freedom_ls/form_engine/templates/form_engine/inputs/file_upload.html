@@ -38,7 +38,7 @@ With no sitting (an educator's preview) there is no answer to report, so
 the question names its type instead of claiming nothing was attached.
 {% endcomment %}
 {% if read_only and not form_progress %}
-<p class="text-sm text-muted">File upload question</p>
+<p class="text-sm text-muted" data-testid="file-question-type">File upload question</p>
 {% else %}
 <div id="question-{{ question.id }}-file"
      class="space-y-2"
@@ -92,7 +92,7 @@ the question names its type instead of claiming nothing was attached.
             That file is larger than {{ limits.max_label }}. Choose a smaller one.
         </p>
     {% else %}
-        <p class="text-sm text-muted">No file attached.</p>
+        <p class="text-sm text-muted" data-testid="no-file-attached">No file attached.</p>
     {% endif %}
 </div>
 {% endif %}

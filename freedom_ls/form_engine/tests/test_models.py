@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -37,7 +38,14 @@ from freedom_ls.form_engine.factories import (
     served_paper_of,
 )
 from freedom_ls.form_engine.models import (
+    DECLARATION_APPEND_ONLY,
+    DISTURBANCE_MISMATCH,
+    MARK_MODERATION_APPEND_ONLY,
+    NOT_SCORED_AS_QUIZ,
+    QUIZ_HAS_NO_QUESTIONS,
+    QUIZ_NOT_SCORED_YET,
     TIME_UP_LEAD,
+    VERSION_BACKED_READ_ONLY,
     CompletionReason,
     Form,
     FormContent,
@@ -957,8 +965,10 @@ def test_adding_a_loose_question_to_a_drawing_page_fails_validation(
     page = _even_drawing_page()
     loose = FormQuestionFactory.build(form_page=page, order=6)
 
-    with pytest.raises(ValidationError, match="same number of questions"):
+    with pytest.raises(ValidationError) as excinfo:
         loose.clean()
+
+    assert excinfo.value.code == "uneven_drawing_units"
 
 
 @pytest.mark.django_db
@@ -969,8 +979,10 @@ def test_moving_a_question_out_of_its_group_on_a_drawing_page_fails_validation(
     question = page.questions.get(order=2)
     question.order = 10
 
-    with pytest.raises(ValidationError, match="same number of questions"):
+    with pytest.raises(ValidationError) as excinfo:
         question.clean()
+
+    assert excinfo.value.code == "uneven_drawing_units"
 
 
 @pytest.mark.django_db
@@ -980,8 +992,10 @@ def test_a_content_block_with_no_question_on_a_drawing_page_fails_validation(
     page = _even_drawing_page()
     stray = FormContentFactory.build(form_page=page, order=6)
 
-    with pytest.raises(ValidationError, match="share a group with a question"):
+    with pytest.raises(ValidationError) as excinfo:
         stray.clean()
+
+    assert excinfo.value.code == "content_block_without_question"
 
 
 @pytest.mark.django_db
@@ -1141,7 +1155,7 @@ def test_saving_a_stored_declaration_again_raises(mock_site_context: object) -> 
     declaration = FormDeclarationFactory()
     declaration.typed_name = "Changed Name"
 
-    with pytest.raises(ValueError, match="append-only"):
+    with pytest.raises(ValueError, match=re.escape(DECLARATION_APPEND_ONLY)):
         declaration.save()
 
 
@@ -1149,7 +1163,7 @@ def test_saving_a_stored_declaration_again_raises(mock_site_context: object) -> 
 def test_queryset_update_of_declarations_raises(mock_site_context: object) -> None:
     FormDeclarationFactory()
 
-    with pytest.raises(ValueError, match="append-only"):
+    with pytest.raises(ValueError, match=re.escape(DECLARATION_APPEND_ONLY)):
         FormDeclaration.objects.update(typed_name="Changed Name")
 
 
@@ -1158,7 +1172,7 @@ def test_bulk_update_of_declarations_raises(mock_site_context: object) -> None:
     declaration = FormDeclarationFactory()
     declaration.typed_name = "Changed Name"
 
-    with pytest.raises(ValueError, match="append-only"):
+    with pytest.raises(ValueError, match=re.escape(DECLARATION_APPEND_ONLY)):
         FormDeclaration.objects.bulk_update([declaration], ["typed_name"])
 
 
@@ -2049,7 +2063,7 @@ def _version_backed(question: FormQuestion) -> FormQuestion:
 def test_saving_a_version_backed_question_raises(versioned_choice: FormQuestion):
     backed = _version_backed(versioned_choice)
 
-    with pytest.raises(ValueError, match="read-only"):
+    with pytest.raises(ValueError, match=re.escape(VERSION_BACKED_READ_ONLY)):
         backed.save()
 
 
@@ -2057,7 +2071,7 @@ def test_saving_a_version_backed_question_raises(versioned_choice: FormQuestion)
 def test_deleting_a_version_backed_question_raises(versioned_choice: FormQuestion):
     backed = _version_backed(versioned_choice)
 
-    with pytest.raises(ValueError, match="read-only"):
+    with pytest.raises(ValueError, match=re.escape(VERSION_BACKED_READ_ONLY)):
         backed.delete()
 
 
@@ -2065,7 +2079,7 @@ def test_deleting_a_version_backed_question_raises(versioned_choice: FormQuestio
 def test_saving_a_version_backed_option_raises(versioned_choice: FormQuestion):
     option = _version_backed(versioned_choice).options.all()[0]
 
-    with pytest.raises(ValueError, match="read-only"):
+    with pytest.raises(ValueError, match=re.escape(VERSION_BACKED_READ_ONLY)):
         option.save()
 
 
@@ -2073,7 +2087,7 @@ def test_saving_a_version_backed_option_raises(versioned_choice: FormQuestion):
 def test_deleting_a_version_backed_option_raises(versioned_choice: FormQuestion):
     option = _version_backed(versioned_choice).options.all()[0]
 
-    with pytest.raises(ValueError, match="read-only"):
+    with pytest.raises(ValueError, match=re.escape(VERSION_BACKED_READ_ONLY)):
         option.delete()
 
 
@@ -2465,7 +2479,7 @@ def test_a_disturbance_completion_with_a_mismatched_pair_is_refused(
 ) -> None:
     sitting = _timed_sitting()
 
-    with pytest.raises(ValueError, match="disturbance"):
+    with pytest.raises(ValueError, match=re.escape(DISTURBANCE_MISMATCH)):
         sitting.complete(reason, disturbance_kind=kind, disturbed_at=at)
 
 
@@ -2517,7 +2531,7 @@ def test_saving_a_stored_mark_moderation_again_raises(
     moderation = _moderate(two_question_quiz, two_question_quiz.second)
     moderation.reason = "Changed"
 
-    with pytest.raises(ValueError, match="append-only"):
+    with pytest.raises(ValueError, match=re.escape(MARK_MODERATION_APPEND_ONLY)):
         moderation.save()
 
 
@@ -2527,7 +2541,7 @@ def test_queryset_update_of_mark_moderations_raises(
 ) -> None:
     _moderate(two_question_quiz, two_question_quiz.second)
 
-    with pytest.raises(ValueError, match="append-only"):
+    with pytest.raises(ValueError, match=re.escape(MARK_MODERATION_APPEND_ONLY)):
         MarkModeration.objects.update(reason="Changed")
 
 
@@ -2538,7 +2552,7 @@ def test_bulk_update_of_mark_moderations_raises(
     moderation = _moderate(two_question_quiz, two_question_quiz.second)
     moderation.reason = "Changed"
 
-    with pytest.raises(ValueError, match="append-only"):
+    with pytest.raises(ValueError, match=re.escape(MARK_MODERATION_APPEND_ONLY)):
         MarkModeration.objects.bulk_update([moderation], ["reason"])
 
 
@@ -2629,6 +2643,11 @@ def test_current_mark_moderations_holds_the_newest_row_per_question_in_one_query
     }
 
 
+NO_PERCENTAGE = "|".join(
+    map(re.escape, [QUIZ_NOT_SCORED_YET, NOT_SCORED_AS_QUIZ, QUIZ_HAS_NO_QUESTIONS])
+)
+
+
 @pytest.mark.parametrize(
     "pair",
     [None, {}, {"score": 1}, {"max_score": 1}, {"score": 0, "max_score": 0}],
@@ -2637,7 +2656,7 @@ def test_current_mark_moderations_holds_the_newest_row_per_question_in_one_query
 def test_quiz_percentage_of_raises_on_a_pair_with_no_percentage(
     pair: dict[str, int] | None,
 ) -> None:
-    with pytest.raises(ValueError, match=r"score|quiz|questions"):
+    with pytest.raises(ValueError, match=NO_PERCENTAGE):
         quiz_percentage_of(pair)
 
 

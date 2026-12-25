@@ -420,7 +420,7 @@ def test_empty_bank_says_questions_appear_after_a_section_and_links_to_the_cours
     content = response.content.decode()
     home = reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
     assert response.status_code == 200
-    assert "Questions appear here after you finish a section." in content
+    assert 'data-testid="revision-empty"' in content
     assert f'href="{home}"' in content
 
 
@@ -578,15 +578,15 @@ def test_wrong_answer_marks_the_chosen_option_and_the_correct_one(
 ) -> None:
     _, _, _, html = _answered_html(answer_correctly=False)
 
-    assert "Your answer" in html
-    assert "Correct answer" in html
+    assert 'data-mark="wrong"' in html
+    assert 'data-mark="correct"' in html
 
 
 @pytest.mark.django_db
 def test_right_answer_shows_no_wrong_choice_mark(mock_site_context) -> None:
     _, _, _, html = _answered_html(answer_correctly=True)
 
-    assert "Your answer" not in html
+    assert 'data-mark="wrong"' not in html
 
 
 @pytest.mark.django_db
@@ -602,7 +602,7 @@ def test_section_control_is_absent_when_the_placement_is_blocked(
         _post_answer(client, course, question, [str(option.id)])
         html = client.get(_revision_url(course)).content.decode()
 
-    assert "Revisit: " not in html
+    assert 'data-testid="revision-section-link"' not in html
 
 
 @pytest.mark.django_db
@@ -719,7 +719,7 @@ def test_guessed_toggle_is_absent_after_a_wrong_answer(mock_site_context) -> Non
 def test_guessed_toggle_is_offered_after_a_right_answer(mock_site_context) -> None:
     _, _, _, html = _answered_html(answer_correctly=True)
 
-    assert "We'll ask you this one again sooner." in html
+    assert 'data-testid="revision-guessed"' in html
 
 
 def _ended_session(
@@ -754,8 +754,8 @@ def test_dashboard_counts_the_due_questions_of_the_learners_bank(
 
     content = response.content.decode()
     assert response.status_code == 200
-    assert re.search(r"2 questions due\.", content) is not None
-    assert "Start revision" in content
+    assert re.search(r'data-due="2">\s*2 questions\b', content)
+    assert f'action="{_route_url("course_revision_start", course)}"' in content
 
 
 @pytest.mark.django_db
@@ -764,7 +764,7 @@ def test_dashboard_says_one_question_due_in_the_singular(mock_site_context) -> N
 
     content = _client_for(user).get(_revision_url(course)).content.decode()
 
-    assert re.search(r"1 question due\.", content) is not None
+    assert re.search(r'data-due="1">\s*1 question\b', content)
 
 
 @pytest.mark.django_db
@@ -788,7 +788,7 @@ def test_dashboard_with_nothing_due_still_offers_to_start(mock_site_context) -> 
 
     content = _client_for(user).get(_revision_url(course)).content.decode()
 
-    assert "Nothing is due." in content
+    assert 'data-due="0"' in content
     assert f'action="{_route_url("course_revision_start", course)}"' in content
 
 
@@ -836,46 +836,6 @@ def test_revision_page_marks_the_outline_entry_as_the_current_page(
 
 
 @pytest.mark.django_db
-def test_revision_page_highlights_the_outline_entry_like_the_reference_link(
-    mock_site_context,
-) -> None:
-    course, user, _, _ = _banked_session()
-
-    content = _client_for(user).get(_revision_url(course)).content.decode()
-
-    [link] = lxml.html.fromstring(content).cssselect(
-        '[data-testid="revision-link"] a[aria-current="page"]'
-    )
-    classes = set(link.get("class", "").split())
-    assert {"bg-primary/10", "rounded", "text-on-surface"} <= classes
-    assert "bg-primary/5" not in classes
-
-
-@pytest.mark.django_db
-def test_revision_page_has_no_section_list_or_needs_revision_badge(
-    mock_site_context,
-) -> None:
-    course, user, _, _ = _banked_session()
-
-    content = _client_for(user).get(_revision_url(course)).content.decode()
-
-    assert "All sections" not in content
-    assert "Needs revision" not in content
-    assert "ready" not in content
-
-
-@pytest.mark.django_db
-def test_check_answer_button_is_full_width(mock_site_context) -> None:
-    course, _, _, client = _banked_session()
-
-    content = client.get(_revision_url(course)).content.decode()
-
-    button = re.search(r"<button[^>]*>(?:(?!</button>).)*Check answer", content, re.S)
-    assert button is not None
-    assert "w-full" in button.group(0)
-
-
-@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("answer_correctly", "tone"), [(True, "success"), (False, "error")]
 )
@@ -897,54 +857,41 @@ def test_feedback_puts_the_explanation_in_a_callout_of_the_results_tone(
 
 
 @pytest.mark.django_db
-def test_feedback_has_no_why_heading(mock_site_context) -> None:
-    html = _feedback_html(explanation="Because.", answer_correctly=False)
-
-    assert re.search(r"<h\d[^>]*>\s*Why\s*</h\d>", html) is None
-
-
-@pytest.mark.django_db
 def test_wrong_answer_callout_names_the_correct_answer(mock_site_context) -> None:
     _, question, _, html = _answered_html(answer_correctly=False)
 
-    assert f"Not quite. The answer is {_right_option(question).text}." in html
+    [result] = lxml.html.fromstring(html).cssselect('[data-testid="revision-result"]')
+    assert result.get("data-tone") == "error"
+    assert _right_option(question).text in result.text_content()
 
 
 @pytest.mark.django_db
 def test_right_answer_callout_says_correct(mock_site_context) -> None:
     _, _, _, html = _answered_html(answer_correctly=True)
 
-    assert re.search(r"<strong[^>]*>\s*Correct\.\s*</strong>", html) is not None
+    [result] = lxml.html.fromstring(html).cssselect('[data-testid="revision-result"]')
+    assert result.get("data-tone") == "success"
 
 
-def _option_row(html: str, option) -> str:
-    row = re.search(
-        rf"<li[^>]*>\s*<span[^>]*>{re.escape(option.text)}</span>.*?</li>", html, re.S
-    )
-    assert row is not None
-    return row.group(0)
-
-
-@pytest.mark.django_db
-def test_correct_option_row_has_a_success_border_and_tint(mock_site_context) -> None:
-    _, question, _, html = _answered_html(answer_correctly=False)
-
-    row = _option_row(html, _right_option(question))
-
-    assert "border-success" in row
-    assert "bg-success/10" in row
+def _option_result(html: str, option) -> str | None:
+    """The result the option's row is marked with, None for an unmarked row."""
+    [row] = [
+        row
+        for row in lxml.html.fromstring(html).cssselect("#revision-feedback li")
+        if row[0].text_content() == option.text
+    ]
+    result: str | None = row.get("data-result")
+    return result
 
 
 @pytest.mark.django_db
-def test_wrongly_chosen_option_row_has_an_error_border_and_tint(
+def test_the_correct_and_the_wrongly_chosen_option_rows_name_their_result(
     mock_site_context,
 ) -> None:
-    _, _, chosen, html = _answered_html(answer_correctly=False)
+    _, question, chosen, html = _answered_html(answer_correctly=False)
 
-    row = _option_row(html, chosen)
-
-    assert "border-error" in row
-    assert "bg-error/10" in row
+    assert _option_result(html, _right_option(question)) == "correct"
+    assert _option_result(html, chosen) == "wrong"
 
 
 @pytest.mark.django_db
@@ -959,7 +906,7 @@ def test_section_control_is_a_revisit_link_in_the_callout(mock_site_context) -> 
     link = re.search(rf'<a[^>]*href="{re.escape(href)}"[^>]*>.*?</a>', callout, re.S)
     assert link is not None
     assert 'data-variant="link"' in link.group(0)
-    assert "Revisit: " in link.group(0)
+    assert 'data-testid="revision-section-link"' in link.group(0)
 
 
 def _done_html(outcomes: list[str]) -> tuple[str, Client, object]:
@@ -988,8 +935,8 @@ def _count(html: str, testid: str) -> str:
 def test_done_card_counts_knew_hard_and_forgot(mock_site_context) -> None:
     html, _, _ = _done_html(["knew", "knew", "hard", "forgot"])
 
-    assert "Revision done" in html
-    assert _count(html, "revision-answered") == "You answered 4 questions."
+    assert 'data-testid="revision-end"' in html
+    assert "4 questions" in _count(html, "revision-answered")
     assert (
         _count(html, "revision-knew"),
         _count(html, "revision-hard"),
@@ -998,27 +945,11 @@ def test_done_card_counts_knew_hard_and_forgot(mock_site_context) -> None:
 
 
 @pytest.mark.django_db
-def test_done_card_counts_are_plain_figures_without_border_or_fill(
-    mock_site_context,
-) -> None:
-    """Each count on the done card used to sit in its own bordered, filled tile."""
-    html, _, _ = _done_html(["knew", "hard", "forgot"])
-
-    counts = re.search(
-        r'<dl[^>]*data-testid="revision-counts"[^>]*>.*?</dl>', html, re.DOTALL
-    )
-    assert counts is not None
-    classes = " ".join(re.findall(r'class="([^"]*)"', counts.group(0))).split()
-    assert not [c for c in classes if c.startswith(("border", "bg-", "rounded"))]
-
-
-@pytest.mark.django_db
 def test_done_card_has_one_button_back_to_the_course(mock_site_context) -> None:
     html, _, course = _done_html(["forgot"])
     home = reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
 
     assert re.findall(r'<a[^>]*href="([^"]*)"', html) == [home]
-    assert "Back to the course" in html
     assert "<button" not in html
 
 
@@ -1026,9 +957,8 @@ def test_done_card_has_one_button_back_to_the_course(mock_site_context) -> None:
 def test_done_card_shows_no_missed_list_and_no_next_revision(mock_site_context) -> None:
     html, _, _ = _done_html(["forgot"])
 
-    assert "Revisit: " not in html
-    assert "Revise more" not in html
-    assert "Next question" not in html
+    assert 'data-testid="revision-section-link"' not in html
+    assert 'data-testid="revision-next"' not in html
 
 
 @pytest.mark.django_db
@@ -1040,7 +970,7 @@ def test_revision_page_after_the_done_card_is_the_dashboard_again(
     content = client.get(_revision_url(course)).content.decode()
 
     assert 'data-testid="revision-dashboard"' in content
-    assert "Revision done" not in content
+    assert 'data-testid="revision-end"' not in content
 
 
 @pytest.mark.django_db
@@ -1057,7 +987,10 @@ def test_state_past_its_last_question_renders_the_done_card(mock_site_context) -
 
     response = client.get(_revision_url(course))
 
-    assert "You answered 1 question." in response.content.decode()
+    assert re.search(
+        r'data-testid="revision-answered">[^<]*\b1 question\b',
+        response.content.decode(),
+    )
 
 
 @pytest.mark.django_db

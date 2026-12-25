@@ -370,7 +370,12 @@ def _exit_message(
     title = child.title if child else ""
     duration = presence_duration_text(timeout_seconds)
     ended = (
-        format_html(" Your attempt at {} has ended.", title) if attempt_ended else ""
+        format_html(
+            ' <span data-testid="exit-ended-attempt">Your attempt at {} has ended.</span>',
+            title,
+        )
+        if attempt_ended
+        else ""
     )
     if exit == PresenceExit.LOGOUT:
         return format_html(

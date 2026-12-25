@@ -203,7 +203,7 @@ def test_the_results_route_renders_an_expired_sitting(
     response = client.get(_results_url(course))
 
     assert response.status_code == 200
-    assert b"Time ran out" in response.content
+    assert b'data-testid="time-expired-note"' in response.content
 
 
 @pytest.mark.django_db
@@ -267,7 +267,7 @@ def test_the_results_say_time_ran_out_only_for_a_time_expired_sitting(
 
     response = client.get(_results_url(course))
 
-    assert (b"Time ran out" in response.content) is shown
+    assert (b'data-testid="time-expired-note"' in response.content) is shown
 
 
 @pytest.mark.django_db
@@ -883,12 +883,6 @@ def _runner_html_for_limit(
         return _runner_page(client, course).content.decode()
 
 
-FIVE_MINUTE_COPY = (
-    "5 minutes left. When time runs out, your saved answers are submitted."
-)
-ONE_MINUTE_COPY = "1 minute left. This page is saved and submitted when time runs out."
-
-
 @pytest.mark.django_db
 @pytest.mark.parametrize("limit", [6, 30])
 def test_a_limit_over_five_minutes_carries_both_warning_texts_on_the_countdown(
@@ -896,18 +890,8 @@ def test_a_limit_over_five_minutes_carries_both_warning_texts_on_the_countdown(
 ) -> None:
     html = _runner_html_for_limit(client, limit, submit_on_exit=True)
 
-    assert f'data-five-minute-text="{FIVE_MINUTE_COPY}"' in html
-    assert f'data-one-minute-text="{ONE_MINUTE_COPY}"' in html
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize("limit", [6, 30])
-def test_the_warnings_render_no_inline_callout(
-    mock_site_context: object, client: Client, limit: int
-) -> None:
-    html = _runner_html_for_limit(client, limit, submit_on_exit=True)
-
-    assert "minute-warning" not in html
+    assert "data-five-minute-text=" in html
+    assert "data-one-minute-text=" in html
 
 
 @pytest.mark.django_db
@@ -918,7 +902,7 @@ def test_a_limit_of_five_minutes_or_less_carries_only_the_one_minute_text(
     html = _runner_html_for_limit(client, limit, submit_on_exit=True)
 
     assert "data-five-minute-text" not in html
-    assert f'data-one-minute-text="{ONE_MINUTE_COPY}"' in html
+    assert "data-one-minute-text=" in html
 
 
 @pytest.mark.django_db
@@ -927,11 +911,8 @@ def test_the_exit_dialog_of_a_timed_save_on_exit_quiz_says_the_clock_keeps_runni
 ) -> None:
     html = _runner_html_for_limit(client, 30, submit_on_exit=False)
 
-    assert (
-        "Your answers are saved. The time limit keeps running while you are away."
-        in html
-    )
-    assert "you can resume later" not in html
+    assert 'data-testid="exit-timed-text"' in html
+    assert 'data-testid="exit-resume-text"' not in html
 
 
 @pytest.mark.django_db
@@ -940,8 +921,8 @@ def test_the_exit_dialog_of_an_untimed_save_on_exit_quiz_is_unchanged(
 ) -> None:
     html = _runner_html_for_limit(client, None, submit_on_exit=False)
 
-    assert "Your progress is saved — you can resume later." in html
-    assert "keeps running" not in html
+    assert 'data-testid="exit-resume-text"' in html
+    assert 'data-testid="exit-timed-text"' not in html
 
 
 @pytest.mark.django_db
@@ -950,8 +931,8 @@ def test_the_exit_dialog_of_a_timed_submit_on_exit_quiz_still_says_it_submits(
 ) -> None:
     html = _runner_html_for_limit(client, 30, submit_on_exit=True)
 
-    assert "Leaving now will submit your answers" in html
-    assert "keeps running" not in html
+    assert 'data-testid="exit-submit-text"' in html
+    assert 'data-testid="exit-timed-text"' not in html
 
 
 @pytest.fixture

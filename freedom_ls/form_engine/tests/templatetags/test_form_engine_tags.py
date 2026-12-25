@@ -193,7 +193,7 @@ def test_unhandled_question_type_is_called_out(mock_site_context):
 
     markup = _render(question)
 
-    assert "ERROR! UNHANDLED FORM TYPE" in markup
+    assert 'data-testid="unhandled-question-type"' in markup
 
 
 @pytest.mark.django_db
@@ -497,7 +497,7 @@ def test_phone_question_renders_a_labelled_country_select(mock_site_context):
 
     markup = _render(question)
 
-    assert f'<label for="phone_country_{question.id}">Country</label>' in markup
+    assert f'<label for="phone_country_{question.id}">' in markup
     assert f'<select id="phone_country_{question.id}"' in markup
     assert f'name="phone_country_{question.id}"' in markup
 
@@ -518,7 +518,7 @@ def test_phone_question_renders_a_labelled_number_input(mock_site_context):
 
     markup = _render(question)
 
-    assert f'<label for="question_{question.id}">Phone number</label>' in markup
+    assert f'<label for="question_{question.id}">' in markup
     assert 'autocomplete="tel"' in markup
 
 
@@ -530,7 +530,7 @@ def test_phone_country_select_starts_on_an_empty_choose_a_country_option(
 
     markup = _render(question)
 
-    assert '<option value="">Choose a country</option>' in markup
+    assert '<option value="">' in markup
 
 
 @pytest.mark.django_db

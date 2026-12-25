@@ -27,6 +27,25 @@ from django.utils import translation
 # membership do not import the library themselves.
 SUPPORTED_REGIONS = phonenumbers.SUPPORTED_REGIONS
 
+# Why a phone answer is refused. `text` is what the person typed.
+COUNTRY_MISSING = (
+    'You entered "{text}". Choose a country, or start the number '
+    "with + and its country code."
+)
+HAS_EXTENSION = 'You entered "{text}". Enter the number without an extension.'
+EXTRA_DIGITS = 'You entered "{text}". Leave out the {extra} at the start{like}.'
+WRONG_CALLING_CODE = (
+    'You entered "{text}". Enter the number that follows +{calling_code}{like}.'
+)
+INVALID_INTERNATIONAL = (
+    'You entered "{text}". Enter a valid phone number, starting '
+    "with + and its country code."
+)
+INVALID_FOR_COUNTRY = (
+    'You entered "{text}". Enter a valid phone number for {country}{like}.'
+)
+LIKE_EXAMPLE = ", like {example}"
+
 
 def _active_language() -> str:
     # None while translations are deactivated, as in a management command.
@@ -112,17 +131,14 @@ def phone_answer_error(text: str, country: str) -> str | None:
     """Why `text`, with `country` selected, is not an acceptable phone answer."""
     international = _has_calling_code(text)
     if not international and not country:
-        return (
-            f'You entered "{text}". Choose a country, or start the number '
-            f"with + and its country code."
-        )
+        return COUNTRY_MISSING.format(text=text)
     number = _parsed(text, country)
     if number is None:
         return _invalid_message(text, country)
     if number.extension:
         # E.164 cannot hold an extension, and dropping it without a word would
         # store a different number than the one typed.
-        return f'You entered "{text}". Enter the number without an extension.'
+        return HAS_EXTENSION.format(text=text)
     # The library reads letters as keypad digits ("0800 FLOWERS"). A typed word
     # is far more often a mistake than a vanity number.
     if any(ch.isalpha() for ch in text) or not phonenumbers.is_valid_number(number):
@@ -134,7 +150,7 @@ def phone_answer_error(text: str, country: str) -> str | None:
 
 def _like(country: str) -> str:
     example = phone_example(country)
-    return f", like {example}" if example is not None else ""
+    return LIKE_EXAMPLE.format(example=example) if example is not None else ""
 
 
 def _extra_digits_message(text: str, country: str, number: PhoneNumber) -> str | None:
@@ -151,26 +167,18 @@ def _extra_digits_message(text: str, country: str, number: PhoneNumber) -> str |
         return None
     if typed.endswith(national):
         extra = typed[: -len(national)]
-        return (
-            f'You entered "{text}". Leave out the {extra} at the start{_like(country)}.'
-        )
+        return EXTRA_DIGITS.format(text=text, extra=extra, like=_like(country))
     calling_code = phonenumbers.country_code_for_region(country)
-    return (
-        f'You entered "{text}". Enter the number that follows '
-        f"+{calling_code}{_like(country)}."
+    return WRONG_CALLING_CODE.format(
+        text=text, calling_code=calling_code, like=_like(country)
     )
 
 
 def _invalid_message(text: str, country: str) -> str:
     if _has_calling_code(text):
-        return (
-            f'You entered "{text}". Enter a valid phone number, starting '
-            f"with + and its country code."
-        )
+        return INVALID_INTERNATIONAL.format(text=text)
     name = _country_name(country, _active_language())
-    return (
-        f'You entered "{text}". Enter a valid phone number for {name}{_like(country)}.'
-    )
+    return INVALID_FOR_COUNTRY.format(text=text, country=name, like=_like(country))
 
 
 def _after_calling_code(number: PhoneNumber) -> str:

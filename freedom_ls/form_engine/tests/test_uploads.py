@@ -26,15 +26,19 @@ def _upload(name: str, content: bytes) -> SimpleUploadedFile:
 
 
 def test_no_file_at_all_is_rejected():
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as excinfo:
         validate_and_sanitise(None)
+
+    assert excinfo.value.code == "no_file"
 
 
 def test_an_executable_renamed_as_a_png_is_rejected():
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as excinfo:
         validate_and_sanitise(
             _upload("payload.png", b"\x7fELF\x02\x01\x01" + b"\x00" * 64)
         )
+
+    assert excinfo.value.code == "unreadable"
 
 
 def test_a_pdf_renamed_as_a_jpg_is_stored_as_a_pdf():
@@ -47,20 +51,26 @@ def test_a_pdf_renamed_as_a_jpg_is_stored_as_a_pdf():
 
 
 def test_an_unlisted_extension_is_rejected():
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as excinfo:
         validate_and_sanitise(_upload("notes.docx", png_bytes()))
+
+    assert excinfo.value.code == "wrong_kind"
 
 
 def test_a_truncated_image_is_rejected():
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as excinfo:
         validate_and_sanitise(_upload("half.png", png_bytes()[:-20]))
+
+    assert excinfo.value.code == "unreadable"
 
 
 def test_an_image_past_the_pixel_ceiling_is_rejected(monkeypatch):
     monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 100)
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as excinfo:
         validate_and_sanitise(_upload("huge.png", png_bytes(width=200, height=200)))
+
+    assert excinfo.value.code == "too_many_pixels"
 
 
 def _png_claiming(width: int, height: int) -> bytes:
@@ -79,8 +89,10 @@ def test_an_image_declaring_too_many_pixels_is_rejected_before_it_is_decoded(
     decoded = []
     monkeypatch.setattr(Image.Image, "load", lambda self: decoded.append(self))
 
-    with pytest.raises(ValidationError, match="too large"):
+    with pytest.raises(ValidationError) as excinfo:
         validate_and_sanitise(bomb)
+
+    assert excinfo.value.code == "too_many_pixels"
 
     assert decoded == []
 
@@ -94,8 +106,10 @@ def test_an_image_within_the_pixel_ceiling_is_accepted():
 def test_a_file_over_the_byte_cap_is_rejected():
     oversized = png_bytes() + b"\x00" * MAX_UPLOAD_BYTES
 
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as excinfo:
         validate_and_sanitise(_upload("big.png", oversized))
+
+    assert excinfo.value.code == "too_large"
 
 
 def test_the_handle_is_rewound_after_a_rejection():

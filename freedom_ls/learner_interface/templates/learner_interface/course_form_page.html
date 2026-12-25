@@ -152,7 +152,7 @@ examRunnerForm scope (no intermediate x-data between them).
                                 {% comment %}Body{% endcomment %}
                                 <div class="px-6 py-4 space-y-3">
                                     {% if form.submit_on_exit %}
-                                        <p class="text-on-surface">
+                                        <p class="text-on-surface" data-testid="exit-submit-text">
                                             Leaving now will submit your answers and score your attempt.
                                             You won't be able to change your answers afterwards.
                                         </p>
@@ -161,7 +161,7 @@ examRunnerForm scope (no intermediate x-data between them).
                                             {% if disturbance_rule.outcome == "auto_fail" %}Come back within {{ disturbance_duration }}, or your attempt ends and is failed.{% else %}Come back within {{ disturbance_duration }}, or your attempt ends and is marked with the answers you have saved.{% endif %}
                                         </p>
                                     {% else %}
-                                        <p class="text-on-surface">
+                                        <p class="text-on-surface" data-testid="{% if remaining_seconds is not None %}exit-timed-text{% else %}exit-resume-text{% endif %}">
                                             {% if remaining_seconds is not None %}Your answers are saved. The time limit keeps running while you are away.{% else %}Your progress is saved — you can resume later.{% endif %}
                                         </p>
                                     {% endif %}

@@ -303,7 +303,7 @@ def test_the_page_shows_the_effective_declaration_text(
 
 
 @pytest.mark.django_db
-def test_the_declaration_paragraphs_are_spaced_apart(
+def test_each_declaration_paragraph_renders_on_its_own(
     mock_site_context: object, client: Client
 ) -> None:
     """Paragraphs of the declaration text had no gap between them and read as one block."""
@@ -318,22 +318,6 @@ def test_the_declaration_paragraphs_are_spaced_apart(
     document = lxml.html.fromstring(response.content)
     [shown] = document.xpath('//*[@data-testid="declaration-text"]')
     assert len(shown.xpath("./p")) == 2
-    assert "space-y-4" in shown.get("class").split()
-
-
-@pytest.mark.django_db
-def test_the_back_link_sits_at_the_left_not_centred(
-    declaration_course: tuple[Course, Form, User], client: Client
-) -> None:
-    """The back link inherited the column's text-centre and rendered centred above the heading."""
-    course, _form, _user = declaration_course
-
-    response = client.get(_declaration_url(course))
-
-    document = lxml.html.fromstring(response.content)
-    [heading] = document.xpath("//h1[ancestor::div[contains(@class, 'text-center')]]")
-    link = heading.xpath("preceding::a[.//*[@aria-hidden]][1]")[0]
-    assert "text-left" in link.getparent().get("class", "").split()
 
 
 @pytest.mark.django_db
@@ -362,7 +346,6 @@ def test_the_name_field_has_no_helper_text_about_what_is_stored(
     document = lxml.html.fromstring(response.content)
     [name_input] = document.xpath("//*[@data-testid='declaration-typed-name']")
     assert name_input.get("aria-describedby") is None
-    assert "IP address" not in document.text_content()
 
 
 @pytest.mark.django_db

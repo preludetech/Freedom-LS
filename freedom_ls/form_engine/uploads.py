@@ -51,12 +51,12 @@ def validate_and_sanitise(
     never reaches a storage key.
     """
     if uploaded_file is None:
-        raise ValidationError("Choose a file to upload.")
+        raise ValidationError("Choose a file to upload.", code="no_file")
     if Path(uploaded_file.name or "").suffix.lower() not in ALLOWED_EXTENSIONS:
-        raise ValidationError(WRONG_KIND)
+        raise ValidationError(WRONG_KIND, code="wrong_kind")
     # Checked before reading, so an enormous upload is never pulled into memory.
     if (uploaded_file.size or 0) > MAX_UPLOAD_BYTES:
-        raise ValidationError(TOO_LARGE)
+        raise ValidationError(TOO_LARGE, code="too_large")
 
     try:
         uploaded_file.seek(0)
@@ -67,7 +67,7 @@ def validate_and_sanitise(
         uploaded_file.seek(0)
 
     if len(raw) > MAX_UPLOAD_BYTES:
-        raise ValidationError(TOO_LARGE)
+        raise ValidationError(TOO_LARGE, code="too_large")
 
     if raw.startswith(PDF_MAGIC):
         return ContentFile(raw), ".pdf"
@@ -81,7 +81,7 @@ def _reencode_image(raw: bytes) -> tuple[ContentFile, str]:
             # oversize one is refused before a single pixel is decoded.
             header = Image.open(io.BytesIO(raw))
             if header.width * header.height > MAX_IMAGE_PIXELS:
-                raise ValidationError(TOO_MANY_PIXELS)
+                raise ValidationError(TOO_MANY_PIXELS, code="too_many_pixels")
             # verify() decodes the whole stream rather than only the header, and
             # destroys the object it is called on -- hence the second open. A
             # header can parse cleanly over a truncated body, and that file would
@@ -91,13 +91,15 @@ def _reencode_image(raw: bytes) -> tuple[ContentFile, str]:
             image_format = opened.format
             opened.load()
         except BOMB_FAILURES as err:
-            raise ValidationError(TOO_MANY_PIXELS) from err
+            raise ValidationError(TOO_MANY_PIXELS, code="too_many_pixels") from err
         except DECODE_FAILURES as err:
-            raise ValidationError("File is not a readable image or PDF.") from err
+            raise ValidationError(
+                "File is not a readable image or PDF.", code="unreadable"
+            ) from err
 
     extension = ALLOWED_IMAGE_FORMATS.get(image_format or "")
     if extension is None:
-        raise ValidationError(WRONG_KIND)
+        raise ValidationError(WRONG_KIND, code="wrong_kind")
 
     # Apply the orientation tag before dropping the metadata that carries it, so
     # a phone photo is stored the way up it was taken.

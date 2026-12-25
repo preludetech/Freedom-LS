@@ -10,7 +10,7 @@ history). Until then it holds the due count and the start button only.
     </div>
     <h1 class="mt-0">Revision</h1>
     {% if has_bank %}
-        <p class="text-lg text-muted" data-testid="revision-due">
+        <p class="text-lg text-muted" data-testid="revision-due" data-due="{{ due_count }}">
             {% if due_count %}
                 {{ due_number }} question{{ due_count|pluralize }} due.
             {% else %}
@@ -22,7 +22,7 @@ history). Until then it holds the due count and the start button only.
             <c-button type="submit" class="w-full py-3 text-lg">Start revision</c-button>
         </form>
     {% else %}
-        <p class="text-lg text-muted">Questions appear here after you finish a section.</p>
+        <p class="text-lg text-muted" data-testid="revision-empty">Questions appear here after you finish a section.</p>
         <c-button href="{% url 'learner_interface:course_home' course.slug %}" class="w-full">Back to the course</c-button>
     {% endif %}
 </section>

@@ -316,15 +316,18 @@ class FormContent(MarkdownContent):
     def clean(self) -> None:
         error = drawing_page_unit_error(self)
         if error is not None:
-            raise ValidationError(error)
+            raise error
+
+
+VERSION_BACKED_READ_ONLY = (
+    "A version-backed question or option is read-only: it has no row of its own"
+)
 
 
 def _refuse_when_version_backed(instance: FormQuestion | QuestionOption) -> None:
     """A version-backed instance is a read-only view of a version, not a row."""
     if instance.pinned_version is not None:
-        raise ValueError(
-            "A version-backed question or option is read-only: it has no row of its own"
-        )
+        raise ValueError(VERSION_BACKED_READ_ONLY)
 
 
 class FormQuestion(BaseContent):
@@ -405,11 +408,14 @@ class FormQuestion(BaseContent):
         ran it over a question edited by hand -- so `max = "31/12/2010"` saved
         silently and then did nothing at all, in the browser or on the server.
         """
-        error = question_bounds_error(
+        bounds_error = question_bounds_error(
             self.type, self.min, self.max, self.decimal_places
-        ) or drawing_page_unit_error(self)
-        if error is not None:
-            raise ValidationError(error)
+        )
+        if bounds_error is not None:
+            raise ValidationError(bounds_error)
+        unit_error = drawing_page_unit_error(self)
+        if unit_error is not None:
+            raise unit_error
 
     @property
     def number_step(self) -> str:
@@ -476,7 +482,9 @@ class FormQuestion(BaseContent):
         return self.question[:50]
 
 
-def drawing_page_unit_error(edited: FormContent | FormQuestion) -> str | None:
+def drawing_page_unit_error(
+    edited: FormContent | FormQuestion,
+) -> ValidationError | None:
     """Why saving this child would break its drawing page, or None.
 
     A sitting draws whole units, so the count a learner is told up front only
@@ -501,14 +509,20 @@ def drawing_page_unit_error(edited: FormContent | FormQuestion) -> str | None:
         shuffle_units(children), lambda child: isinstance(child, FormQuestion)
     )
     if 0 in counts:
-        return gettext(
-            "Every content block on a drawing page must share a group with a "
-            "question it introduces."
+        return ValidationError(
+            gettext(
+                "Every content block on a drawing page must share a group with a "
+                "question it introduces."
+            ),
+            code="content_block_without_question",
         )
     if len(set(counts)) > 1:
-        return gettext(
-            "Every question or group on a drawing page must hold the same number "
-            "of questions, so each sitting is worth the same."
+        return ValidationError(
+            gettext(
+                "Every question or group on a drawing page must hold the same number "
+                "of questions, so each sitting is worth the same."
+            ),
+            code="uneven_drawing_units",
         )
     return None
 
@@ -865,19 +879,24 @@ TIME_UP_LEAD = timedelta(seconds=5)
 EXPIRY_GRACE = timedelta(seconds=10)
 
 
+QUIZ_NOT_SCORED_YET = "Need to score the quiz before calling this method"
+NOT_SCORED_AS_QUIZ = "This attempt was not scored as a quiz"
+QUIZ_HAS_NO_QUESTIONS = "A quiz with no questions has no percentage to report"
+
+
 def quiz_percentage_of(pair: Mapping | None) -> int:
     """The percentage a `{"score", "max_score"}` pair stands for.
 
     Raises ValueError for a pair with no percentage to read.
     """
     if not pair:
-        raise ValueError("Need to score the quiz before calling this method")
+        raise ValueError(QUIZ_NOT_SCORED_YET)
     # An attempt whose scores were written under another strategy — a form
     # switched to QUIZ after it was sat, or a row written by hand — carries
     # no quiz score to read. ValueError, not the natural KeyError, because
     # that is what every caller's guard already catches.
     if "score" not in pair or "max_score" not in pair:
-        raise ValueError("This attempt was not scored as a quiz")
+        raise ValueError(NOT_SCORED_AS_QUIZ)
 
     score: int = pair["score"]
     max_score: int = pair["max_score"]
@@ -885,9 +904,14 @@ def quiz_percentage_of(pair: Mapping | None) -> int:
     # max_score 0. ValueError, not the natural ZeroDivisionError, because
     # that is what every caller's guard already catches.
     if not max_score:
-        raise ValueError("A quiz with no questions has no percentage to report")
+        raise ValueError(QUIZ_HAS_NO_QUESTIONS)
 
     return round((score / max_score) * 100)
+
+
+DISTURBANCE_MISMATCH = (
+    "A disturbance kind and instant go with a disturbance reason, and with no other."
+)
 
 
 class FormProgress(SiteAwareModel):
@@ -1168,10 +1192,7 @@ class FormProgress(SiteAwareModel):
         """
         has_kind, has_instant = disturbance_kind is not None, disturbed_at is not None
         if has_kind != has_instant or has_kind != (reason in DISTURBANCE_REASONS):
-            raise ValueError(
-                "A disturbance kind and instant go with a disturbance reason, "
-                "and with no other."
-            )
+            raise ValueError(DISTURBANCE_MISMATCH)
         # Local import: conditions imports this module.
         from .conditions import current_path
         from .served_paper import ensure_served_paper
@@ -1602,13 +1623,13 @@ class FormDeclarationQuerySet(models.QuerySet["FormDeclaration"]):
     work; every call that would change a stored row raises."""
 
     def update(self, **kwargs: object) -> int:
-        raise ValueError(_APPEND_ONLY_MESSAGE)
+        raise ValueError(DECLARATION_APPEND_ONLY)
 
     def bulk_update(self, *args: object, **kwargs: object) -> int:
-        raise ValueError(_APPEND_ONLY_MESSAGE)
+        raise ValueError(DECLARATION_APPEND_ONLY)
 
 
-_APPEND_ONLY_MESSAGE = (
+DECLARATION_APPEND_ONLY = (
     "FormDeclaration is append-only: a signed declaration cannot be changed"
 )
 
@@ -1637,14 +1658,14 @@ class FormDeclaration(SiteAwareModel):
         # The UUID pk is set before the first save, so `_state.adding` is what
         # tells a first save from a second.
         if self.pk is not None and self._state.adding is False:
-            raise ValueError(_APPEND_ONLY_MESSAGE)
+            raise ValueError(DECLARATION_APPEND_ONLY)
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"{self.typed_name} - {self.form_progress}"
 
 
-_MARK_MODERATION_APPEND_ONLY_MESSAGE = (
+MARK_MODERATION_APPEND_ONLY = (
     "MarkModeration is append-only: a mark moderation cannot be changed"
 )
 
@@ -1658,10 +1679,10 @@ class MarkModerationQuerySet(models.QuerySet["MarkModeration"]):
     that would change a stored row raises."""
 
     def update(self, **kwargs: object) -> int:
-        raise ValueError(_MARK_MODERATION_APPEND_ONLY_MESSAGE)
+        raise ValueError(MARK_MODERATION_APPEND_ONLY)
 
     def bulk_update(self, *args: object, **kwargs: object) -> int:
-        raise ValueError(_MARK_MODERATION_APPEND_ONLY_MESSAGE)
+        raise ValueError(MARK_MODERATION_APPEND_ONLY)
 
 
 class MarkModeration(SiteAwareModel):
@@ -1698,7 +1719,7 @@ class MarkModeration(SiteAwareModel):
         # The UUID pk is set before the first save, so `_state.adding` is what
         # tells a first save from a second.
         if self.pk is not None and self._state.adding is False:
-            raise ValueError(_MARK_MODERATION_APPEND_ONLY_MESSAGE)
+            raise ValueError(MARK_MODERATION_APPEND_ONLY)
         super().save(*args, **kwargs)
 
     def __str__(self) -> str:

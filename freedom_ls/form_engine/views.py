@@ -35,6 +35,11 @@ from freedom_ls.form_engine.sitting_locks import sitting_is_locked
 from freedom_ls.form_engine.uploads import validate_and_sanitise
 
 FILE_WIDGET_TEMPLATE = "form_engine/inputs/file_upload.html"
+TOO_MANY_UPLOADS = "Too many uploads in a row. Wait a minute and try again."
+FILE_REMOVED = "File removed."
+FILE_REMOVED_REQUIRED = (
+    "File removed. This question needs a file before you can submit."
+)
 
 
 def _owned_file_question(
@@ -111,7 +116,7 @@ def partial_question_file_upload(
             form_progress,
             question,
             None,
-            error="Too many uploads in a row. Wait a minute and try again.",
+            error=TOO_MANY_UPLOADS,
             status=422,
         )
 
@@ -161,11 +166,7 @@ def partial_question_file_remove(
     # removes the stored object.
     form_progress.answers.filter(question_id=question.id).delete()
 
-    notice = (
-        "File removed. This question needs a file before you can submit."
-        if question.required
-        else "File removed."
-    )
+    notice = FILE_REMOVED_REQUIRED if question.required else FILE_REMOVED
     return _render_file_widget(request, form_progress, question, None, notice=notice)
 
 

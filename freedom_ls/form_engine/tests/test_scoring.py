@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from uuid import uuid4
 
 import pytest
@@ -16,6 +17,8 @@ from freedom_ls.form_engine.factories import (
     QuestionOptionFactory,
 )
 from freedom_ls.form_engine.models import (
+    NOT_SCORED_AS_QUIZ,
+    QUIZ_HAS_NO_QUESTIONS,
     Form,
     FormPage,
     FormProgress,
@@ -819,7 +822,7 @@ def test_quiz_percentage_raises_value_error_when_there_are_no_questions(
         user=UserFactory(), form=form, scores={"score": 0, "max_score": 0}
     )
 
-    with pytest.raises(ValueError, match="no questions"):
+    with pytest.raises(ValueError, match=re.escape(QUIZ_HAS_NO_QUESTIONS)):
         form_progress.quiz_percentage()
 
 
@@ -831,7 +834,7 @@ def test_passed_raises_value_error_when_there_are_no_questions(mock_site_context
         user=UserFactory(), form=form, scores={"score": 0, "max_score": 0}
     )
 
-    with pytest.raises(ValueError, match="no questions"):
+    with pytest.raises(ValueError, match=re.escape(QUIZ_HAS_NO_QUESTIONS)):
         form_progress.passed()
 
 
@@ -854,7 +857,7 @@ def test_quiz_percentage_raises_value_error_when_scores_are_not_quiz_shaped(
         scores={"Satisfaction": 5, "Recommendation": 3},
     )
 
-    with pytest.raises(ValueError, match="not scored as a quiz"):
+    with pytest.raises(ValueError, match=re.escape(NOT_SCORED_AS_QUIZ)):
         form_progress.quiz_percentage()
 
 
@@ -869,7 +872,7 @@ def test_passed_raises_value_error_when_scores_are_not_quiz_shaped(mock_site_con
         scores={"Satisfaction": 5, "Recommendation": 3},
     )
 
-    with pytest.raises(ValueError, match="not scored as a quiz"):
+    with pytest.raises(ValueError, match=re.escape(NOT_SCORED_AS_QUIZ)):
         form_progress.passed()
 
 

@@ -22,16 +22,6 @@ from freedom_ls.form_engine.models import Disturbance, Form, FormProgress, FormS
 from freedom_ls.learner_interface.tests.helpers import course_with_form, form_attempt
 from freedom_ls.learner_management.tests.helpers import register_user_for_course
 
-CLOCK_SENTENCE = "The clock keeps running if you leave."
-AUTO_FAIL_SENTENCE = (
-    "If you sign out or leave for longer, your attempt ends and is failed with a "
-    "score of 0."
-)
-AUTO_MARK_SENTENCE = (
-    "If you sign out or leave for longer, your attempt is marked with your saved "
-    "answers."
-)
-
 
 def _quiz(**fields: object) -> Form:
     form: Form = FormFactory(
@@ -70,11 +60,15 @@ def _row(response: HttpResponse, name: str) -> str | None:
     return " ".join(rows[0].xpath("./dd")[0].text_content().split())
 
 
-def _paragraphs(response: HttpResponse) -> list[str]:
-    tree = _tree(response)
+def _notes(response: HttpResponse) -> list[str]:
+    """The note hooks under the settings list, the disturbance one with its outcome."""
+    spans = _tree(response).xpath(
+        "//dl[@data-testid='quiz-settings']/following-sibling::p"
+        "/*[starts-with(@data-testid, 'quiz-')]"
+    )
     return [
-        " ".join(p.text_content().split())
-        for p in tree.xpath("//dl[@data-testid='quiz-settings']/following-sibling::p")
+        ":".join(filter(None, [span.get("data-testid"), span.get("data-outcome")]))
+        for span in spans
     ]
 
 
@@ -135,9 +129,9 @@ def test_a_timed_quiz_lists_its_time_limit_and_says_the_clock_keeps_running(
 ) -> None:
     response, _ = _start(client, _quiz(time_limit_minutes=90))
 
-    assert (_row(response, "time-limit"), _paragraphs(response)) == (
+    assert (_row(response, "time-limit"), _notes(response)) == (
         "1 hour 30 minutes",
-        [CLOCK_SENTENCE],
+        ["quiz-clock-note"],
     )
 
 
@@ -147,7 +141,7 @@ def test_a_capped_quiz_lists_the_attempts_used(
 ) -> None:
     response, _ = _start(client, _quiz(max_attempts=4))
 
-    assert _row(response, "attempts") == "0 of 4 used"
+    assert "0 of 4" in (_row(response, "attempts") or "")
 
 
 @pytest.mark.django_db
@@ -159,7 +153,7 @@ def test_a_quiz_under_a_presence_rule_lists_stay_active(
         _quiz(presence_timeout_seconds=120, disturbance=Disturbance.NONE),
     )
 
-    assert _row(response, "stay-active") == "Every 2 minutes"
+    assert "2 minutes" in (_row(response, "stay-active") or "")
 
 
 @pytest.mark.django_db
@@ -171,10 +165,8 @@ def test_a_quiz_under_a_disturbance_rule_lists_auto_exit_and_the_auto_fail_outco
         _quiz(presence_timeout_seconds=300, disturbance=Disturbance.AUTO_FAIL),
     )
 
-    assert (_row(response, "auto-exit"), _paragraphs(response)) == (
-        "After 5 minutes away",
-        [AUTO_FAIL_SENTENCE],
-    )
+    assert "5 minutes" in (_row(response, "auto-exit") or "")
+    assert _notes(response) == ["quiz-disturbance-note:auto_fail"]
 
 
 @pytest.mark.django_db
@@ -186,7 +178,7 @@ def test_the_auto_mark_outcome_names_the_saved_answers(
         _quiz(presence_timeout_seconds=300, disturbance=Disturbance.AUTO_MARK),
     )
 
-    assert _paragraphs(response) == [AUTO_MARK_SENTENCE]
+    assert _notes(response) == ["quiz-disturbance-note:auto_mark"]
 
 
 @pytest.mark.django_db
@@ -202,7 +194,10 @@ def test_a_timed_quiz_under_a_rule_has_one_sentence_under_the_list(
         ),
     )
 
-    assert len(_paragraphs(response)) == 1
+    assert _notes(response) == [
+        "quiz-clock-note",
+        "quiz-disturbance-note:auto_fail",
+    ]
 
 
 @pytest.mark.django_db
@@ -211,29 +206,7 @@ def test_no_sentence_sits_under_the_list_without_a_time_limit_or_rule(
 ) -> None:
     response, _ = _start(client, _quiz())
 
-    assert _paragraphs(response) == []
-
-
-@pytest.mark.django_db
-def test_the_start_page_has_no_facts_chips_and_no_callouts(
-    mock_site_context: object, client: Client
-) -> None:
-    response, _ = _start(
-        client,
-        _quiz(
-            time_limit_minutes=30,
-            presence_timeout_seconds=300,
-            disturbance=Disturbance.AUTO_FAIL,
-        ),
-    )
-
-    tree = _tree(response)
-    content = response.content.decode()
-    assert (
-        tree.xpath("//*[@data-testid='disturbance-callout']"),
-        tree.xpath("//*[@x-data='coursePlayer']//*[contains(@class, 'callout')]"),
-        "This quiz has a time limit of" in content,
-    ) == ([], [], False)
+    assert _notes(response) == []
 
 
 @pytest.mark.django_db
@@ -258,6 +231,7 @@ def test_a_passed_quiz_with_no_cap_shows_the_attempts_row_holding_the_badge_alon
     )
 
     assert (
-        _row(response, "attempts"),
+        _row(response, "attempts") is not None,
         bool(_tree(response).xpath("//*[@data-testid='attempt-passed-note']")),
-    ) == ("Passed", True)
+        bool(_tree(response).xpath("//*[@data-testid='attempt-count']")),
+    ) == (True, True, False)

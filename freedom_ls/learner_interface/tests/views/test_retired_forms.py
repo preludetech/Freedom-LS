@@ -144,4 +144,4 @@ def test_quiz_fill_page_of_a_pinned_sitting_serves_a_retired_question_without_a_
     assert f"question_{question.id}" in {
         node.get("name") for node in document.xpath("//*[@name]")
     }
-    assert "Retired" not in document.text_content()
+    assert not document.xpath('//*[@data-testid="retired-badge"]')

@@ -16,7 +16,14 @@ from dataclasses import dataclass
 import pytest
 
 from freedom_ls.form_engine.factories import FormQuestionFactory
-from freedom_ls.form_engine.typed_answers import answer_error, format_answer
+from freedom_ls.form_engine.phone_numbers import COUNTRY_MISSING
+from freedom_ls.form_engine.typed_answers import (
+    DATE_FORMAT,
+    TIME_FORMAT,
+    WHOLE_NUMBER,
+    answer_error,
+    format_answer,
+)
 
 
 @dataclass
@@ -44,8 +51,7 @@ def test_unparseable_date_is_rejected_naming_format_and_value():
     message = answer_error(question, "banana")
 
     assert message is not None
-    assert "banana" in message
-    assert "YYYY-MM-DD" in message
+    assert message == DATE_FORMAT.format(text="banana")
 
 
 def test_impossible_date_is_rejected():
@@ -113,8 +119,7 @@ def test_unparseable_time_is_rejected_naming_format_and_value():
     message = answer_error(question, "banana")
 
     assert message is not None
-    assert "banana" in message
-    assert "HH:MM" in message
+    assert message == TIME_FORMAT.format(text="banana")
 
 
 def test_time_before_min_is_rejected():
@@ -226,7 +231,7 @@ def test_a_decimal_is_rejected_when_the_question_allows_none():
 
     assert message is not None
     assert "7.5" in message
-    assert "whole number" in message
+    assert WHOLE_NUMBER in message
 
 
 def test_non_numeric_text_for_a_whole_number_question_is_told_to_enter_a_whole_number() -> (
@@ -236,7 +241,9 @@ def test_non_numeric_text_for_a_whole_number_question_is_told_to_enter_a_whole_n
 
     message = answer_error(question, "banana")
 
-    assert message == 'You entered "banana". Enter a whole number.'
+    assert message is not None
+    assert message.endswith(WHOLE_NUMBER)
+    assert "banana" in message
 
 
 def test_a_decimal_is_accepted_when_the_question_allows_decimal_places():
@@ -344,9 +351,8 @@ def test_phone_answer_with_a_country_is_accepted():
 def test_phone_answer_without_a_country_is_rejected():
     question = _StubQuestion(type="phone")
 
-    assert answer_error(question, "082 123 4567") == (
-        'You entered "082 123 4567". Choose a country, or start the number '
-        "with + and its country code."
+    assert answer_error(question, "082 123 4567") == COUNTRY_MISSING.format(
+        text="082 123 4567"
     )
 
 

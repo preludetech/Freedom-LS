@@ -14,7 +14,7 @@ Context: self_pause (SelfPauseDecision or None), course, request.
             <c-button variant="link" class="px-0"
                       href="{% url 'learner_interface:course_pause' course.slug %}?next={{ request.path|urlencode }}">Pause course</c-button>
         {% else %}
-            <p class="text-sm text-muted">{{ self_pause.refusal }}</p>
+            <p class="text-sm text-muted" data-testid="pause-refusal">{{ self_pause.refusal }}</p>
         {% endif %}
     </div>
 {% endif %}{% endif %}
