@@ -16,18 +16,18 @@ from freedom_ls.organisations.models import Organisation
 pytestmark = [pytest.mark.django_db, pytest.mark.dev_tooling]
 
 
-def test_calling_twice_leaves_two_demo_organisations(mock_site_context):
+def test_a_second_run_leaves_one_row_per_demo_organisation_with_its_bio(
+    mock_site_context,
+):
     site = mock_site_context
     ensure_demo_organisations(site)
 
     ensure_demo_organisations(site)
 
-    assert (
-        Organisation.objects.filter(
-            site=site, slug__in=["harbour-college", "northwind-logistics"]
-        ).count()
-        == 2
-    )
+    rows = Organisation.objects.filter(
+        site=site, slug__in=["harbour-college", "northwind-logistics"]
+    ).values_list("slug", "bio")
+    assert sorted(rows) == sorted((slug, bio) for _, slug, bio in DEMO_ORGANISATIONS)
 
 
 def test_a_renamed_demo_organisation_is_reused_not_duplicated(mock_site_context):
@@ -46,20 +46,6 @@ def test_a_renamed_demo_organisation_is_reused_not_duplicated(mock_site_context)
     assert not Organisation.objects.filter(site=site, name="Harbour College").exists()
 
 
-def test_demo_organisations_carry_their_bios_after_two_runs(mock_site_context):
-    site = mock_site_context
-    ensure_demo_organisations(site)
-
-    ensure_demo_organisations(site)
-
-    bios = dict(
-        Organisation.objects.filter(
-            site=site, slug__in=[slug for _, slug, _ in DEMO_ORGANISATIONS]
-        ).values_list("slug", "bio")
-    )
-    assert bios == {slug: bio for _, slug, bio in DEMO_ORGANISATIONS}
-
-
 def test_a_changed_demo_bio_is_refreshed(mock_site_context):
     site = mock_site_context
     harbour = ensure_demo_organisations(site)[0]
@@ -72,12 +58,20 @@ def test_a_changed_demo_bio_is_refreshed(mock_site_context):
     assert harbour.bio == DEMO_ORGANISATIONS[0][2]
 
 
-@pytest.mark.parametrize("field_name", ["logo", "logo_on_dark", "profile_logo"])
-@pytest.mark.parametrize("index", [0, 1])
-def test_demo_organisations_have_every_logo(mock_site_context, index, field_name):
-    organisation = ensure_demo_organisations(mock_site_context)[index]
+def test_demo_organisations_have_every_logo(mock_site_context):
+    organisations = ensure_demo_organisations(mock_site_context)
 
-    assert getattr(organisation, field_name)
+    assert [organisation.slug for organisation in organisations] == [
+        "harbour-college",
+        "northwind-logistics",
+    ]
+    missing = [
+        f"{organisation.slug}.{field_name}"
+        for organisation in organisations
+        for field_name in ("logo", "logo_on_dark", "profile_logo")
+        if not getattr(organisation, field_name)
+    ]
+    assert missing == []
 
 
 def test_a_replaced_demo_logo_survives_a_second_run(mock_site_context):
