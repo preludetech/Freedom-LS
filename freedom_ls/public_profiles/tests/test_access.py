@@ -10,7 +10,11 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.public_profiles.access import may_use_section
-from freedom_ls.public_profiles.factories import SitePublicProfileConfigFactory
+from freedom_ls.public_profiles.factories import (
+    PublicProfileConsentFactory,
+    PublicProfileFactory,
+    SitePublicProfileConfigFactory,
+)
 
 
 def _request_for(rf: RequestFactory, user: User | AnonymousUser) -> HttpRequest:
@@ -53,3 +57,21 @@ def test_a_request_with_nobody_signed_in_is_refused_without_a_query(
         request.user = user
 
     assert not may_use_section(request)
+
+
+@pytest.mark.django_db
+def test_a_former_learner_who_once_switched_on_may_use_the_section(
+    mock_site_context, rf
+):
+    SitePublicProfileConfigFactory(enabled=True)
+    consent = PublicProfileConsentFactory()
+
+    assert may_use_section(_request_for(rf, consent.profile.user))
+
+
+@pytest.mark.django_db
+def test_a_former_learner_who_never_switched_on_may_not(mock_site_context, rf):
+    SitePublicProfileConfigFactory(enabled=True)
+    profile = PublicProfileFactory()
+
+    assert not may_use_section(_request_for(rf, profile.user))

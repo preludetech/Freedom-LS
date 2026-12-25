@@ -6,6 +6,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.public_profiles.models import (
     ProfileHandle,
     PublicProfile,
+    PublicProfileConsent,
     SitePublicProfileConfig,
 )
 from freedom_ls.site_aware_models.factories import SiteAwareFactory
@@ -39,3 +40,13 @@ class ProfileHandleFactory(SiteAwareFactory):
     )
     handle = factory.Sequence(lambda n: f"handle-{n}")
     is_current = True
+
+
+class PublicProfileConsentFactory(SiteAwareFactory):
+    class Meta:
+        model = PublicProfileConsent
+
+    profile = factory.SubFactory(
+        PublicProfileFactory, site=factory.SelfAttribute("..site")
+    )
+    text = factory.Faker("paragraph")

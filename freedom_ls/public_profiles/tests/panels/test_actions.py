@@ -1,14 +1,26 @@
 """Saving the public profile section's panels, through the test client."""
 
+import lxml.html
 import pytest
 
 from django.contrib import messages
 from django.test import Client
+from django.urls import reverse
 
 from freedom_ls.accounts.models import User
-from freedom_ls.public_profiles.factories import SitePublicProfileConfigFactory
-from freedom_ls.public_profiles.models import PublicProfile
-from freedom_ls.public_profiles.panels.actions import ABOUT_CHANGED
+from freedom_ls.public_profiles.factories import (
+    ProfileHandleFactory,
+    SitePublicProfileConfigFactory,
+)
+from freedom_ls.public_profiles.models import (
+    PublicProfile,
+    PublicProfileConsent,
+    SitePublicProfileConfig,
+)
+from freedom_ls.public_profiles.panels.actions import (
+    ABOUT_CHANGED,
+    PUBLICATION_CHANGED,
+)
 from freedom_ls.public_profiles.tests.helpers import section_url, signed_in_learner
 
 pytestmark = pytest.mark.django_db
@@ -53,3 +65,189 @@ def test_a_blurb_over_the_limit_answers_422_and_stores_nothing(signed_in):
 
     assert response.status_code == 422
     assert PublicProfile.objects.get(user=user).blurb == ""
+
+
+HTMX = {"HX-Request": "true"}
+
+
+def _action_url(name: str) -> str:
+    return f"{section_url()}/__panels/link_and_visibility/__actions/{name}"
+
+
+def _dialog(content: bytes) -> lxml.html.HtmlElement:
+    return lxml.html.fromstring(content)
+
+
+def _value(dialog: lxml.html.HtmlElement, name: str) -> str:
+    (field,) = dialog.xpath(".//input[@name=$name]", name=name)
+    return str(field.get("value", ""))
+
+
+def _open_switch_on(client: Client) -> lxml.html.HtmlElement:
+    return _dialog(client.get(_action_url("switch_on"), headers=HTMX).content)
+
+
+def _switch_on(client: Client, handle: str, digest: str | None = None):
+    if digest is None:
+        digest = _value(_open_switch_on(client), "consent_digest")
+    return client.post(
+        _action_url("switch_on"),
+        {"handle": handle, "consent_digest": digest},
+        headers=HTMX,
+    )
+
+
+def _assert_nothing_published(user: User) -> None:
+    assert not PublicProfile.objects.get(user=user).is_on
+    assert not PublicProfileConsent.objects.exists()
+
+
+def _consent_paragraphs(dialog: lxml.html.HtmlElement) -> list[str]:
+    return [
+        paragraph.text_content().strip()
+        for paragraph in dialog.xpath(".//*[@data-testid='consent-text']/p")
+    ]
+
+
+def test_switching_on_lowers_capitals_and_stores_the_text_the_dialog_showed(
+    signed_in,
+):
+    client, user = signed_in
+    shown = _consent_paragraphs(_open_switch_on(client))
+
+    response = _switch_on(client, "Ada-Lovelace")
+
+    profile = PublicProfile.objects.get(user=user)
+    assert response.status_code == 204
+    assert PUBLICATION_CHANGED in response["HX-Trigger"]
+    assert profile.is_on
+    assert profile.handles.get().handle == "ada-lovelace"
+    assert profile.consents.get().text == "\n\n".join(shown)
+
+
+@pytest.mark.parametrize("handle", ["jane-smith", "admin"])
+def test_a_handle_that_is_taken_or_reserved_is_refused(signed_in, handle):
+    client, user = signed_in
+    ProfileHandleFactory(handle="jane-smith")
+
+    response = _switch_on(client, handle)
+
+    assert response.status_code == 422
+    assert response.context["form"].has_error("handle", "handle_unavailable")
+    assert not PublicProfile.objects.get(user=user).handles.exists()
+    _assert_nothing_published(user)
+
+
+def test_a_badly_formed_handle_is_refused_and_keeps_what_was_typed(signed_in):
+    client, user = signed_in
+
+    response = _switch_on(client, "-thandi--m")
+
+    assert response.status_code == 422
+    assert response.context["form"].has_error("handle", "handle_format")
+    assert _value(_dialog(response.content), "handle") == "-thandi--m"
+    _assert_nothing_published(user)
+
+
+def test_a_handle_taken_between_the_check_and_the_save_is_a_field_error(
+    signed_in, monkeypatch
+):
+    client, user = signed_in
+    other = ProfileHandleFactory()
+    monkeypatch.setattr(
+        "freedom_ls.public_profiles.forms.is_available", lambda profile, handle: True
+    )
+
+    response = _switch_on(client, other.handle)
+
+    assert response.status_code == 422
+    assert response.context["form"].has_error("handle", "handle_unavailable")
+    _assert_nothing_published(user)
+
+
+def test_the_dialog_opens_with_a_suggested_handle_when_there_is_none(signed_in):
+    client, _ = signed_in
+
+    assert _value(_open_switch_on(client), "handle") == "ada-lovelace"
+
+
+def test_the_dialog_opens_with_the_current_handle(signed_in):
+    client, user = signed_in
+    ProfileHandleFactory(
+        profile=PublicProfile.objects.get(user=user), handle="countess"
+    )
+
+    assert _value(_open_switch_on(client), "handle") == "countess"
+
+
+def test_an_owner_with_no_name_is_refused_on_opening_and_on_posting(signed_in):
+    client, user = signed_in
+    User.objects.filter(pk=user.pk).update(first_name="", last_name="")
+
+    opened = client.get(_action_url("switch_on"), headers=HTMX)
+    posted = _switch_on(client, "ada", digest="anything")
+
+    assert (opened.status_code, posted.status_code) == (422, 422)
+    assert not _dialog(posted.content).xpath(".//input[@name='handle']")
+    _assert_nothing_published(user)
+
+
+def test_a_stale_submit_on_a_page_that_is_on_is_refused(signed_in):
+    client, user = signed_in
+    _switch_on(client, "ada")
+
+    response = _switch_on(client, "other")
+
+    assert response.status_code == 422
+    assert not _dialog(response.content).xpath(".//input[@name='handle']")
+    assert PublicProfile.objects.get(user=user).handles.get().handle == "ada"
+    assert PublicProfileConsent.objects.count() == 1
+
+
+def test_an_outdated_consent_text_is_refused_until_the_new_one_is_accepted(
+    signed_in,
+):
+    client, user = signed_in
+    old_digest = _value(_open_switch_on(client), "consent_digest")
+    SitePublicProfileConfig.objects.update(display_name="Talent Database")
+
+    refused = _switch_on(client, "ada", digest=old_digest)
+
+    assert refused.status_code == 422
+    assert refused.context["form"].has_error("__all__", "consent_text_changed")
+    _assert_nothing_published(user)
+
+    new_digest = _value(_dialog(refused.content), "consent_digest")
+    accepted = _switch_on(client, "ada", digest=new_digest)
+
+    assert new_digest != old_digest
+    assert accepted.status_code == 204
+    assert "Talent Database" in PublicProfileConsent.objects.get().text
+
+
+def test_the_dialog_uses_the_sites_name_for_the_feature(signed_in):
+    client, _ = signed_in
+    SitePublicProfileConfig.objects.update(display_name="Talent Database")
+
+    content = client.get(_action_url("switch_on"), headers=HTMX).content.decode()
+
+    default = SitePublicProfileConfig._meta.get_field("display_name").default
+    assert "Talent Database" in content
+    assert default not in content
+
+
+def test_switching_off_takes_the_page_down_at_once_and_queues_a_message(signed_in):
+    client, user = signed_in
+    _switch_on(client, "ada")
+    page = reverse("public_profiles:profile", kwargs={"handle": "ada"})
+    assert client.get(page).status_code == 200
+
+    response = client.post(_action_url("switch_off"), headers=HTMX)
+
+    assert response.status_code == 200
+    assert response["HX-Reswap"] == "none"
+    assert PUBLICATION_CHANGED in response["HX-Trigger"]
+    queued = messages.get_messages(response.wsgi_request)
+    assert [message.level for message in queued] == [messages.SUCCESS]
+    assert not PublicProfile.objects.get(user=user).is_on
+    assert client.get(page).status_code == 404

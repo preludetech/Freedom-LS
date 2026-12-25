@@ -103,3 +103,42 @@ class ProfileHandle(SiteAwareModel):
 
     def __str__(self) -> str:
         return self.handle
+
+
+_CONSENT_APPEND_ONLY_MESSAGE = (
+    "PublicProfileConsent is append-only: an accepted consent cannot be changed"
+)
+
+
+class PublicProfileConsentQuerySet(models.QuerySet["PublicProfileConsent"]):
+    """`delete()` stays so the cascade from the user works; every call that
+    would change a stored row raises."""
+
+    def update(self, **kwargs: object) -> int:
+        raise ValueError(_CONSENT_APPEND_ONLY_MESSAGE)
+
+    def bulk_update(self, *args: object, **kwargs: object) -> int:
+        raise ValueError(_CONSENT_APPEND_ONLY_MESSAGE)
+
+
+class PublicProfileConsent(SiteAwareModel):
+    """What a learner accepted when they switched their page on."""
+
+    profile = models.ForeignKey(
+        PublicProfile, on_delete=models.CASCADE, related_name="consents"
+    )
+    #: Exactly as shown, the site's name for the feature included.
+    text = models.TextField()
+    consented_at = models.DateTimeField(auto_now_add=True)
+
+    objects = SiteAwareManager.from_queryset(PublicProfileConsentQuerySet)()
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        # The UUID pk is set before the first save, so `_state.adding` is what
+        # tells a first save from a second.
+        if self.pk is not None and self._state.adding is False:
+            raise ValueError(_CONSENT_APPEND_ONLY_MESSAGE)
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"Consent of profile {self.profile_id} at {self.consented_at}"

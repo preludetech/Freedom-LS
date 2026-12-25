@@ -4,11 +4,14 @@ profile."""
 from panel_framework.panels import PanelStack
 from panel_framework.views import InstanceView
 
-from .panels import AboutPanel
+from .panels import AboutPanel, LinkAndVisibilityPanel
 
 
 class PublicProfileStack(PanelStack):
-    children = {"about": AboutPanel}
+    children = {
+        "link_and_visibility": LinkAndVisibilityPanel,
+        "about": AboutPanel,
+    }
 
 
 class PublicProfileInstanceView(InstanceView):

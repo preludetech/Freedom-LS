@@ -9,10 +9,11 @@ from django.db import IntegrityError
 
 from freedom_ls.public_profiles.factories import (
     ProfileHandleFactory,
+    PublicProfileConsentFactory,
     PublicProfileFactory,
     SitePublicProfileConfigFactory,
 )
-from freedom_ls.public_profiles.models import PublicProfile
+from freedom_ls.public_profiles.models import PublicProfile, PublicProfileConsent
 from freedom_ls.tests.factories import SiteFactory
 
 
@@ -101,3 +102,27 @@ def test_a_profile_has_one_current_handle(mock_site_context):
 
     with pytest.raises(IntegrityError):
         ProfileHandleFactory(profile=handle.profile)
+
+
+def _resave(consent: PublicProfileConsent) -> None:
+    consent.save()
+
+
+def _update(consent: PublicProfileConsent) -> None:
+    PublicProfileConsent.objects.filter(pk=consent.pk).update(text="rewritten")
+
+
+def _bulk_update(consent: PublicProfileConsent) -> None:
+    PublicProfileConsent.objects.bulk_update([consent], ["text"])
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("change", [_resave, _update, _bulk_update])
+def test_a_consent_row_cannot_be_changed(mock_site_context, change):
+    consent = PublicProfileConsentFactory(text="accepted")
+    consent.text = "rewritten"
+
+    with pytest.raises(ValueError, match="append-only"):
+        change(consent)
+
+    assert PublicProfileConsent.objects.get(pk=consent.pk).text == "accepted"

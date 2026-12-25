@@ -1,12 +1,41 @@
 """The actions of the public profile section, each saving part of the signed-in
 user's own profile."""
 
-from panel_framework.actions import INLINE_FORM_TEMPLATE, EditAction
+from typing import cast
 
-from freedom_ls.public_profiles.forms import AboutForm
+from panel_framework.actions import (
+    INLINE_FORM_TEMPLATE,
+    EditAction,
+    FormPanelAction,
+    PostOnClickAction,
+    changed_response,
+    refusal_response,
+)
+from panel_framework.context import PanelContext
+from panel_framework.events import build_hx_trigger
+
+from django import forms
+from django.contrib import messages
+from django.http import HttpResponse
+from django.urls import reverse
+
+from freedom_ls.public_profiles import site_config
+from freedom_ls.public_profiles.forms import (
+    AboutForm,
+    SwitchOnForm,
+    handle_unavailable_error,
+)
+from freedom_ls.public_profiles.handles import suggest_handle
 from freedom_ls.public_profiles.models import PublicProfile
+from freedom_ls.public_profiles.publishing import (
+    HandleTakenError,
+    consent_text,
+    switch_off,
+    switch_on,
+)
 
 ABOUT_CHANGED = "publicProfileAboutChanged"
+PUBLICATION_CHANGED = "publicProfilePublicationChanged"
 
 # A name the section config grants on the user's own row. It is not a Django
 # permission: a learner holds none of those on their own profile.
@@ -31,3 +60,122 @@ class EditAboutAction(EditAction):
             instance=profile,
             success_events=(ABOUT_CHANGED,),
         )
+
+
+def _profile_of(ctx: PanelContext) -> PublicProfile:
+    return cast(PublicProfile, ctx.instance)
+
+
+def _address(ctx: PanelContext) -> str:
+    """The public page's address up to the handle, without the scheme."""
+    path = reverse("public_profiles:profile", kwargs={"handle": "-"})
+    return ctx.request.get_host() + path.removesuffix("-/")
+
+
+def _consent_text(ctx: PanelContext) -> str:
+    return consent_text(site_config.display_name(_profile_of(ctx).site))
+
+
+class _HandleAction(FormPanelAction):
+    """A dialog that takes a handle."""
+
+    capability = CHANGE_OWN_PUBLIC_PROFILE
+
+    def handle_taken_response(
+        self, ctx: PanelContext, form: forms.BaseForm
+    ) -> HttpResponse:
+        """The dialog with the error a taken handle always gets, for a handle
+        another learner took after the form checked it."""
+        form.add_error("handle", handle_unavailable_error())
+        return self.form_invalid(ctx, form)
+
+
+class SwitchOnAction(_HandleAction):
+    label = "Switch on"
+    action_name = "switch_on"
+    form_title = "Switch on"
+    form_class = SwitchOnForm
+    submit_buttons = [{"label": "Switch on", "variant": "primary"}]
+    success_events = (PUBLICATION_CHANGED,)
+    after_fields_template = "public_profiles/partials/consent_text.html"
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        profile = _profile_of(ctx)
+        return not profile.is_on and bool(profile.public_name)
+
+    def get_form_kwargs(self, ctx: PanelContext) -> dict[str, object]:
+        profile = _profile_of(ctx)
+        return {
+            "data": ctx.request.POST if ctx.request.method == "POST" else None,
+            "profile": profile,
+            "address": _address(ctx),
+            "consent_text": _consent_text(ctx),
+            "initial": {"handle": suggest_handle(profile)},
+        }
+
+    def get_after_fields_context(
+        self, ctx: PanelContext, form: forms.BaseForm
+    ) -> dict[str, object]:
+        return {"consent_text": _consent_text(ctx)}
+
+    def _refuse_without_name(self, ctx: PanelContext) -> HttpResponse | None:
+        if _profile_of(ctx).public_name:
+            return None
+        return refusal_response(
+            ctx,
+            title=self.form_title,
+            message="Add your name in Personal details first.",
+        )
+
+    def _refuse_already_on(self, ctx: PanelContext) -> HttpResponse:
+        return refusal_response(
+            ctx, title="Your page is already on", message="Nothing was changed."
+        )
+
+    def render_fragment(self, ctx: PanelContext) -> HttpResponse:
+        return self._refuse_without_name(ctx) or super().render_fragment(ctx)
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        refusal = self._refuse_without_name(ctx)
+        if refusal is not None:
+            return refusal
+        # Before validation: a stale tab is told the page is on, whatever it
+        # typed.
+        if _profile_of(ctx).is_on:
+            return self._refuse_already_on(ctx)
+        return super().handle_submit(ctx)
+
+    def form_valid(self, ctx: PanelContext, form: forms.BaseForm) -> HttpResponse:
+        profile = _profile_of(ctx)
+        try:
+            # The text is this request's own, never one that was posted.
+            switched = switch_on(
+                profile, form.cleaned_data["handle"], _consent_text(ctx)
+            )
+        except HandleTakenError:
+            return self.handle_taken_response(ctx, form)
+        if not switched:
+            return self._refuse_already_on(ctx)
+        return changed_response(self.get_success_events(profile))
+
+
+class SwitchOffAction(PostOnClickAction):
+    label = "Switch off"
+    action_name = "switch_off"
+    variant = "secondary"
+    capability = CHANGE_OWN_PUBLIC_PROFILE
+    renders_in_footer = True
+    success_events = (PUBLICATION_CHANGED,)
+
+    def is_offered(self, ctx: PanelContext) -> bool:
+        return _profile_of(ctx).is_on
+
+    def handle_submit(self, ctx: PanelContext) -> HttpResponse:
+        profile = _profile_of(ctx)
+        switch_off(profile)
+        messages.success(ctx.request, "Your page is off. The link no longer works.")
+        # htmx drops a 204's body, and the toast rides in the body. The 200
+        # swaps nothing: the panel's refresh event shows the new state.
+        response = HttpResponse(headers={"HX-Reswap": "none"})
+        response["HX-Trigger"] = build_hx_trigger(self.get_success_events(profile))
+        return response
