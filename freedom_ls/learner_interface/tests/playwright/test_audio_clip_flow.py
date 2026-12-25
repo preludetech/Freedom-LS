@@ -483,8 +483,9 @@ def test_a_learner_listens_to_the_clips_of_a_topic(
     # Loading again gives fresh audio elements, which the seek steps need routed.
     page.route("**/content/audio/**", _serve_with_ranges)
     page.goto(url)
-    _open_and_close_the_transcript(page)
+    # Toggling the transcript turns the chevron, so its place is read before that.
     _check_the_transcript_chevron_lines_up_with_the_title(page)
+    _open_and_close_the_transcript(page)
     _enable_the_seek_bar_of_a_clip_with_no_stored_duration(page)
     _seek_by_keyboard_and_mouse(page)
     _play_past_the_end_and_replay(page)
