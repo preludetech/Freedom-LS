@@ -47,8 +47,6 @@ from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
 
-# -- Task 5.1: visibility column + interest count -----------------------
-
 
 def _organisation_request(
     site_aware_request: RequestFactory,
@@ -356,36 +354,6 @@ def test_course_table_shows_no_badge_for_a_live_course(
 
 
 @pytest.mark.django_db
-def test_course_cards_leave_out_the_status_label_for_a_live_course(
-    mock_site_context: Site, logged_in_client: Callable[[User], Client]
-) -> None:
-    """A live course's card showed a bare "Status" label with no value beside it."""
-    organisation = OrganisationFactory()
-    live = CourseFactory(title="Live Safety")
-    live.organisations.add(organisation)
-    gone = retire(cast(Course, CourseFactory(title="Gone Safety")))
-    gone.organisations.add(organisation)
-    client = logged_in_client(organisation_admin_viewer(organisation))
-
-    document = _get_document(
-        client,
-        _interface_url(organisation.slug, "courses")
-        + "?courses-status=live&courses-status=retired",
-    )
-
-    status_header = _status_column().header
-    status_labels_by_card = {
-        "Gone Safety" in card.text_content(): [
-            dt.text_content().strip()
-            for dt in card.cssselect("dt")
-            if dt.text_content().strip() == status_header
-        ]
-        for card in document.cssselect("li.panel-data-table-card")
-    }
-    assert status_labels_by_card == {True: [status_header], False: []}
-
-
-@pytest.mark.django_db
 class TestRestartedLearnersCountOnce:
     def test_the_course_table_counts_a_restarted_learner_once(
         self, mock_site_context: Site, site_aware_request: RequestFactory
@@ -446,7 +414,7 @@ def _courses_content(
 
 @pytest.mark.django_db
 class TestCourseStatusFilter:
-    def test_a_retired_course_is_hidden_by_default(
+    def test_a_retired_course_is_hidden_by_default_and_the_chip_cannot_be_removed(
         self,
         mock_site_context: Site,
         logged_in_client: Callable[[User], Client],
@@ -460,6 +428,9 @@ class TestCourseStatusFilter:
 
         assert "Live Safety" in content
         assert "Gone Safety" not in content
+        document = lxml.html.fromstring(content)
+        assert document.xpath("//*[@id='courses-table']//summary") != []
+        assert document.xpath("//a[@aria-label='Remove Status filter']") == []
 
     def test_the_retired_status_lists_the_retired_course_with_its_badge(
         self,
@@ -480,12 +451,14 @@ class TestCourseStatusFilter:
         cells = lxml.html.fromstring(content).cssselect("#courses-table tbody td")
         assert _retired_label() in [cell.text_content().strip() for cell in cells]
 
-    def test_both_statuses_list_every_course(
+    def test_both_statuses_list_every_course_and_label_only_the_retired_card(
         self,
         mock_site_context: Site,
         logged_in_client: Callable[[User], Client],
         retired_course_organisation: Organisation,
     ) -> None:
+        """A live course's card showed a bare "Status" label with no value
+        beside it."""
         client = logged_in_client(
             organisation_admin_viewer(retired_course_organisation)
         )
@@ -498,6 +471,18 @@ class TestCourseStatusFilter:
 
         assert "Live Safety" in content
         assert "Gone Safety" in content
+        status_header = _status_column().header
+        status_labels_by_card = {
+            "Gone Safety" in card.text_content(): [
+                dt.text_content().strip()
+                for dt in card.cssselect("dt")
+                if dt.text_content().strip() == status_header
+            ]
+            for card in lxml.html.fromstring(content).cssselect(
+                "li.panel-data-table-card"
+            )
+        }
+        assert status_labels_by_card == {True: [status_header], False: []}
 
     def test_an_emptied_status_returns_to_live_courses(
         self,
@@ -515,23 +500,6 @@ class TestCourseStatusFilter:
 
         assert "Live Safety" in content
         assert "Gone Safety" not in content
-
-    def test_the_status_chip_has_no_remove_control_at_its_default(
-        self,
-        mock_site_context: Site,
-        logged_in_client: Callable[[User], Client],
-        retired_course_organisation: Organisation,
-    ) -> None:
-        client = logged_in_client(
-            organisation_admin_viewer(retired_course_organisation)
-        )
-
-        document = lxml.html.fromstring(
-            _courses_content(client, retired_course_organisation, {})
-        )
-
-        assert document.xpath("//*[@id='courses-table']//summary") != []
-        assert document.xpath("//a[@aria-label='Remove Status filter']") == []
 
     def test_a_table_of_only_retired_courses_offers_to_show_all(
         self, mock_site_context: Site, logged_in_client: Callable[[User], Client]

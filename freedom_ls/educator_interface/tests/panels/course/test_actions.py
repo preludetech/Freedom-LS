@@ -54,6 +54,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import register_for_course
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
@@ -128,21 +129,7 @@ def _event_ids(learner_id: object) -> list[str]:
 
 
 @pytest.mark.django_db
-def test_an_organisation_admin_sees_deactivate_on_an_active_row_of_an_active_cohort(
-    role_holder_client: RoleHolderClient,
-) -> None:
-    organisation = OrganisationFactory()
-    course = CourseFactory()
-    _register(organisation, course, name="Cohort A")
-    client = role_holder_client(organisation)
-
-    document = _get_document(client, _page_url(organisation, course))
-
-    assert _deactivate_buttons(document) == ["Deactivate Cohort A"]
-
-
-@pytest.mark.django_db
-def test_a_cards_deactivate_button_sits_in_the_item_footer_not_the_value_grid(
+def test_an_active_cohort_registration_has_deactivate_in_its_card_footer_and_refreshes(
     role_holder_client: RoleHolderClient,
 ) -> None:
     """A card's Deactivate button used to render inside the label and value grid,
@@ -155,11 +142,15 @@ def test_a_cards_deactivate_button_sits_in_the_item_footer_not_the_value_grid(
 
     document = _get_document(client, _page_url(organisation, course))
 
+    assert _deactivate_buttons(document) == ["Deactivate Cohort A"]
     (panel,) = document.cssselect("section[data-panel='cohorts']")
     (card,) = panel.cssselect("li.panel-data-table-card")
     footer_buttons = card.cssselect("[data-item-footer] a[aria-haspopup='dialog']")
     assert [b.get("aria-label") for b in footer_buttons] == ["Deactivate Cohort A"]
     assert card.cssselect("dl a[aria-haspopup='dialog']") == []
+    trigger = panel.get("hx-trigger")
+    assert f"{REGISTRATION_CHANGED} from:body" in trigger
+    assert f"{COHORT_CHANGED} from:body" in trigger
 
 
 @pytest.mark.django_db
@@ -342,23 +333,6 @@ def test_a_cohort_only_role_acts_on_its_own_cohorts_rows_only(
 
 
 @pytest.mark.django_db
-def test_the_panel_refreshes_on_registration_and_cohort_changes(
-    role_holder_client: RoleHolderClient,
-) -> None:
-    organisation = OrganisationFactory()
-    course = CourseFactory()
-    _register(organisation, course)
-    client = role_holder_client(organisation)
-
-    document = _get_document(client, _page_url(organisation, course))
-
-    (panel,) = document.cssselect("section[data-panel='cohorts']")
-    trigger = panel.get("hx-trigger")
-    assert f"{REGISTRATION_CHANGED} from:body" in trigger
-    assert f"{COHORT_CHANGED} from:body" in trigger
-
-
-@pytest.mark.django_db
 def test_the_overview_render_does_not_query_per_cohort_row(
     role_holder_client: RoleHolderClient,
 ) -> None:
@@ -409,7 +383,7 @@ def _title(response_content: bytes) -> str:
 
 
 @pytest.mark.django_db
-def test_the_footer_shows_register_to_an_organisation_admin(
+def test_both_footers_show_register_to_an_organisation_admin(
     role_holder_client: RoleHolderClient,
 ) -> None:
     organisation = OrganisationFactory()
@@ -418,11 +392,14 @@ def test_the_footer_shows_register_to_an_organisation_admin(
 
     document = _get_document(client, _page_url(organisation, course))
 
-    assert _register_triggers(document) == 1
+    assert (
+        _register_triggers(document),
+        _learner_register_triggers(document),
+    ) == (1, 1)
 
 
 @pytest.mark.django_db
-def test_the_footer_shows_register_to_a_cohort_only_role(
+def test_both_footers_show_register_to_a_cohort_only_role(
     role_holder_client: RoleHolderClient,
 ) -> None:
     organisation = OrganisationFactory()
@@ -432,11 +409,14 @@ def test_the_footer_shows_register_to_a_cohort_only_role(
 
     document = _get_document(client, _page_url(organisation, course))
 
-    assert _register_triggers(document) == 1
+    assert (
+        _register_triggers(document),
+        _learner_register_triggers(document),
+    ) == (1, 1)
 
 
 @pytest.mark.django_db
-def test_the_footer_hides_register_from_a_cohort_viewer(
+def test_both_footers_hide_register_from_a_cohort_viewer(
     role_holder_client: RoleHolderClient,
 ) -> None:
     organisation = OrganisationFactory()
@@ -446,7 +426,10 @@ def test_the_footer_hides_register_from_a_cohort_viewer(
 
     document = _get_document(client, _page_url(organisation, course))
 
-    assert _register_triggers(document) == 0
+    assert (
+        _register_triggers(document),
+        _learner_register_triggers(document),
+    ) == (0, 0)
 
 
 @pytest.mark.django_db
@@ -676,7 +659,7 @@ def _direct(
 
 
 @pytest.mark.django_db
-def test_an_active_direct_row_offers_deactivate_and_an_inactive_one_reactivate(
+def test_the_direct_panel_offers_each_row_its_action_and_refreshes(
     role_holder_client: RoleHolderClient,
 ) -> None:
     organisation = OrganisationFactory()
@@ -693,6 +676,10 @@ def test_an_active_direct_row_offers_deactivate_and_an_inactive_one_reactivate(
     assert _direct_buttons(document, "reactivate_registration") == [
         f"Reactivate {inactive.learner.user.display_name}"
     ]
+    (panel,) = document.cssselect("section[data-panel='learners']")
+    trigger = panel.get("hx-trigger")
+    assert f"{REGISTRATION_CHANGED} from:body" in trigger
+    assert f"{LEARNER_CHANGED} from:body" in trigger
 
 
 @pytest.mark.django_db
@@ -817,7 +804,8 @@ def test_a_post_reactivates_the_direct_registration_and_fires_both_events(
     client = role_holder_client(organisation)
 
     with mock.patch(
-        "freedom_ls.educator_interface.panels.common.registration_actions.register_for_course"
+        "freedom_ls.educator_interface.panels.common.registration_actions.register_for_course",
+        wraps=register_for_course,
     ) as register:
         response = _post(
             client,
@@ -826,28 +814,13 @@ def test_a_post_reactivates_the_direct_registration_and_fires_both_events(
         )
 
     assert response.status_code == 204
+    registration.refresh_from_db()
+    assert registration.is_active is True
     register.assert_called_once()
     assert register.call_args.args == (registration.learner, course)
     trigger = json.loads(response["HX-Trigger"])
     assert trigger[REGISTRATION_CHANGED] == {"ids": _event_ids(registration.learner_id)}
     assert trigger[LEARNER_CHANGED] == {"ids": _event_ids(registration.learner_id)}
-
-
-@pytest.mark.django_db
-def test_a_real_post_reactivates_the_row(role_holder_client: RoleHolderClient) -> None:
-    organisation = OrganisationFactory()
-    course = CourseFactory()
-    registration = _direct(organisation, course, is_active=False)
-    client = role_holder_client(organisation)
-
-    _post(
-        client,
-        _learner_action_url(organisation, course, "reactivate_registration"),
-        {"registration": str(registration.pk)},
-    )
-
-    registration.refresh_from_db()
-    assert registration.is_active is True
 
 
 @pytest.mark.django_db
@@ -927,23 +900,6 @@ def test_a_direct_registration_outside_the_actions_scope_is_a_404(
 
 
 @pytest.mark.django_db
-def test_the_direct_panel_refreshes_on_registration_and_learner_changes(
-    role_holder_client: RoleHolderClient,
-) -> None:
-    organisation = OrganisationFactory()
-    course = CourseFactory()
-    _direct(organisation, course)
-    client = role_holder_client(organisation)
-
-    document = _get_document(client, _page_url(organisation, course))
-
-    (panel,) = document.cssselect("section[data-panel='learners']")
-    trigger = panel.get("hx-trigger")
-    assert f"{REGISTRATION_CHANGED} from:body" in trigger
-    assert f"{LEARNER_CHANGED} from:body" in trigger
-
-
-@pytest.mark.django_db
 def test_the_overview_render_does_not_query_per_direct_row(
     role_holder_client: RoleHolderClient,
 ) -> None:
@@ -996,47 +952,6 @@ def _named_learner(
             **fields,
         ),
     )
-
-
-@pytest.mark.django_db
-def test_the_direct_registrations_footer_shows_register_to_an_organisation_admin(
-    role_holder_client: RoleHolderClient,
-) -> None:
-    organisation = OrganisationFactory()
-    course = CourseFactory()
-    client = role_holder_client(organisation)
-
-    document = _get_document(client, _page_url(organisation, course))
-
-    assert _learner_register_triggers(document) == 1
-
-
-@pytest.mark.django_db
-def test_the_direct_registrations_footer_shows_register_to_a_cohort_only_role(
-    role_holder_client: RoleHolderClient,
-) -> None:
-    organisation = OrganisationFactory()
-    course = CourseFactory()
-    cohort = CohortFactory(organisation=organisation)
-    client = role_holder_client(cohort, "cohort_admin")
-
-    document = _get_document(client, _page_url(organisation, course))
-
-    assert _learner_register_triggers(document) == 1
-
-
-@pytest.mark.django_db
-def test_the_direct_registrations_footer_hides_register_from_a_cohort_viewer(
-    role_holder_client: RoleHolderClient,
-) -> None:
-    organisation = OrganisationFactory()
-    course = CourseFactory()
-    cohort = CohortFactory(organisation=organisation)
-    client = role_holder_client(cohort, "cohort_viewer")
-
-    document = _get_document(client, _page_url(organisation, course))
-
-    assert _learner_register_triggers(document) == 0
 
 
 @pytest.mark.django_db

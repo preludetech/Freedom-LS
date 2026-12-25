@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import timedelta
 
+import lxml.html
 import pytest
 
 from django.contrib.sites.models import Site
@@ -32,6 +33,15 @@ from freedom_ls.organisations.factories import OrganisationFactory
 def test_course_details_panel_does_not_edit_visibility() -> None:
     """The educator course details panel never exposes visibility for editing."""
     assert "visibility" not in CourseDetailsPanel.fields
+
+
+def _registration_panels(document: lxml.html.HtmlElement) -> list[str | None]:
+    return [
+        section.get("data-panel")
+        for section in document.cssselect(
+            "section[data-panel='cohorts'], section[data-panel='learners']"
+        )
+    ]
 
 
 def _course_details_rows(client: Client, course: CourseModel) -> dict[str, str]:
@@ -156,9 +166,8 @@ def test_course_details_lesson_count_reads_the_number_of_topics(
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("panel", ["cohorts", "learners"])
 def test_a_content_maintainers_overview_has_no_registration_panels(
-    content_maintainer: Client, panel: str
+    content_maintainer: Client,
 ) -> None:
     organisation = OrganisationFactory()
     course = CourseFactory()
@@ -166,16 +175,20 @@ def test_a_content_maintainers_overview_has_no_registration_panels(
     base = _interface_url(organisation.slug, f"courses/{course.pk}")
 
     overview = _get_document(content_maintainer, f"{base}/__tabs/overview")
-    response = content_maintainer.get(f"{base}/__tabs/overview/__panels/{panel}")
+    statuses = {
+        panel: content_maintainer.get(
+            f"{base}/__tabs/overview/__panels/{panel}"
+        ).status_code
+        for panel in ("cohorts", "learners")
+    }
 
-    assert not overview.cssselect(f"section[data-panel='{panel}']")
-    assert response.status_code == 404
+    assert _registration_panels(overview) == []
+    assert statuses == {"cohorts": 404, "learners": 404}
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("panel", ["cohorts", "learners"])
 def test_an_organisation_admins_overview_keeps_the_registration_panels(
-    mock_site_context: Site, logged_in_client: Callable[[User], Client], panel: str
+    mock_site_context: Site, logged_in_client: Callable[[User], Client]
 ) -> None:
     organisation = OrganisationFactory()
     course = CourseFactory()
@@ -185,4 +198,4 @@ def test_an_organisation_admins_overview_keeps_the_registration_panels(
 
     overview = _get_document(client, f"{base}/__tabs/overview")
 
-    assert overview.cssselect(f"section[data-panel='{panel}']")
+    assert _registration_panels(overview) == ["cohorts", "learners"]

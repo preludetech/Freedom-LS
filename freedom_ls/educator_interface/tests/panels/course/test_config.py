@@ -34,12 +34,9 @@ LISTED_AND_DETAIL = [
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("row", "reached"), LISTED_AND_DETAIL)
-def test_the_courses_list_holds_a_course_only_when_it_reaches_the_organisation(
+def test_the_courses_list_holds_exactly_the_courses_that_reach_the_organisation(
     mock_site_context: Site,
     logged_in_client: Callable[[User], Client],
-    row: str,
-    reached: bool,
 ) -> None:
     organisation = OrganisationFactory()
     courses = course_per_reach_row(organisation)
@@ -48,7 +45,9 @@ def test_the_courses_list_holds_a_course_only_when_it_reaches_the_organisation(
     response = client.get(_interface_url(organisation.slug, "courses"))
 
     assert response.status_code == 200
-    assert (str(courses[row].pk) in response.content.decode()) is reached
+    body = response.content.decode()
+    listed = {row for row, course in courses.items() if str(course.pk) in body}
+    assert listed == {row for row, reached in LISTED_AND_DETAIL if reached}
 
 
 @pytest.mark.django_db

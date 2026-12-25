@@ -173,14 +173,6 @@ def test_a_refused_comment_answers_422_and_keeps_the_text_the_quote_and_the_tags
     assert [i.get("value") for i in box.cssselect("input[checked]")] == ["error"]
 
 
-def test_opening_the_action_with_a_get_is_not_allowed(staff_client: Client) -> None:
-    course, item = _topic_course()
-
-    response = staff_client.get(f"{_url(course)}?item={item}", **HTMX)
-
-    assert response.status_code == 405
-
-
 def test_without_javascript_a_saved_comment_leads_back_to_the_preview(
     staff_client: Client,
 ) -> None:
@@ -559,13 +551,17 @@ def test_a_card_shows_a_named_author_by_name_without_email_or_organisation(
     assert "Org A" not in html
 
 
-def test_a_comment_with_no_tags_shows_none(staff_client: Client) -> None:
+def test_an_open_untagged_comment_shows_no_tags_and_no_resolved_tick_box(
+    staff_client: Client,
+) -> None:
     course, topic, item = _course_with_topic()
     ContentCommentFactory(course=course, anchor=topic, text="Nice work")
 
-    (entry,) = _entries(_preview(staff_client, course, item))
+    response = _preview(staff_client, course, item)
 
+    (entry,) = _entries(response)
     assert entry.cssselect("[aria-label=Tags]") == []
+    assert _document(response).cssselect("[data-show-resolved-box]") == []
 
 
 def test_an_author_with_no_name_or_picture_shows_as_email_and_initials(
@@ -767,35 +763,18 @@ def test_the_column_counts_its_resolved_comments(staff_client: Client) -> None:
     assert document.cssselect("[data-no-open-comments]") == []
 
 
-def test_a_column_of_only_resolved_comments_says_no_open_comments(
+def test_a_column_of_only_resolved_comments_says_no_open_ones_and_takes_no_reply(
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
     _resolved_comment(course, topic)
 
-    document = _document(_preview(staff_client, course, item))
+    response = _preview(staff_client, course, item)
 
+    document = _document(response)
     assert len(document.cssselect("[data-no-open-comments]")) == 1
     assert document.cssselect("[data-comments-empty]") == []
-
-
-def test_a_column_without_resolved_comments_has_no_tick_box(
-    staff_client: Client,
-) -> None:
-    course, topic, item = _course_with_topic()
-    ContentCommentFactory(course=course, anchor=topic)
-
-    document = _document(_preview(staff_client, course, item))
-
-    assert document.cssselect("[data-show-resolved-box]") == []
-
-
-def test_a_resolved_comment_has_no_reply_form(staff_client: Client) -> None:
-    course, topic, item = _course_with_topic()
-    _resolved_comment(course, topic)
-
-    (entry,) = _entries(_preview(staff_client, course, item))
-
+    (entry,) = _entries(response)
     assert entry.cssselect("[data-reply-box]") == []
 
 

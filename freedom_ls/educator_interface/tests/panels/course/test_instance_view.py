@@ -38,7 +38,9 @@ def _details_rows(document: lxml.html.HtmlElement) -> dict[str, str]:
 
 
 @pytest.mark.django_db
-def test_the_course_page_has_overview_then_content_tabs(staff_client: Client) -> None:
+def test_a_live_course_page_opens_on_overview_of_two_tabs_with_no_retired_marks(
+    staff_client: Client,
+) -> None:
     organisation = OrganisationFactory()
     course = CourseFactory()
 
@@ -54,20 +56,9 @@ def test_the_course_page_has_overview_then_content_tabs(staff_client: Client) ->
     ]
     assert links[0].get("aria-current") == "page"
     assert links[1].get("aria-current") is None
-
-
-@pytest.mark.django_db
-def test_the_default_course_page_shows_the_overview_panels_and_not_the_outline(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    course = CourseFactory()
-
-    document = _get_document(
-        staff_client, _interface_url(organisation.slug, f"courses/{course.pk}")
-    )
-
     assert _panel_keys(document) == ["details", "cohorts", "learners"]
+    assert document.cssselect("span[data-tone]") == []
+    assert RETIRED_ON_LABEL not in _details_rows(document)
 
 
 @pytest.mark.django_db
@@ -104,18 +95,3 @@ def test_a_retired_course_page_has_a_retired_header_badge_and_a_retired_on_row(
         expected.label,
     )
     assert _details_rows(document)[RETIRED_ON_LABEL] == "5 Mar 2026"
-
-
-@pytest.mark.django_db
-def test_a_live_course_page_has_no_retired_badge_and_no_retired_on_row(
-    staff_client: Client,
-) -> None:
-    course = CourseFactory()
-
-    document = _get_document(
-        staff_client,
-        _interface_url(OrganisationFactory().slug, f"courses/{course.pk}"),
-    )
-
-    assert document.cssselect("span[data-tone]") == []
-    assert RETIRED_ON_LABEL not in _details_rows(document)
