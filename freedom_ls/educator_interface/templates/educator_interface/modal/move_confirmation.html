@@ -22,7 +22,7 @@ empty_message (with form_title) replaces the form when there is no cohort to mov
     {% csrf_token %}
     {% if return_url %}<input type="hidden" name="next" value="{{ return_url }}">{% endif %}
     <c-modal-body>
-        {% if refusal %}{% if return_url %}<c-panel-callout tone="error" data-error-summary tabindex="-1" autofocus>{{ refusal }}</c-panel-callout>{% else %}<c-panel-callout tone="error" data-error-summary tabindex="-1">{{ refusal }}</c-panel-callout>{% endif %}{% endif %}
+        {% if refusal %}{% if return_url %}<c-panel-callout-form tone="error" data-error-summary tabindex="-1" autofocus>{{ refusal }}</c-panel-callout-form>{% else %}<c-panel-callout-form tone="error" data-error-summary tabindex="-1">{{ refusal }}</c-panel-callout-form>{% endif %}{% endif %}
         <input type="hidden" name="{{ other_side.name }}" value="{{ other_side.value }}">
         <p>Current cohort: {{ cohort }}</p>
         <p>{{ learner.user.display_name }} will be removed from {{ cohort }} and added to the cohort you choose.</p>

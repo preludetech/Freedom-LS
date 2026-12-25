@@ -10,13 +10,13 @@
             <p class="text-sm text-muted">Add up to {{ max_rows }} learners at once, {{ max_file_size }} per file. Nothing is created until you review the preview and confirm.</p>
             {% if form.errors %}
                 <div class="mt-4">
-                    <c-panel-callout tone="error" title="The file could not be uploaded." tabindex="-1" autofocus>
+                    <c-panel-callout-form tone="error" title="The file could not be uploaded." tabindex="-1" autofocus>
                         <ul>
                             {% for field_errors in form.errors.values %}
                                 {% for error in field_errors %}<li>{{ error }}</li>{% endfor %}
                             {% endfor %}
                         </ul>
-                    </c-panel-callout>
+                    </c-panel-callout-form>
                 </div>
             {% endif %}
             <form method="post" enctype="multipart/form-data" class="mt-4 space-y-4">

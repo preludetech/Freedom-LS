@@ -16,7 +16,7 @@ form with form=, so the submit works with JavaScript off.
       class="flex flex-col gap-3 space-y-0">
     {% csrf_token %}
     {% if form.non_field_errors %}
-        <c-panel-callout tone="error" data-error-summary tabindex="-1">{{ form.non_field_errors }}</c-panel-callout>
+        <c-panel-callout-form tone="error" data-error-summary tabindex="-1">{{ form.non_field_errors }}</c-panel-callout-form>
     {% endif %}
     <div class="flex max-w-md flex-col gap-6" data-form-fields>
         {% for row in rows %}

@@ -19,7 +19,7 @@ action_url, submit_buttons and field_error_count.
         {% if form.errors %}
             {% include "panel_framework/partials/error_summary.html" with autofocus_summary=return_url %}
         {% endif %}
-        <c-panel-callout-text tone="warning">Your old link will stop working. Anyone who has the new link can see your page.</c-panel-callout-text>
+        <c-panel-callout-form tone="warning">Your old link will stop working. Anyone who has the new link can see your page.</c-panel-callout-form>
         {% include "panel_framework/partials/form.html" with hide_non_field_errors=True %}
     </c-modal-body>
 

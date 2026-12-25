@@ -45,12 +45,12 @@ staff member's key, and a new account's names are posted on both steps.
     {% endif %}
     {% if step == "review" %}
     <c-modal-body>
-        {% if error_message %}<c-panel-callout tone="error" data-error-summary tabindex="-1">{{ error_message }}</c-panel-callout>{% endif %}
+        {% if error_message %}<c-panel-callout-form tone="error" data-error-summary tabindex="-1">{{ error_message }}</c-panel-callout-form>{% endif %}
         {% include "educator_interface/partials/role_review.html" %}
     </c-modal-body>
     {% else %}
     <c-modal-body x-data="roleScreen" data-cohorts-id="role-screen-cohorts" data-inclusion-id="role-screen-inclusion">
-        {% if error_message %}<c-panel-callout tone="error" data-error-summary tabindex="-1">{{ error_message }}</c-panel-callout>{% endif %}
+        {% if error_message %}<c-panel-callout-form tone="error" data-error-summary tabindex="-1">{{ error_message }}</c-panel-callout-form>{% endif %}
         {% if email %}
         {% if new_account %}
         <p>No account yet. One will be created and a setup email sent.</p>
