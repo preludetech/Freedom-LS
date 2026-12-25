@@ -71,11 +71,6 @@ class TestDayHeading:
     def test_earlier_this_year_names_the_weekday_and_omits_the_year(self) -> None:
         assert day_heading(date(2025, 9, 15), self.TODAY) == "Monday 15 September"
 
-    def test_last_year_includes_the_year(self) -> None:
-        assert (
-            day_heading(date(2024, 9, 21), self.TODAY) == "Saturday 21 September 2024"
-        )
-
     def test_the_year_boundary_includes_last_years_date(self) -> None:
         assert (
             day_heading(date(2024, 12, 20), date(2025, 1, 5))

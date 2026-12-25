@@ -61,14 +61,18 @@ class TestBadgeCount:
 
         assert ">5<" in response.content.decode()
 
-    def test_badge_caps_at_99_plus(self, mock_site_context, logged_in_client) -> None:
+    def test_above_99_the_badge_shows_99_plus_and_names_the_exact_count(
+        self, mock_site_context, logged_in_client
+    ) -> None:
         user = UserFactory()
         NotificationFactory.create_batch(120, user=user)
         client = logged_in_client(user)
 
         response = client.get(reverse(BADGE_URL_NAME))
 
-        assert ">99+<" in response.content.decode()
+        content = response.content.decode()
+        assert ">99+<" in content
+        assert "Notifications, 120 new" in content
 
     def test_badge_is_hidden_with_none_new_label_at_zero(
         self, mock_site_context, logged_in_client
@@ -81,17 +85,6 @@ class TestBadgeCount:
         content = response.content.decode()
         assert "Notifications, none new" in content
         assert "hidden" in content
-
-    def test_accessible_name_carries_the_exact_count_above_99(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        NotificationFactory.create_batch(120, user=user)
-        client = logged_in_client(user)
-
-        response = client.get(reverse(BADGE_URL_NAME))
-
-        assert "Notifications, 120 new" in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -202,16 +195,27 @@ class TestPanelContent:
         )
         assert count.text_content().split()[0] == "3"
 
-    def test_shows_the_registration_message_for_the_course(
+    def test_opening_shows_the_row_marks_it_seen_and_zeroes_the_badge(
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
-        NotificationFactory(user=user, target__title="Playwright Fundamentals")
+        notification = NotificationFactory(
+            user=user, target__title="Playwright Fundamentals"
+        )
         client = logged_in_client(user)
 
         response = client.get(reverse(PANEL_URL_NAME))
 
-        assert "Playwright Fundamentals" in response.content.decode()
+        notification.refresh_from_db()
+        content = response.content.decode()
+        tree = html.fromstring(content)
+        buttons = tree.cssselect("button[data-testid='notification-mark-all-read']")
+        assert "Playwright Fundamentals" in content
+        assert notification.seen_at is not None
+        assert 'hx-swap-oob="innerHTML:#notification-badge"' in content
+        assert "Notifications, none new" in content
+        assert len(buttons) == 1
+        assert buttons[0].cssselect('svg[data-icon="check_all"]')
 
     def test_shows_nothing_yet_with_no_rows(
         self, mock_site_context, logged_in_client
@@ -222,34 +226,6 @@ class TestPanelContent:
 
         tree = html.fromstring(response.content)
         assert tree.cssselect("[data-testid='notification-panel-empty']")
-
-
-@pytest.mark.django_db
-class TestOpeningMarksSeen:
-    def test_opening_sets_seen_at_on_unseen_rows(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        notification = NotificationFactory(user=user)
-        client = logged_in_client(user)
-
-        client.get(reverse(PANEL_URL_NAME))
-
-        notification.refresh_from_db()
-        assert notification.seen_at is not None
-
-    def test_the_response_carries_the_badge_oob_zeroed(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        NotificationFactory.create_batch(3, user=user)
-        client = logged_in_client(user)
-
-        response = client.get(reverse(PANEL_URL_NAME))
-
-        content = response.content.decode()
-        assert 'hx-swap-oob="innerHTML:#notification-badge"' in content
-        assert "Notifications, none new" in content
 
 
 @pytest.mark.django_db
@@ -271,7 +247,7 @@ class TestPanelIsolation:
 
 @pytest.mark.django_db
 class TestMarkAllReadFromThePanel:
-    def test_returns_the_panel_fragment_and_badge_oob(
+    def test_returns_the_panel_fragment_and_badge_oob_and_focuses_its_heading(
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
@@ -285,8 +261,8 @@ class TestMarkAllReadFromThePanel:
         )
 
         content = response.content.decode()
-        assert 'id="notification-panel-heading"' in content
         assert 'hx-swap-oob="innerHTML:#notification-badge"' in content
+        assert _autofocused_ids(content) == ["notification-panel-heading"]
 
 
 @pytest.mark.django_db
@@ -326,38 +302,25 @@ class TestPanelQueryCount:
 
 
 @pytest.mark.django_db
-class TestPanelMarkAllReadIcon:
-    def test_mark_all_as_read_button_carries_the_check_all_icon(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        NotificationFactory(user=user)
-        client = logged_in_client(user)
-
-        response = client.get(reverse(PANEL_URL_NAME))
-
-        tree = html.fromstring(response.content.decode())
-        buttons = tree.cssselect("button[data-testid='notification-mark-all-read']")
-        assert len(buttons) == 1
-        assert buttons[0].cssselect('svg[data-icon="check_all"]')
-
-
-@pytest.mark.django_db
 class TestNotificationListIsolation:
-    def test_only_the_current_users_rows_appear(
+    def test_only_the_current_users_rows_appear_and_are_marked_seen(
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
         other_user = UserFactory()
-        NotificationFactory(user=user, target__title="Mine")
-        NotificationFactory(user=other_user, target__title="Theirs")
+        mine = NotificationFactory(user=user, target__title="Mine")
+        theirs = NotificationFactory(user=other_user, target__title="Theirs")
         client = logged_in_client(user)
 
         response = client.get(reverse(LIST_URL_NAME))
 
+        mine.refresh_from_db()
+        theirs.refresh_from_db()
         content = response.content.decode()
         assert "Mine" in content
         assert "Theirs" not in content
+        assert mine.seen_at is not None
+        assert theirs.seen_at is None
 
     def test_only_the_current_sites_rows_appear(
         self, mock_site_context, logged_in_client
@@ -385,25 +348,6 @@ class TestNotificationListIsolation:
 
 
 @pytest.mark.django_db
-class TestSeenState:
-    def test_visiting_marks_only_the_current_users_unseen_rows_seen(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        other_user = UserFactory()
-        mine = NotificationFactory(user=user)
-        theirs = NotificationFactory(user=other_user)
-        client = logged_in_client(user)
-
-        client.get(reverse(LIST_URL_NAME))
-
-        mine.refresh_from_db()
-        theirs.refresh_from_db()
-        assert mine.seen_at is not None
-        assert theirs.seen_at is None
-
-
-@pytest.mark.django_db
 class TestPagination:
     def test_20_per_page_with_stable_order_when_created_at_ties(
         self, mock_site_context, logged_in_client
@@ -418,11 +362,16 @@ class TestPagination:
 
         page1_ids = [n.pk for n in page1.context["page_obj"].object_list]
         page2_ids = [n.pk for n in page2.context["page_obj"].object_list]
+        page_two_link = re.search(
+            r'<a[^>]*hx-get="[^"]*\?page=2[^"]*"[^>]*>', page1.content.decode()
+        )
 
         assert len(page1_ids) == 20
         assert len(page2_ids) == 5
         assert set(page1_ids).isdisjoint(page2_ids)
         assert set(page1_ids) | set(page2_ids) == {n.pk for n in notifications}
+        assert page_two_link is not None
+        assert 'hx-push-url="true"' in page_two_link.group(0)
 
     def test_an_htmx_get_with_page_returns_the_fragment_only(
         self, mock_site_context, logged_in_client
@@ -455,7 +404,7 @@ class TestPagination:
 
         assert "<html" in response.content.decode().lower()
 
-    def test_filter_links_push_the_url(
+    def test_an_unread_row_offers_mark_read_beside_its_link_under_the_filters(
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
@@ -464,27 +413,23 @@ class TestPagination:
 
         response = client.get(reverse(LIST_URL_NAME))
 
-        filter_links = re.findall(
-            r'<a href="[^"]*"\s+hx-get="[^"]*"[^>]*>', response.content.decode()
-        )
-        filter_links = [link for link in filter_links if "notification-list" in link]
+        content = response.content.decode()
+        tree = html.fromstring(content)
+        filter_links = [
+            link
+            for link in re.findall(r'<a href="[^"]*"\s+hx-get="[^"]*"[^>]*>', content)
+            if "notification-list" in link
+        ]
+        buttons = tree.cssselect("button[data-testid='notification-mark-all-read']")
+        row = tree.cssselect("li")[0]
+        (label,) = row.cssselect("[data-testid='notification-unread-marker']")
         assert len(filter_links) == 2
         assert all('hx-push-url="true"' in link for link in filter_links)
-
-    def test_pagination_links_push_the_url(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        NotificationFactory.create_batch(25, user=user)
-        client = logged_in_client(user)
-
-        response = client.get(reverse(LIST_URL_NAME))
-
-        page_two_link = re.search(
-            r'<a[^>]*hx-get="[^"]*\?page=2[^"]*"[^>]*>', response.content.decode()
-        )
-        assert page_two_link is not None
-        assert 'hx-push-url="true"' in page_two_link.group(0)
+        assert len(buttons) == 1
+        assert buttons[0].cssselect('svg[data-icon="check_all"]')
+        assert label.get("aria-hidden") == "true"
+        assert row.cssselect("a button") == []
+        assert row.cssselect("button") != []
 
     def test_day_groups_split_correctly_across_a_page_boundary(
         self, mock_site_context, logged_in_client
@@ -591,10 +536,13 @@ class TestListAuth:
         assert response.status_code == 204
         assert "HX-Redirect" in response.headers
 
-    def test_plain_anonymous_get_of_the_list_is_302(self, mock_site_context) -> None:
+    def test_a_plain_anonymous_get_of_the_list_is_sent_back_to_it_after_login(
+        self, mock_site_context
+    ) -> None:
         response = Client().get(reverse(LIST_URL_NAME))
 
         assert response.status_code == 302
+        assert response["Location"].endswith(f"next={reverse(LIST_URL_NAME)}")
 
 
 @pytest.mark.django_db
@@ -622,53 +570,27 @@ class TestListQueryCount:
 
 
 @pytest.mark.django_db
-class TestCentreIcons:
-    def test_all_read_banner_carries_the_success_icon(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        NotificationFactory(user=user, read_at=timezone.now())
-        client = logged_in_client(user)
-
-        response = client.get(reverse(LIST_URL_NAME))
-
-        tree = html.fromstring(response.content.decode())
-        banner = tree.cssselect("#notification-list-up-to-date")
-        assert len(banner) == 1
-        assert banner[0].cssselect('svg[data-icon="success"]')
-
-    def test_mark_all_as_read_button_carries_the_check_all_icon(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        NotificationFactory(user=user)
-        client = logged_in_client(user)
-
-        response = client.get(reverse(LIST_URL_NAME))
-
-        tree = html.fromstring(response.content.decode())
-        buttons = tree.cssselect("button[data-testid='notification-mark-all-read']")
-        assert len(buttons) == 1
-        assert buttons[0].cssselect('svg[data-icon="check_all"]')
-
-
-@pytest.mark.django_db
 class TestMarkRead:
-    def test_mark_read_sets_read_at_and_seen_at(
+    def test_mark_read_stamps_the_row_and_returns_the_list_with_an_oob_badge(
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
         notification = NotificationFactory(user=user)
         client = logged_in_client(user)
 
-        client.post(
+        response = client.post(
             reverse(MARK_READ_URL_NAME, kwargs={"pk": notification.pk}),
             HTTP_HX_REQUEST="true",
+            HTTP_HX_TARGET="notification-list",
         )
 
         notification.refresh_from_db()
+        content = response.content.decode()
         assert notification.read_at is not None
         assert notification.seen_at is not None
+        assert 'id="notification-list"' in content
+        assert 'hx-swap-oob="innerHTML:#notification-badge"' in content
+        assert _autofocused_ids(content) == []
 
     def test_another_users_notification_id_is_404_and_unchanged(
         self, mock_site_context, logged_in_client
@@ -690,7 +612,7 @@ class TestMarkRead:
 
 @pytest.mark.django_db
 class TestMarkUnread:
-    def test_mark_unread_clears_read_at_only(
+    def test_mark_unread_clears_read_at_only_and_leaves_the_badge_at_zero(
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
@@ -711,25 +633,8 @@ class TestMarkUnread:
         notification.refresh_from_db()
         assert notification.read_at is None
         assert notification.seen_at == seen_at_after_read
-
-    def test_mark_unread_after_mark_read_leaves_the_badge_at_zero(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        notification = NotificationFactory(user=user)
-        client = logged_in_client(user)
-        client.post(
-            reverse(MARK_READ_URL_NAME, kwargs={"pk": notification.pk}),
-            HTTP_HX_REQUEST="true",
-        )
-
-        client.post(
-            reverse(MARK_UNREAD_URL_NAME, kwargs={"pk": notification.pk}),
-            HTTP_HX_REQUEST="true",
-        )
-
-        response = client.get(reverse("comms:notification_badge"))
-        assert "Notifications, none new" in response.content.decode()
+        badge = client.get(reverse(BADGE_URL_NAME))
+        assert "Notifications, none new" in badge.content.decode()
 
     def test_another_users_notification_id_is_404_and_unchanged(
         self, mock_site_context, logged_in_client
@@ -777,23 +682,6 @@ class TestMarkAllRead:
 
 @pytest.mark.django_db
 class TestHtmxFragment:
-    def test_htmx_mark_returns_the_list_fragment_and_an_oob_badge(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        notification = NotificationFactory(user=user)
-        client = logged_in_client(user)
-
-        response = client.post(
-            reverse(MARK_READ_URL_NAME, kwargs={"pk": notification.pk}),
-            HTTP_HX_REQUEST="true",
-            HTTP_HX_TARGET="notification-list",
-        )
-
-        content = response.content.decode()
-        assert 'id="notification-list"' in content
-        assert 'hx-swap-oob="innerHTML:#notification-badge"' in content
-
     def test_plain_post_redirects_to_the_centre(
         self, mock_site_context, logged_in_client
     ) -> None:
@@ -808,7 +696,9 @@ class TestHtmxFragment:
         assert response.status_code == 302
         assert response.url == reverse(LIST_URL_NAME)
 
-    def test_get_is_not_allowed(self, mock_site_context, logged_in_client) -> None:
+    def test_get_is_not_allowed_and_marks_nothing(
+        self, mock_site_context, logged_in_client
+    ) -> None:
         user = UserFactory()
         notification = NotificationFactory(user=user)
         client = logged_in_client(user)
@@ -817,7 +707,9 @@ class TestHtmxFragment:
             reverse(MARK_READ_URL_NAME, kwargs={"pk": notification.pk})
         )
 
+        notification.refresh_from_db()
         assert response.status_code == 405
+        assert notification.read_at is None
 
 
 @pytest.mark.django_db
@@ -881,54 +773,25 @@ class TestFilter:
         )
         assert empty.get("data-variant") == "unread"
 
-    def test_all_read_banner_appears_when_rows_exist_and_none_is_unread(
+    def test_with_everything_read_the_banner_shows_and_nothing_takes_focus(
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
-        notification = NotificationFactory(user=user)
-        client = logged_in_client(user)
-        client.post(
-            reverse(MARK_READ_URL_NAME, kwargs={"pk": notification.pk}),
-            HTTP_HX_REQUEST="true",
-        )
-
-        response = client.get(reverse(LIST_URL_NAME))
-
-        tree = html.fromstring(response.content)
-        assert tree.cssselect("#notification-list-up-to-date")
-
-    def test_empty_state_appears_with_no_rows(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
+        NotificationFactory(user=user, read_at=timezone.now())
         client = logged_in_client(user)
 
-        response = client.get(reverse(LIST_URL_NAME))
+        centre = client.get(reverse(LIST_URL_NAME))
+        panel = client.get(reverse(PANEL_URL_NAME))
 
-        (empty,) = html.fromstring(response.content).cssselect(
-            "[data-testid='notification-list-empty']"
-        )
-        assert empty.get("data-variant") == "all"
-
-    def test_mark_all_as_read_is_disabled_when_nothing_is_unread(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        notification = NotificationFactory(user=user)
-        client = logged_in_client(user)
-        client.post(
-            reverse(MARK_READ_URL_NAME, kwargs={"pk": notification.pk}),
-            HTTP_HX_REQUEST="true",
-        )
-
-        response = client.get(reverse(LIST_URL_NAME))
-
-        (button,) = html.fromstring(response.content).cssselect(
-            "[data-testid='notification-mark-all-read']"
-        )
+        tree = html.fromstring(centre.content)
+        (banner,) = tree.cssselect("#notification-list-up-to-date")
+        (button,) = tree.cssselect("[data-testid='notification-mark-all-read']")
+        assert banner.cssselect('svg[data-icon="success"]')
         assert button.get("disabled") is not None
+        assert _autofocused_ids(centre.content.decode()) == []
+        assert _autofocused_ids(panel.content.decode()) == []
 
-    def test_mark_all_as_read_is_absent_when_the_list_is_empty(
+    def test_with_no_rows_the_empty_state_shows_without_mark_all_as_read(
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
@@ -937,6 +800,8 @@ class TestFilter:
         response = client.get(reverse(LIST_URL_NAME))
 
         tree = html.fromstring(response.content)
+        (empty,) = tree.cssselect("[data-testid='notification-list-empty']")
+        assert empty.get("data-variant") == "all"
         assert not tree.cssselect("[data-testid='notification-mark-all-read']")
 
     def test_pagination_links_carry_the_filter(
@@ -1005,23 +870,6 @@ def _toggle_id(notification: Notification) -> str:
 
 @pytest.mark.django_db
 class TestFocusAfterMarking:
-    def test_mark_all_from_the_panel_focuses_the_panel_heading(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        NotificationFactory.create_batch(2, user=user)
-        client = logged_in_client(user)
-
-        response = client.post(
-            reverse(MARK_ALL_READ_URL_NAME),
-            HTTP_HX_REQUEST="true",
-            HTTP_HX_TARGET="notification-panel",
-        )
-
-        assert _autofocused_ids(response.content.decode()) == [
-            "notification-panel-heading"
-        ]
-
     def test_mark_all_from_the_centre_focuses_the_up_to_date_banner(
         self, mock_site_context, logged_in_client
     ) -> None:
@@ -1038,38 +886,6 @@ class TestFocusAfterMarking:
         assert _autofocused_ids(response.content.decode()) == [
             "notification-list-up-to-date"
         ]
-
-    def test_plain_renders_of_the_centre_and_panel_focus_nothing(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        read = NotificationFactory(user=user)
-        read.read_at = read.created_at
-        read.save(update_fields=["read_at"])
-        client = logged_in_client(user)
-
-        centre = client.get(reverse(LIST_URL_NAME))
-        panel = client.get(reverse("comms:notification_panel"))
-
-        tree = html.fromstring(centre.content)
-        assert tree.cssselect("#notification-list-up-to-date")
-        assert _autofocused_ids(centre.content.decode()) == []
-        assert _autofocused_ids(panel.content.decode()) == []
-
-    def test_mark_read_in_the_all_view_focuses_nothing_new(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        rows = _unread_rows_newest_first(user, 2)
-        client = logged_in_client(user)
-
-        response = client.post(
-            reverse(MARK_READ_URL_NAME, kwargs={"pk": rows[0].pk}),
-            HTTP_HX_REQUEST="true",
-            HTTP_HX_TARGET="notification-list",
-        )
-
-        assert _autofocused_ids(response.content.decode()) == []
 
     def test_removing_a_row_from_the_unread_view_focuses_the_next_row(
         self, mock_site_context, logged_in_client
@@ -1174,28 +990,6 @@ class TestRowMarkup:
         response = logged_in_client(user).get(reverse("comms:notification_list"))
         return html.fromstring(response.content.decode()).cssselect("li")[0]
 
-    def test_an_unread_rows_visible_label_is_hidden_from_readers(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        NotificationFactory(user=user)
-
-        row = self._row(logged_in_client, user)
-
-        (label,) = row.cssselect("[data-testid='notification-unread-marker']")
-        assert label.get("aria-hidden") == "true"
-
-    def test_the_mark_read_button_sits_outside_the_row_link(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user = UserFactory()
-        NotificationFactory(user=user)
-
-        row = self._row(logged_in_client, user)
-
-        assert row.cssselect("a button") == []
-        assert row.cssselect("button") != []
-
     def test_a_notification_whose_target_is_gone_has_no_link(
         self, mock_site_context, logged_in_client
     ) -> None:
@@ -1210,17 +1004,6 @@ class TestRowMarkup:
 
         assert row.cssselect("a") == []
         assert row.cssselect("p span")
-
-
-@pytest.mark.django_db
-class TestLoginRequiredHtmx:
-    def test_an_anonymous_visitor_is_sent_back_to_the_notification_list(
-        self,
-    ) -> None:
-        response = Client().get(reverse(LIST_URL_NAME))
-
-        assert response.status_code == 302
-        assert response["Location"].endswith(f"next={reverse(LIST_URL_NAME)}")
 
 
 def _message_notification(user, conversation, **extra):

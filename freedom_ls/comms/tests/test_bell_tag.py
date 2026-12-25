@@ -37,6 +37,11 @@ if TYPE_CHECKING:
 LoggedInClient = Callable[["User"], Client]
 
 BELL_MARKER = 'aria-labelledby="notification-bell-label"'
+MESSAGES_MARKER = 'aria-labelledby="messages-button-label"'
+HEADER_PANELS = [
+    ("messages-panel", "messages-button"),
+    ("notification-panel", "notification-bell"),
+]
 
 
 @pytest.mark.django_db
@@ -55,7 +60,7 @@ class TestBellPartial:
 
 @pytest.mark.django_db
 class TestBellOnEverySignedInPage:
-    def test_the_dashboard_shows_the_bell(
+    def test_the_dashboard_shows_the_bell_and_no_messages_button_to_a_new_user(
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
@@ -64,6 +69,7 @@ class TestBellOnEverySignedInPage:
         response = client.get(reverse("learner_interface:dashboard"))
 
         assert BELL_MARKER in response.content.decode()
+        assert MESSAGES_MARKER not in response.content.decode()
 
     def test_the_course_player_shows_the_bell(
         self, mock_site_context, logged_in_client
@@ -119,52 +125,50 @@ class TestBellWhenNotificationsDisabled:
         assert BELL_MARKER not in response.content.decode()
 
 
-MESSAGES_MARKER = 'aria-labelledby="messages-button-label"'
-
-
 @pytest.mark.django_db
 class TestMessagesButton:
-    def test_it_renders_nothing_when_messaging_is_off(
-        self, mock_site_context, logged_in_client, settings
-    ) -> None:
-        settings.MESSAGING_ENABLED = False
-
-        response = logged_in_client(UserFactory()).get(
-            reverse("learner_interface:dashboard")
-        )
-
-        assert MESSAGES_MARKER not in response.content.decode()
-
-    def test_the_panel_content_loads_from_the_recent_conversations_view(
+    def test_a_user_with_a_conversation_gets_the_button_without_loading_messages(
         self, mock_site_context, logged_in_client, settings
     ) -> None:
         settings.MESSAGING_ENABLED = True
+        settings.MESSAGE_INBOX_POLL_SECONDS = 7
         user = UserFactory()
         ConversationFactory(between=(user, UserFactory()))
+        client = logged_in_client(user)
 
-        response = logged_in_client(user).get(reverse("learner_interface:dashboard"))
+        with CaptureQueriesContext(connection) as queries:
+            response = client.get(reverse("learner_interface:dashboard"))
 
+        content = response.content.decode()
         tree = html.fromstring(response.content)
-        assert MESSAGES_MARKER in response.content.decode()
-        panel = tree.xpath("//*[@id='messages-panel']")[0]
-        assert panel.get("hx-get") == reverse("conversations:recent")
-        assert panel.get("hx-trigger") == "refresh"
-
-    def test_the_button_has_an_icon_and_no_visible_text(
-        self, mock_site_context, logged_in_client, settings
-    ) -> None:
-        settings.MESSAGING_ENABLED = True
-        user = UserFactory()
-        ConversationFactory(between=(user, UserFactory()))
-
-        response = logged_in_client(user).get(reverse("learner_interface:dashboard"))
-
-        button = html.fromstring(response.content).xpath(
-            "//button[@aria-labelledby='messages-button-label']"
-        )[0]
+        assert MESSAGES_MARKER in content
+        button = tree.xpath("//button[@aria-labelledby='messages-button-label']")[0]
         assert button.text_content().strip() == ""
         assert button.xpath(".//svg")
         assert button.get("aria-controls") == "messages-panel"
+        panel = tree.xpath("//*[@id='messages-panel']")[0]
+        assert panel.get("hx-get") == reverse("conversations:recent")
+        assert panel.get("hx-trigger") == "refresh"
+        assert 'x-data="refreshTimer"' in content
+        assert 'data-poll-seconds="7"' in content
+        assert f'hx-get="{reverse("conversations:unread_badge")}"' in content
+        assert 'hx-trigger="load, refresh, conversationChanged from:body"' in content
+        for panel_id, trigger_id in HEADER_PANELS:
+            trigger = tree.xpath(f"//*[@id='{trigger_id}']")[0]
+            popover = tree.xpath(f"//*[@id='{panel_id}']/ancestor::*[@x-ref='panel']")[
+                0
+            ]
+            assert trigger.get("aria-controls") == panel_id
+            assert popover.get("popover") == "manual"
+            assert popover.get("x-show") is None
+        # The closing quote excludes the participant table, which render reads.
+        assert not [
+            q
+            for q in queries
+            if 'comms_conversation"' in q["sql"] or "comms_message" in q["sql"]
+        ]
+        # A conversation settles the button without asking for recipients.
+        assert not [q for q in queries if "sitemessagingconfig" in q["sql"]]
 
     def test_the_accessible_name_reports_the_unread_count(
         self, mock_site_context, logged_in_client, settings
@@ -194,40 +198,6 @@ class TestMessagesButton:
         label = fragment.xpath("//*[@id='messages-button-label']")[0]
         assert label.text_content().strip() == "Messages, 2 unread"
 
-    def test_the_badge_element_loads_lazily_and_carries_the_poll_seconds(
-        self, mock_site_context, logged_in_client, settings
-    ) -> None:
-        settings.MESSAGING_ENABLED = True
-        settings.MESSAGE_INBOX_POLL_SECONDS = 7
-        user = UserFactory()
-        ConversationFactory(between=(user, UserFactory()))
-
-        response = logged_in_client(user).get(reverse("learner_interface:dashboard"))
-
-        content = response.content.decode()
-        assert 'x-data="refreshTimer"' in content
-        assert 'data-poll-seconds="7"' in content
-        assert f'hx-get="{reverse("conversations:unread_badge")}"' in content
-        assert 'hx-trigger="load, refresh, conversationChanged from:body"' in content
-
-    def test_a_page_render_runs_no_conversation_query(
-        self, mock_site_context, logged_in_client, settings
-    ) -> None:
-        settings.MESSAGING_ENABLED = True
-        user = UserFactory()
-        ConversationFactory(between=(user, UserFactory()))
-        client = logged_in_client(user)
-
-        with CaptureQueriesContext(connection) as queries:
-            client.get(reverse("learner_interface:dashboard"))
-
-        # The closing quote excludes the participant table, which render reads.
-        assert not [
-            q
-            for q in queries
-            if 'comms_conversation"' in q["sql"] or "comms_message" in q["sql"]
-        ]
-
     def test_it_runs_no_messaging_query_when_messaging_is_off(
         self,
         mock_site_context: Site,
@@ -244,15 +214,6 @@ class TestMessagesButton:
         assert not [q for q in queries if "sitemessagingconfig" in q["sql"]]
         assert MESSAGES_MARKER not in response.content.decode()
 
-    def test_a_user_with_no_learner_row_and_no_conversation_sees_no_button(
-        self, mock_site_context: Site, logged_in_client: LoggedInClient
-    ) -> None:
-        response = logged_in_client(UserFactory()).get(
-            reverse("learner_interface:dashboard")
-        )
-
-        assert MESSAGES_MARKER not in response.content.decode()
-
     def test_a_staff_user_with_no_recipients_sees_no_button(
         self, mock_site_context: Site, logged_in_client: LoggedInClient
     ) -> None:
@@ -261,16 +222,6 @@ class TestMessagesButton:
         )
 
         assert MESSAGES_MARKER not in response.content.decode()
-
-    def test_a_user_with_no_recipients_but_a_conversation_sees_the_button(
-        self, mock_site_context: Site, logged_in_client: LoggedInClient
-    ) -> None:
-        user = UserFactory()
-        ConversationFactory(between=(user, UserFactory()))
-
-        response = logged_in_client(user).get(reverse("learner_interface:dashboard"))
-
-        assert MESSAGES_MARKER in response.content.decode()
 
     def test_a_conversation_on_another_site_does_not_show_the_button(
         self, mock_site_context: Site, logged_in_client: LoggedInClient
@@ -282,27 +233,7 @@ class TestMessagesButton:
 
         assert MESSAGES_MARKER not in response.content.decode()
 
-    def test_a_user_with_a_conversation_runs_none_of_the_recipients_queries(
-        self, mock_site_context: Site, logged_in_client: LoggedInClient
-    ) -> None:
-        user = UserFactory()
-        ConversationFactory(between=(user, UserFactory()))
-        client = logged_in_client(user)
-        client.get(reverse("learner_interface:dashboard"))
-
-        with CaptureQueriesContext(connection) as queries:
-            client.get(reverse("learner_interface:dashboard"))
-
-        assert not [q for q in queries if "sitemessagingconfig" in q["sql"]]
-
     def test_a_user_without_the_button_still_gets_the_messages_page(
-        self, mock_site_context: Site, logged_in_client: LoggedInClient
-    ) -> None:
-        response = logged_in_client(UserFactory()).get(reverse("conversations:inbox"))
-
-        assert response.status_code == 200
-
-    def test_the_messages_page_asks_the_policy_for_recipients_once(
         self,
         mock_site_context: Site,
         logged_in_client: LoggedInClient,
@@ -312,8 +243,9 @@ class TestMessagesButton:
 
         spy = mocker.spy(messaging_views, "has_recipients")
 
-        logged_in_client(UserFactory()).get(reverse("conversations:inbox"))
+        response = logged_in_client(UserFactory()).get(reverse("conversations:inbox"))
 
+        assert response.status_code == 200
         assert spy.call_count == 1
 
 
@@ -369,32 +301,3 @@ class TestHasConversation:
         drop_ambient_request()
 
         assert has_conversation(user, other_site) is True
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("panel_id", "trigger_id"),
-    [
-        ("messages-panel", "messages-button"),
-        ("notification-panel", "notification-bell"),
-    ],
-)
-def test_a_header_panel_is_a_manual_popover_around_its_content(
-    panel_id: str,
-    trigger_id: str,
-    mock_site_context,
-    logged_in_client,
-    settings,
-) -> None:
-    settings.MESSAGING_ENABLED = True
-    user = UserFactory()
-    ConversationFactory(between=(user, UserFactory()))
-
-    response = logged_in_client(user).get(reverse("learner_interface:dashboard"))
-
-    tree = html.fromstring(response.content)
-    trigger = tree.xpath(f"//*[@id='{trigger_id}']")[0]
-    popover = tree.xpath(f"//*[@id='{panel_id}']/ancestor::*[@x-ref='panel']")[0]
-    assert trigger.get("aria-controls") == panel_id
-    assert popover.get("popover") == "manual"
-    assert popover.get("x-show") is None

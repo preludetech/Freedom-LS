@@ -1,5 +1,5 @@
 """Each path in NOTIFICATION_DELIVERY_BACKENDS gets its own task per stored
-notification. The default empty list enqueues nothing.
+notification.
 
 import_string is mocked at its call site rather than resolving a real class
 defined in this test module: freedom_ls is a namespace package (no top-level
@@ -59,26 +59,6 @@ class TestRaiseNotificationEnqueuesDelivery:
             call.args[0] is deliver_notification
             for call in mock_task_backend.enqueue.call_args_list
         )
-
-    def test_the_default_empty_backend_list_enqueues_nothing(
-        self, mock_site_context, django_capture_on_commit_callbacks
-    ) -> None:
-        course = CourseFactory()
-        user = UserFactory()
-
-        with (
-            patch("freedom_ls.comms.notify.default_task_backend") as mock_task_backend,
-            django_capture_on_commit_callbacks(execute=True),
-        ):
-            raise_notification(
-                user=user,
-                category="course.registered",
-                target=course,
-                site_id=mock_site_context.pk,
-                data={"course_title": str(course.title)},
-            )
-
-        mock_task_backend.enqueue.assert_not_called()
 
 
 @pytest.mark.django_db

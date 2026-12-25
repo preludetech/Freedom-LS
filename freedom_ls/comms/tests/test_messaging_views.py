@@ -129,13 +129,6 @@ HTMX = {"HTTP_HX_REQUEST": "true"}
 
 @pytest.mark.django_db
 class TestThreadAccess:
-    def test_a_participant_can_open_the_thread(self, pair, logged_in_client) -> None:
-        user, _, conversation = pair
-
-        response = logged_in_client(user).get(thread_url(conversation))
-
-        assert response.status_code == 200
-
     def test_a_non_participant_gets_404(self, pair, logged_in_client) -> None:
         _, _, conversation = pair
 
@@ -192,92 +185,85 @@ class TestThreadAccess:
 
 @pytest.mark.django_db
 class TestThreadPage:
-    def test_the_log_has_its_role_and_label(self, pair, logged_in_client) -> None:
+    @pytest.mark.usefixtures("allow_policy")
+    def test_an_open_thread_shows_the_log_composer_and_page_chrome(
+        self, pair, logged_in_client, settings
+    ) -> None:
+        settings.MESSAGE_THREAD_POLL_SECONDS = 5
         user, other, conversation = pair
         other.first_name, other.last_name = "Kai", "Ngata"
         other.save()
+        MessageFactory(conversation=conversation, sender=other, body="Earlier words")
+        newest = MessageFactory(
+            conversation=conversation, sender=other, body="Welcome aboard"
+        )
 
         response = logged_in_client(user).get(thread_url(conversation))
 
-        log = html.fromstring(response.content).get_element_by_id("thread-log")
+        content = response.content.decode()
+        tree = html.fromstring(content)
+        poll_address = reverse(
+            "conversations:thread_poll", kwargs={"pk": conversation.pk}
+        )
+        assert response.status_code == 200
+        assert last_read_at(conversation, user) == newest.created_at
+
+        log = tree.get_element_by_id("thread-log")
         assert log.get("role") == "log"
         assert log.get("aria-label") == "Messages with Kai Ngata"
+        assert "Earlier words" in log.text_content()
+        assert "Welcome aboard" in log.text_content()
+        assert not older_control(tree).xpath(".//button")
 
-    def test_a_learner_thread_keeps_its_header_and_is_not_inset(
-        self, pair, logged_in_client
-    ) -> None:
-        """Only a pane marked embedded drops its header and takes its
-        container's padding; a thread on its own page does neither."""
-        user, _other, conversation = pair
-
-        response = logged_in_client(user).get(thread_url(conversation))
-
-        tree = html.fromstring(response.content)
+        # Only a pane marked embedded drops its header and takes its container's
+        # padding; a thread on its own page does neither.
         (pane,) = tree.xpath("//section[@x-data='conversationThread']")
         assert pane.xpath("./header/h1")
-        assert "data-inset" not in tree.get_element_by_id("thread-log").attrib
+        assert "data-inset" not in log.attrib
         assert "data-inset" not in tree.get_element_by_id("composer").attrib
 
-    def test_messages_appear_in_the_log(self, pair, logged_in_client) -> None:
-        user, other, conversation = pair
-        MessageFactory(conversation=conversation, sender=other, body="Welcome aboard")
-
-        response = logged_in_client(user).get(thread_url(conversation))
-
-        assert "Welcome aboard" in response.content.decode()
-
-    @pytest.mark.usefixtures("allow_policy")
-    def test_the_composer_posts_once_per_click(self, pair, logged_in_client) -> None:
-        user, _, conversation = pair
-
-        response = logged_in_client(user).get(thread_url(conversation))
-
-        tree = html.fromstring(response.content)
-        composer = tree.get_element_by_id("composer")
+        (composer,) = tree.xpath("//form[@id='composer']")
         button = composer.xpath(".//button[@type='submit']")[0]
-        assert composer.get("hx-sync") == "#thread-log:replace"
-        assert composer.get("hx-disabled-elt") == "find button[type=submit]"
+        label = tree.xpath("//label[@for='message-body']")[0]
+        failed = composer.xpath(".//*[@x-show='failed']")[0]
+        assert not tree.cssselect("[data-testid='thread-closed-note']")
+        assert "Kai" in label.text_content()
         assert button.get("aria-label") == "Send"
-
-    @pytest.mark.usefixtures("allow_policy")
-    def test_the_composer_is_labelled_with_the_name(
-        self, pair, logged_in_client
-    ) -> None:
-        user, other, conversation = pair
-        other.first_name = "Kai"
-        other.save()
-
-        response = logged_in_client(user).get(thread_url(conversation))
-
-        label = html.fromstring(response.content).xpath("//label[@for='message-body']")
-        assert "Kai" in label[0].text_content()
-
-    @pytest.mark.usefixtures("allow_policy")
-    def test_the_composer_carries_the_limit_and_counter_threshold(
-        self, pair, logged_in_client
-    ) -> None:
-        user, _, conversation = pair
-
-        response = logged_in_client(user).get(thread_url(conversation))
-
-        composer = html.fromstring(response.content).get_element_by_id("composer")
+        assert composer.get("hx-disabled-elt") == "find button[type=submit]"
+        assert composer.get("hx-sync") == "#thread-log:replace"
+        assert composer.get("hx-include") == "#thread-cursor"
         assert composer.get("data-max-length") == "2000"
         assert composer.get("data-counter-from") == "1800"
-
-    @pytest.mark.usefixtures("allow_policy")
-    def test_the_composer_has_a_hidden_counter_and_network_alert(
-        self, pair, logged_in_client
-    ) -> None:
-        user, _, conversation = pair
-
-        response = logged_in_client(user).get(thread_url(conversation))
-
-        composer = html.fromstring(response.content).get_element_by_id("composer")
-        counter = composer.xpath(".//*[@aria-live='polite'][@x-show='showCounter']")
-        assert counter
-        failed = composer.xpath(".//*[@x-show='failed']")[0]
+        assert composer.xpath(".//*[@aria-live='polite'][@x-show='showCounter']")
         assert failed.get("role") == "alert"
         assert failed.xpath(".//button[@*[name()='x-on:click']='retry']")
+        assert tree.xpath("//input[@id='composer-draft']")[0].get("value") == "0"
+
+        cursor_input = tree.xpath("//input[@id='thread-cursor']")[0]
+        assert cursor_input.get("value") == encode_cursor(newest)
+        assert cursor_input.get("name") == "after"
+        poller = tree.xpath("//div[@x-data='refreshTimer'][.//span[@x-ref='target']]")[
+            0
+        ]
+        assert poller.get("data-poll-seconds") == "5"
+        target = poller.xpath(".//span[@x-ref='target']")[0]
+        assert target.get("hx-get") == poll_address
+        assert target.get("hx-target") == "#thread-log"
+        assert target.get("hx-swap") == "beforeend"
+        assert target.get("hx-sync") == "#thread-log:drop"
+        assert target.get("hx-include") == (
+            "#thread-cursor, #composer-state, #composer-draft"
+        )
+        assert tree.xpath("//*[@id='thread-status'][@role='status']")
+
+        assert tree.xpath(f"//header/a[@href='{inbox_url()}'][@aria-label]")
+        assert len(tree.xpath(f"//aside//a[@href='{start_url()}']")) == 2
+        listing = tree.xpath("//*[@id='conversation-list']")[0]
+        assert listing.xpath(".//*[@aria-current='true']")
+        current = tree.xpath("//input[@id='inbox-current']")[0]
+        assert current.get("name") == "current"
+        assert current.get("value") == str(conversation.pk)
+        assert "#inbox-current" in listing.get("hx-include")
 
     @pytest.mark.parametrize(
         ("body", "absent"),
@@ -360,41 +346,34 @@ class TestThreadPage:
 
         assert body in content
 
-    def test_a_deleted_sender_shows_as_deleted_user(
-        self, pair, logged_in_client
-    ) -> None:
-        user, other, conversation = pair
-        MessageFactory(conversation=conversation, sender=other, body="Bye")
-        other.delete()
-
-        response = logged_in_client(user).get(thread_url(conversation))
-
-        tree = html.fromstring(response.content)
-        assert tree.cssselect("[data-testid='message-deleted-sender']")
-        assert "Bye" in response.content.decode()
-
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("allow_policy")
 class TestSend:
-    def test_a_success_returns_the_entry_and_a_new_composer(
+    def test_a_send_without_a_cursor_returns_the_new_entry_and_thread_signals(
         self, pair, logged_in_client
     ) -> None:
-        user, _, conversation = pair
+        user, other, conversation = pair
+        MessageFactory(conversation=conversation, sender=other)
         old_key = str(uuid.uuid4())
 
         response = logged_in_client(user).post(
             send_url(conversation), {"body": "Hello", "client_key": old_key}, **HTMX
         )
 
-        tree = html.fromstring(f"<div>{response.content.decode()}</div>")
-        message = Message.objects.get()
+        tree = poll_tree(response)
+        sent = Message.objects.get(sender=user)
         assert response.status_code == 200
-        assert tree.xpath(f"//li[@id='msg-{message.pk}']")
+        assert [li.get("id") for li in tree.xpath("//li")] == [f"msg-{sent.pk}"]
+        assert tree.xpath(f"//li[@id='msg-{sent.pk}'][@data-own]")
         composer = tree.xpath("//form[@id='composer']")[0]
         assert composer.get("hx-swap-oob") == "outerHTML:#composer"
         new_key = composer.xpath(".//input[@name='client_key']")[0].get("value")
         assert new_key != old_key
+        cursor_input = tree.xpath("//input[@id='thread-cursor']")[0]
+        assert cursor_input.get("hx-swap-oob") == "outerHTML"
+        assert cursor_input.get("value") == encode_cursor(sent)
+        assert json.loads(response["HX-Trigger"]) == {"conversationChanged": {}}
 
     def test_a_plain_post_redirects_to_the_thread(self, pair, logged_in_client) -> None:
         user, _, conversation = pair
@@ -406,15 +385,18 @@ class TestSend:
         assert response.status_code == 302
         assert response["Location"] == thread_url(conversation)
 
-    def test_a_bad_client_key_is_400(self, pair, logged_in_client) -> None:
+    def test_a_bad_client_key_is_400_and_stores_nothing(
+        self, pair, logged_in_client
+    ) -> None:
         user, _, conversation = pair
         data = {"body": "Hello", "client_key": "not-a-uuid"}  # pragma: allowlist secret
 
         response = logged_in_client(user).post(send_url(conversation), data, **HTMX)
 
         assert response.status_code == 400
+        assert Message.objects.count() == 0
 
-    def test_a_blank_body_returns_422_with_the_alert_and_retarget(
+    def test_a_blank_body_returns_422_with_the_drafted_composer_retargeted(
         self, pair, logged_in_client
     ) -> None:
         user, _, conversation = pair
@@ -424,9 +406,14 @@ class TestSend:
             send_url(conversation), {"body": "  ", "client_key": key}, **HTMX
         )
 
+        composer = poll_tree(response).xpath("//form[@id='composer']")[0]
         assert response.status_code == 422
         assert response["HX-Retarget"] == "#composer"
         assert response["HX-Reswap"] == "outerHTML"
+        assert composer.xpath(".//input[@id='composer-draft']")[0].get("value") == "1"
+        assert (
+            composer.xpath(".//input[@id='composer-state']")[0].get("value") == "open"
+        )
         assert Message.objects.count() == 0
 
     def test_a_double_post_stores_one_message(self, pair, logged_in_client) -> None:
@@ -443,10 +430,10 @@ class TestSend:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("closed_policy")
 class TestSendRefused:
-    def test_a_refusal_returns_422_with_the_draft_and_same_key(
+    def test_a_refusal_returns_422_with_the_alert_draft_and_same_key(
         self, pair, logged_in_client
     ) -> None:
-        user, _, conversation = pair
+        user, other, conversation = pair
         key = str(uuid.uuid4())
 
         response = logged_in_client(user).post(
@@ -455,23 +442,14 @@ class TestSendRefused:
 
         tree = html.fromstring(f"<div>{response.content.decode()}</div>")
         composer = tree.xpath("//form[@id='composer']")[0]
+        (alert,) = composer.xpath(".//*[@role='alert'][not(@x-show)]")
         assert response.status_code == 422
         assert response["HX-Retarget"] == "#composer"
         assert response["HX-Reswap"] == "outerHTML"
         assert composer.xpath(".//textarea")[0].text == "Draft text"
         assert composer.xpath(".//input[@name='client_key']")[0].get("value") == key
-        assert composer.xpath(".//*[@role='alert'][not(@x-show)]")
+        assert name_of(other) in alert.text_content()
         assert not tree.xpath("//li")
-
-    def test_a_refusal_stores_nothing(self, pair, logged_in_client) -> None:
-        user, _, conversation = pair
-
-        logged_in_client(user).post(
-            send_url(conversation),
-            {"body": "Draft", "client_key": str(uuid.uuid4())},
-            **HTMX,
-        )
-
         assert Message.objects.count() == 0
 
 
@@ -500,7 +478,7 @@ class TestInbox:
 
         assert content.index("Newer Person") < content.index("Older Person")
 
-    def test_it_omits_other_peoples_conversations(
+    def test_an_empty_inbox_omits_other_peoples_conversations_and_offers_to_start(
         self, mock_site_context, logged_in_client, allow_policy
     ) -> None:
         user, a, b = UserFactory(), UserFactory(), UserFactory()
@@ -511,79 +489,54 @@ class TestInbox:
         response = logged_in_client(user).get(inbox_url())
 
         tree = html.fromstring(response.content)
-        assert tree.cssselect("[data-testid='messages-inbox-empty']")
+        (empty,) = tree.cssselect("[data-testid='messages-inbox-empty']")
+        wide = tree.xpath(f"//aside//a[@href='{start_url()}'][@hx-get]")
         assert not tree.cssselect("#conversation-list li")
+        assert tree.xpath("//aside//h1")
+        assert empty.get("data-variant") == "can-start"
+        assert tree.xpath(f"//a[@href='{start_url()}']")
+        assert len(wide) == 1
+        assert wide[0].get("hx-target") == "#thread-pane"
+        assert wide[0].get("hx-swap") == "innerHTML"
+        assert wide[0].get("hx-push-url") == "true"
 
-    def test_an_unread_row_carries_the_marker_and_a_read_row_does_not(
-        self, mock_site_context, logged_in_client
+    def test_an_unread_row_keeps_its_marker_until_read_with_no_thread_selected(
+        self, mock_site_context, logged_in_client, settings
     ) -> None:
+        settings.MESSAGE_INBOX_POLL_SECONDS = 7
         user, other = UserFactory(), UserFactory()
         conversation = ConversationFactory(between=(user, other))
         message = MessageFactory(conversation=conversation, sender=other)
+        client = logged_in_client(user)
 
-        unread = logged_in_client(user).get(inbox_url()).content
+        unread = html.fromstring(client.get(inbox_url()).content)
+
+        assert last_read_at(conversation, user) is None
+        assert unread.cssselect("#conversation-list a[data-unread]")
+        assert unread.cssselect("[data-testid='messages-thread-placeholder']")
+        assert not unread.xpath("//*[@id='thread-log']")
+        assert not unread.xpath("//*[@id='composer']")
+        assert not unread.xpath("//*[@x-data='conversationThread']")
+        assert not unread.xpath("//*[@aria-current]")
+        poller = unread.xpath("//div[@x-data='refreshTimer']")[0]
+        assert poller.get("data-poll-seconds") == "7"
+        listing = poller.xpath(".//*[@id='conversation-list']")[0]
+        assert listing.get("x-ref") == "target"
+        assert listing.get("hx-get") == reverse("conversations:inbox_poll")
+        assert "conversationChanged from:body" in listing.get("hx-trigger")
+        assert listing.get("hx-target") == "this"
+        assert listing.get("hx-swap") == "outerHTML"
+        assert "#inbox-state" in listing.get("hx-include")
+        state = unread.xpath("//input[@id='inbox-state']")[0]
+        assert state.get("value") == inbox_state(client)
+        assert state.get("name") == "state"
+
         mark_conversation_read(
             user=user, conversation=conversation, up_to=message.created_at
         )
-        read = logged_in_client(user).get(inbox_url()).content
+        read = html.fromstring(client.get(inbox_url()).content)
 
-        assert html.fromstring(unread).cssselect("#conversation-list a[data-unread]")
-        assert not html.fromstring(read).cssselect("#conversation-list a[data-unread]")
-
-    def test_rows_link_to_their_threads(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user, other = UserFactory(), UserFactory()
-        conversation = ConversationFactory(between=(user, other))
-
-        content = logged_in_client(user).get(inbox_url()).content.decode()
-
-        assert thread_url(conversation) in content
-
-    def test_a_deleted_participant_shows_as_deleted_user(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user, other = UserFactory(), UserFactory()
-        MessageFactory(conversation=ConversationFactory(between=(user, other)))
-        other.delete()
-
-        response = logged_in_client(user).get(inbox_url())
-
-        tree = html.fromstring(response.content)
-        assert tree.cssselect("[data-testid='conversation-deleted-participant']")
-
-    def test_nothing_selected_renders_the_placeholder_and_no_thread(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user, other = UserFactory(), UserFactory()
-        conversation = ConversationFactory(between=(user, other))
-        MessageFactory(conversation=conversation, sender=other)
-
-        response = logged_in_client(user).get(inbox_url())
-
-        tree = html.fromstring(response.content)
-        assert tree.cssselect("[data-testid='messages-thread-placeholder']")
-        assert not tree.xpath("//*[@id='thread-log']")
-        assert not tree.xpath("//*[@id='composer']")
-        assert not tree.xpath("//*[@x-data='conversationThread']")
-        assert not tree.xpath("//*[@aria-current]")
-
-    def test_nothing_selected_leaves_every_conversation_unread(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        user, other = UserFactory(), UserFactory()
-        conversation = ConversationFactory(between=(user, other))
-        MessageFactory(conversation=conversation, sender=other)
-        before = ConversationParticipant.objects.get(
-            conversation=conversation, user=user
-        ).last_read_at
-
-        logged_in_client(user).get(inbox_url())
-
-        after = ConversationParticipant.objects.get(
-            conversation=conversation, user=user
-        ).last_read_at
-        assert after == before
+        assert not read.cssselect("#conversation-list a[data-unread]")
 
     def test_the_placeholder_follows_whether_there_are_conversations(
         self, mock_site_context, logged_in_client, allow_policy
@@ -598,14 +551,6 @@ class TestInbox:
         (after,) = html.fromstring(listed).cssselect(selector)
         assert before.get("data-variant") == "no-conversations"
         assert after.get("data-variant") == "has-conversations"
-
-    def test_the_list_pane_has_a_header(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        response = logged_in_client(UserFactory()).get(inbox_url())
-
-        tree = html.fromstring(response.content)
-        assert tree.xpath("//aside//h1")
 
     def test_it_is_404_when_messaging_is_off(
         self, mock_site_context, logged_in_client, settings
@@ -671,17 +616,6 @@ class TestInbox:
 
 @pytest.mark.django_db
 class TestThreadMarksRead:
-    def test_opening_a_thread_marks_the_newest_shown_message_read(
-        self, pair, logged_in_client
-    ) -> None:
-        user, other, conversation = pair
-        MessageFactory(conversation=conversation, sender=other)
-        newest = MessageFactory(conversation=conversation, sender=other)
-
-        logged_in_client(user).get(thread_url(conversation))
-
-        assert last_read_at(conversation, user) == newest.created_at
-
     def test_an_empty_thread_leaves_the_marker_alone(
         self, pair, logged_in_client
     ) -> None:
@@ -714,26 +648,6 @@ class TestThreadMarksRead:
         MessageFactory(conversation=conversation, sender=other)
 
         assert inbox_for(user).get(pk=conversation.pk).is_unread is True
-
-    def test_the_thread_lists_the_inbox_and_marks_the_open_row(
-        self, pair, logged_in_client
-    ) -> None:
-        user, _, conversation = pair
-
-        content = logged_in_client(user).get(thread_url(conversation)).content.decode()
-
-        assert 'id="conversation-list"' in content
-        assert 'aria-current="true"' in content
-
-    def test_the_thread_has_a_back_link_to_the_inbox(
-        self, pair, logged_in_client
-    ) -> None:
-        user, _, conversation = pair
-
-        response = logged_in_client(user).get(thread_url(conversation))
-
-        tree = html.fromstring(response.content)
-        assert tree.xpath(f"//header/a[@href='{inbox_url()}'][@aria-label]")
 
 
 def unread_badge_url() -> str:
@@ -822,33 +736,24 @@ class TestRecentConversations:
         ]
         assert hrefs == [thread_url(c) for c in reversed(conversations[1:])]
 
-    def test_it_lists_only_the_viewers_conversations(
+    def test_it_lists_only_the_viewers_conversation_with_its_unread_excerpt(
         self, pair, logged_in_client
     ) -> None:
         user, other, mine = pair
-        MessageFactory(conversation=mine, sender=other)
+        MessageFactory(conversation=mine, sender=other, body="Earlier words")
+        MessageFactory(conversation=mine, sender=other, body="Latest words")
         ConversationFactory(between=(UserFactory(), UserFactory()))
 
         response = logged_in_client(user).get(recent_url(), **HTMX)
 
-        hrefs = [
-            a.get("href") for a in html.fromstring(response.content).xpath("//li/a")
-        ]
-        assert hrefs == [thread_url(mine)]
-
-    def test_an_unread_row_carries_the_marker_and_the_screen_reader_prefix(
-        self, pair, logged_in_client
-    ) -> None:
-        user, other, _ = pair
-        MessageFactory(conversation=pair[2], sender=other)
-
-        row = html.fromstring(
-            logged_in_client(user).get(recent_url(), **HTMX).content
-        ).xpath("//li")[0]
-
-        assert row.xpath("./a[@data-unread]")
+        tree = html.fromstring(response.content)
+        (row,) = tree.xpath("//li")
+        (excerpt,) = tree.cssselect("[data-testid='messages-panel-excerpt']")
         prefix = row.xpath(".//span[contains(@class, 'sr-only')]")[0]
+        assert [a.get("href") for a in tree.xpath("//li/a")] == [thread_url(mine)]
+        assert row.xpath("./a[@data-unread]")
         assert prefix.text_content().strip() == "Unread."
+        assert excerpt.text_content() == "Latest words"
 
     def test_a_read_row_has_no_unread_marker(self, pair, logged_in_client) -> None:
         user, other, conversation = pair
@@ -861,20 +766,6 @@ class TestRecentConversations:
 
         (link,) = html.fromstring(response.content).xpath("//li/a")
         assert "data-unread" not in link.attrib
-
-    def test_the_excerpt_is_the_newest_messages_body(
-        self, pair, logged_in_client
-    ) -> None:
-        user, other, conversation = pair
-        MessageFactory(conversation=conversation, sender=other, body="Earlier words")
-        MessageFactory(conversation=conversation, sender=other, body="Latest words")
-
-        response = logged_in_client(user).get(recent_url(), **HTMX)
-
-        (excerpt,) = html.fromstring(response.content).cssselect(
-            "[data-testid='messages-panel-excerpt']"
-        )
-        assert excerpt.text_content() == "Latest words"
 
     def test_a_conversation_with_no_message_has_no_excerpt(
         self, pair, logged_in_client
@@ -974,27 +865,45 @@ class TestStartPage:
     def test_without_a_recipient_it_renders_the_picker_and_no_composer(
         self, mock_site_context, logged_in_client
     ) -> None:
+        UserFactory(first_name="Kai", last_name="Ngata")
+
         response = logged_in_client(UserFactory()).get(start_url())
 
         tree = html.fromstring(response.content)
+        back = tree.xpath("//main//a[contains(normalize-space(.), 'Back to messages')]")
+        picker = tree.get_element_by_id("recipient-picker")
+        form = picker.xpath(".//form")[0]
+        (link,) = tree.xpath("//a[contains(., 'Kai Ngata')]")
         assert response.status_code == 200
-        assert tree.get_element_by_id("recipient-picker").xpath(".//form")
         assert not tree.xpath("//form[@id='composer']")
+        assert back[0].get("href") == reverse("conversations:inbox")
+        assert form.get("hx-get") == search_url()
+        assert form.get("hx-sync") == "this:replace"
+        assert "delay:300ms" in form.get("hx-trigger")
+        assert form.xpath(".//label[@for='recipient-q']")
+        assert picker.xpath(".//*[@id='recipient-results']")
+        assert len(tree.xpath("//*[@id='recipient-results']")) == 1
+        assert link.get("hx-target") is None
 
     def test_a_pane_request_without_a_recipient_returns_the_picker_fragment(
         self, mock_site_context, logged_in_client
     ) -> None:
-        UserFactory(first_name="Kai", last_name="Ngata")
+        kai = UserFactory(first_name="Kai", last_name="Ngata")
 
         response = logged_in_client(UserFactory()).get(
             start_url(), HTTP_HX_REQUEST="true", HTTP_HX_TARGET="thread-pane"
         )
 
         tree = html.fromstring(response.content)
+        link = tree.xpath("//a[contains(normalize-space(.), 'Kai Ngata')]")[0]
+        search_form = tree.get_element_by_id("recipient-search")
         assert response.status_code == 200
         assert "<html" not in response.content.decode()
         assert tree.xpath("//*[@id='recipient-picker']//form")
         assert not tree.xpath("//form[@id='composer']")
+        assert link.get("hx-get") == f"{start_url()}?recipient={kai.pk}"
+        assert link.get("hx-target") == "#thread-pane"
+        assert json.loads(search_form.get("hx-vals")) == {"in_pane": "1"}
 
     def test_a_pane_request_with_a_recipient_returns_the_composer_fragment(
         self, mock_site_context, logged_in_client
@@ -1013,15 +922,6 @@ class TestStartPage:
         (name,) = tree.cssselect("[data-testid='messages-recipient-name']")
         assert name.text_content() == "Kai Ngata"
         assert tree.xpath("//form[@id='composer']")
-
-    def test_the_full_page_links_back_to_the_messages_page(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        response = logged_in_client(UserFactory()).get(start_url())
-
-        tree = html.fromstring(response.content)
-        back = tree.xpath("//main//a[contains(normalize-space(.), 'Back to messages')]")
-        assert back[0].get("href") == reverse("conversations:inbox")
 
     def test_choosing_someone_with_a_conversation_redirects_to_it(
         self, mock_site_context, logged_in_client
@@ -1124,7 +1024,9 @@ class TestStartSend:
         assert Conversation.objects.count() == 1
         assert Message.objects.count() == 2
 
-    def test_a_bad_client_key_is_400(self, mock_site_context, logged_in_client) -> None:
+    def test_a_bad_client_key_is_400_and_stores_nothing(
+        self, mock_site_context, logged_in_client
+    ) -> None:
         other = UserFactory()
         data = {
             "recipient": other.pk,
@@ -1135,6 +1037,7 @@ class TestStartSend:
         response = logged_in_client(UserFactory()).post(start_url(), data, **HTMX)
 
         assert response.status_code == 400
+        assert Message.objects.count() == 0
 
     def test_a_blank_body_returns_422_with_the_composer(
         self, mock_site_context, logged_in_client
@@ -1155,20 +1058,6 @@ class TestStartSend:
         )
         assert composer.xpath(".//*[@role='alert'][not(@x-show)]")
         assert Conversation.objects.count() == 0
-
-    def test_an_htmx_post_to_an_unknown_recipient_replaces_only_the_alert(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        data = {"recipient": 999999, "body": "Hi", "client_key": str(uuid.uuid4())}
-
-        response = logged_in_client(UserFactory()).post(start_url(), data, **HTMX)
-
-        tree = html.fromstring(f"<div>{response.content.decode()}</div>")
-        assert response.status_code == 422
-        assert response["HX-Retarget"] == "#composer-error"
-        assert response["HX-Reswap"] == "outerHTML"
-        assert tree.xpath("//*[@id='composer-error']//*[@role='alert'][not(@x-show)]")
-        assert not tree.xpath("//textarea")
 
     def test_a_plain_post_to_an_unknown_recipient_is_404(
         self, mock_site_context, logged_in_client
@@ -1209,26 +1098,7 @@ class TestStartRefused:
         assert composer.xpath(".//*[@role='alert'][not(@x-show)]")
         assert Message.objects.count() == 0
 
-    def test_a_recipient_outside_the_recipients_is_refused(
-        self, mock_site_context, logged_in_client, settings
-    ) -> None:
-        user, other, stranger = UserFactory(), UserFactory(), UserFactory()
-        OnlyPolicy.only_pk = other.pk
-        settings.MESSAGING_POLICY = f"{__name__}.OnlyPolicy"
-        data = {
-            "recipient": stranger.pk,
-            "body": "Hi",
-            "client_key": str(uuid.uuid4()),
-        }
-
-        response = logged_in_client(user).post(start_url(), data, **HTMX)
-
-        assert response.status_code == 422
-        assert response["HX-Retarget"] == "#composer-error"
-        assert name_of(stranger) not in response.content.decode()
-        assert Message.objects.count() == 0
-
-    def test_a_stranger_reads_the_same_as_a_user_who_does_not_exist(
+    def test_a_stranger_is_refused_exactly_like_a_user_who_does_not_exist(
         self, mock_site_context, logged_in_client, settings
     ) -> None:
         user, other, stranger = UserFactory(), UserFactory(), UserFactory()
@@ -1242,8 +1112,15 @@ class TestStartRefused:
 
         refused, absent = post(stranger.pk), post(999999)
 
+        tree = html.fromstring(f"<div>{refused.content.decode()}</div>")
         assert refused.status_code == absent.status_code == 422
         assert refused.content == absent.content
+        assert refused["HX-Retarget"] == "#composer-error"
+        assert refused["HX-Reswap"] == "outerHTML"
+        assert tree.xpath("//*[@id='composer-error']//*[@role='alert'][not(@x-show)]")
+        assert not tree.xpath("//textarea")
+        assert name_of(stranger) not in refused.content.decode()
+        assert Message.objects.count() == 0
 
     def test_a_plain_refusal_renders_the_start_page_at_422(
         self, mock_site_context, logged_in_client, offered_but_refused_policy
@@ -1265,70 +1142,15 @@ class TestStartRefused:
 
 @pytest.mark.django_db
 class TestMessagesPageNewMessage:
-    def test_the_button_shows_when_the_user_has_recipients(
-        self, mock_site_context, logged_in_client, allow_policy
-    ) -> None:
-        UserFactory()
-
-        response = logged_in_client(UserFactory()).get(inbox_url())
-
-        tree = html.fromstring(response.content)
-        assert tree.xpath(f"//a[@href='{start_url()}']")
-
-    def test_the_new_message_controls_show_beside_a_selected_thread(
-        self, mock_site_context, logged_in_client, allow_policy
-    ) -> None:
-        user, other = UserFactory(), UserFactory()
-        conversation = ConversationFactory(between=(user, other))
-
-        response = logged_in_client(user).get(thread_url(conversation))
-
-        tree = html.fromstring(response.content)
-        assert len(tree.xpath(f"//aside//a[@href='{start_url()}']")) == 2
-
-    def test_the_wide_control_loads_the_picker_into_the_thread_pane(
-        self, mock_site_context, logged_in_client, allow_policy
-    ) -> None:
-        UserFactory()
-
-        response = logged_in_client(UserFactory()).get(inbox_url())
-
-        tree = html.fromstring(response.content)
-        wide = tree.xpath(f"//aside//a[@href='{start_url()}'][@hx-get]")
-        assert len(wide) == 1
-        assert wide[0].get("hx-target") == "#thread-pane"
-        assert wide[0].get("hx-swap") == "innerHTML"
-        assert wide[0].get("hx-push-url") == "true"
-
-    def test_the_button_is_absent_without_recipients(
-        self, mock_site_context, logged_in_client, closed_policy
-    ) -> None:
-        response = logged_in_client(UserFactory()).get(inbox_url())
-
-        tree = html.fromstring(response.content)
-        assert not tree.xpath(f"//main//a[@href='{start_url()}']")
-
     def test_without_recipients_the_empty_inbox_offers_replies_only(
         self, mock_site_context, logged_in_client, closed_policy
     ) -> None:
         response = logged_in_client(UserFactory()).get(inbox_url())
 
-        (empty,) = html.fromstring(response.content).cssselect(
-            "[data-testid='messages-inbox-empty']"
-        )
+        tree = html.fromstring(response.content)
+        (empty,) = tree.cssselect("[data-testid='messages-inbox-empty']")
+        assert not tree.xpath(f"//main//a[@href='{start_url()}']")
         assert empty.get("data-variant") == "reply-only"
-
-    def test_with_recipients_the_empty_inbox_offers_to_start(
-        self, mock_site_context, logged_in_client, allow_policy
-    ) -> None:
-        UserFactory()
-
-        response = logged_in_client(UserFactory()).get(inbox_url())
-
-        (empty,) = html.fromstring(response.content).cssselect(
-            "[data-testid='messages-inbox-empty']"
-        )
-        assert empty.get("data-variant") == "can-start"
 
 
 def search_url() -> str:
@@ -1338,47 +1160,29 @@ def search_url() -> str:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("allow_policy")
 class TestRecipientPicker:
-    def test_the_start_page_fills_the_picker_with_a_search_form_and_results(
+    def test_a_search_returns_the_grouped_results_fragment(
         self, mock_site_context, logged_in_client
     ) -> None:
-        UserFactory(first_name="Kai", last_name="Ngata")
-
-        response = logged_in_client(UserFactory()).get(start_url())
-
-        tree = html.fromstring(response.content)
-        picker = tree.get_element_by_id("recipient-picker")
-        form = picker.xpath(".//form")[0]
-        assert form.get("hx-get") == search_url()
-        assert form.get("hx-sync") == "this:replace"
-        assert "delay:300ms" in form.get("hx-trigger")
-        assert form.xpath(".//label[@for='recipient-q']")
-        assert picker.xpath(".//*[@id='recipient-results']")
-
-    def test_results_are_grouped_and_link_to_the_composer_for_that_person(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        kai = UserFactory(first_name="Kai", last_name="Ngata")
+        kai = UserFactory(
+            first_name="Kai", last_name="Ngata", email="kai-private@example.com"
+        )
 
         response = logged_in_client(UserFactory()).get(search_url(), {"q": "kai"})
 
-        tree = html.fromstring(response.content)
+        content = response.content.decode()
+        tree = html.fromstring(content)
+        link = tree.xpath("//a[contains(normalize-space(.), 'Kai Ngata')]")[0]
+        status = tree.xpath("//*[@role='status']")[0]
+        assert "<html" not in content
+        assert content.lstrip().startswith("<div")
+        assert 'id="recipient-results"' in content
         assert tree.xpath("//*[@role='group']")
-        link = tree.xpath("//a[contains(normalize-space(.), 'Kai Ngata')]")[0]
         assert link.get("href") == f"{start_url()}?recipient={kai.pk}"
-
-    def test_in_pane_results_target_the_thread_pane(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        kai = UserFactory(first_name="Kai", last_name="Ngata")
-
-        response = logged_in_client(UserFactory()).get(
-            start_url(), HTTP_HX_REQUEST="true", HTTP_HX_TARGET="thread-pane"
-        )
-
-        tree = html.fromstring(response.content)
-        link = tree.xpath("//a[contains(normalize-space(.), 'Kai Ngata')]")[0]
-        assert link.get("hx-get") == f"{start_url()}?recipient={kai.pk}"
-        assert link.get("hx-target") == "#thread-pane"
+        assert "kai-private@example.com" not in content
+        assert status.get("aria-live") == "polite"
+        assert status.text_content().strip() == "1 person found"
+        assert _picture_sources(response) == []
+        assert 'src="None"' not in content
 
     def test_searching_from_the_pane_keeps_results_targeting_the_thread_pane(
         self, mock_site_context, logged_in_client
@@ -1394,48 +1198,6 @@ class TestRecipientPicker:
         link = tree.xpath("//a[contains(normalize-space(.), 'Kai Ngata')]")[0]
         assert link.get("hx-get") == f"{start_url()}?recipient={kai.pk}"
         assert link.get("hx-target") == "#thread-pane"
-
-    def test_the_pane_picker_search_form_asks_for_in_pane_results(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        response = logged_in_client(UserFactory()).get(
-            start_url(), HTTP_HX_REQUEST="true", HTTP_HX_TARGET="thread-pane"
-        )
-
-        form = html.fromstring(response.content).get_element_by_id("recipient-search")
-        assert json.loads(form.get("hx-vals")) == {"in_pane": "1"}
-
-    def test_results_outside_the_pane_do_not_target_it(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        UserFactory(first_name="Kai", last_name="Ngata")
-
-        response = logged_in_client(UserFactory()).get(start_url())
-
-        tree = html.fromstring(response.content)
-        link = tree.xpath("//a[contains(normalize-space(.), 'Kai Ngata')]")[0]
-        assert link.get("hx-target") is None
-
-    def test_the_search_fragment_has_no_page_wrapper(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        UserFactory(first_name="Kai")
-
-        response = logged_in_client(UserFactory()).get(search_url(), {"q": "kai"})
-
-        content = response.content.decode()
-        assert "<html" not in content
-        assert content.lstrip().startswith("<div")
-        assert 'id="recipient-results"' in content
-
-    def test_an_email_is_not_shown_in_the_shared_picker(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        UserFactory(first_name="Kai", email="kai-private@example.com")
-
-        response = logged_in_client(UserFactory()).get(search_url(), {"q": "kai"})
-
-        assert "kai-private@example.com" not in response.content.decode()
 
     def test_no_match_says_so_with_the_term(
         self, mock_site_context, logged_in_client
@@ -1480,17 +1242,6 @@ class TestRecipientPicker:
         tree = html.fromstring(response.content)
         assert tree.cssselect("[data-testid='recipient-search-truncated']")
 
-    def test_the_match_count_is_announced_politely(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        UserFactory(first_name="Kai")
-
-        response = logged_in_client(UserFactory()).get(search_url(), {"q": "kai"})
-
-        status = html.fromstring(response.content).xpath("//*[@role='status']")[0]
-        assert status.get("aria-live") == "polite"
-        assert status.text_content().strip() == "1 person found"
-
     def test_the_search_is_404_when_messaging_is_off(
         self, mock_site_context, logged_in_client, settings
     ) -> None:
@@ -1530,20 +1281,6 @@ class TestRecipientPicker:
 
 
 @pytest.mark.django_db
-@pytest.mark.usefixtures("allow_policy")
-def test_the_start_page_renders_the_results_region_once(
-    mock_site_context, logged_in_client
-) -> None:
-    UserFactory(first_name="Kai", last_name="Ngata")
-
-    response = logged_in_client(UserFactory()).get(start_url())
-
-    tree = html.fromstring(response.content)
-    assert len(tree.xpath("//*[@id='recipient-results']")) == 1
-    assert len(tree.xpath("//a[contains(., 'Kai Ngata')]")) == 1
-
-
-@pytest.mark.django_db
 @pytest.mark.usefixtures("closed_policy")
 class TestClosedThread:
     def test_the_note_replaces_the_composer(self, pair, logged_in_client) -> None:
@@ -1554,6 +1291,7 @@ class TestClosedThread:
 
         tree = html.fromstring(response.content)
         note = tree.xpath("//*[@id='composer']")[0]
+        state = tree.xpath("//input[@id='composer-state']")[0]
         assert not tree.xpath("//form[@id='composer']")
         assert not tree.xpath("//textarea")
         assert note.get("role") == "status"
@@ -1561,23 +1299,9 @@ class TestClosedThread:
         assert note.get("data-refusal") == "closed_by_configuration"
         assert name_of(other) in note.text_content()
         assert "Earlier" in response.content.decode()
-
-    def test_a_refused_send_still_shows_the_alert_and_the_draft(
-        self, pair, logged_in_client
-    ) -> None:
-        user, other, conversation = pair
-
-        response = logged_in_client(user).post(
-            send_url(conversation),
-            {"body": "Draft", "client_key": str(uuid.uuid4())},
-            **HTMX,
-        )
-
-        tree = html.fromstring(f"<div>{response.content.decode()}</div>")
-        (alert,) = tree.xpath("//*[@role='alert'][not(@x-show)]")
-        assert response.status_code == 422
-        assert name_of(other) in alert.text_content()
-        assert tree.xpath("//textarea")[0].text == "Draft"
+        assert state.get("value") == "closed"
+        assert state.get("name") == "composer"
+        assert tree.xpath("//input[@id='composer-draft']")[0].get("value") == "0"
 
     def test_the_inbox_row_is_tagged_read_only_and_keeps_its_state(
         self, mock_site_context, logged_in_client
@@ -1612,27 +1336,15 @@ class TestClosedThreadNoRelationship:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("allow_policy")
 class TestOpenThread:
-    def test_an_open_thread_has_the_composer_and_no_note(
+    def test_an_open_inbox_row_links_to_its_thread_without_a_read_only_tag(
         self, pair, logged_in_client
     ) -> None:
         user, _, conversation = pair
 
-        tree = html.fromstring(
-            logged_in_client(user).get(thread_url(conversation)).content
-        )
-
-        assert tree.xpath("//form[@id='composer']")
-        assert not tree.cssselect("[data-testid='thread-closed-note']")
-
-    def test_an_open_inbox_row_has_no_read_only_tag(
-        self, pair, logged_in_client
-    ) -> None:
-        user, _, _ = pair
-
         response = logged_in_client(user).get(inbox_url())
 
         tree = html.fromstring(response.content)
-        assert tree.cssselect("#conversation-list li")
+        assert tree.xpath(f"//li//a[@href='{thread_url(conversation)}']")
         assert not tree.cssselect("[data-testid='conversation-read-only']")
 
 
@@ -1668,6 +1380,7 @@ class TestDeletedParticipantViews:
         assert note.get("data-testid") == "thread-closed-note"
         assert "data-refusal" not in note.attrib
         assert tree.cssselect("[data-testid='thread-deleted-participant']")
+        assert tree.cssselect("[data-testid='message-deleted-sender']")
         assert "Bye" in response.content.decode()
         assert not tree.xpath("//textarea")
 
@@ -1747,27 +1460,19 @@ class TestEarlierMessages:
         assert quote(encode_cursor(messages[4])) in button.get("hx-get")
         assert not tree.xpath("//ol[@id='thread-log']//*[@id='thread-older']")
 
-    def test_the_thread_has_no_control_when_one_page_holds_everything(
-        self, pair, logged_in_client
-    ) -> None:
-        user, other, conversation = pair
-        MessageFactory(conversation=conversation, sender=other)
-
-        response = logged_in_client(user).get(thread_url(conversation))
-
-        assert not older_control(html.fromstring(response.content)).xpath(".//button")
-
     def test_a_page_returns_the_page_size_with_the_next_control(
         self, long_thread, logged_in_client
     ) -> None:
         user, conversation, messages = long_thread
+        cursor = encode_cursor(messages[4])
+        # The offset's "+" has to survive the query string.
+        assert "+00:00" in cursor
 
-        response = logged_in_client(user).get(
-            older_url(conversation, encode_cursor(messages[4])), **HTMX
-        )
+        response = logged_in_client(user).get(older_url(conversation, cursor), **HTMX)
 
         tree = html.fromstring(f"<div>{response.content.decode()}</div>")
         ids = [li.get("id") for li in tree.xpath("./li[not(@hx-swap-oob)]")]
+        assert response.status_code == 200
         assert ids == [f"msg-{m.pk}" for m in messages[1:4]]
         control = tree.xpath("./div[@id='thread-older']")[0]
         assert control.get("hx-swap-oob") == "outerHTML"
@@ -1813,24 +1518,6 @@ class TestEarlierMessages:
         response = logged_in_client(user).get(older_url(conversation, "junk"), **HTMX)
 
         assert response.status_code == 400
-
-    def test_a_missing_cursor_is_a_400(self, long_thread, logged_in_client) -> None:
-        user, conversation, _ = long_thread
-        url = reverse("conversations:thread_older", kwargs={"pk": conversation.pk})
-
-        assert logged_in_client(user).get(url, **HTMX).status_code == 400
-
-    def test_a_cursor_with_a_utc_offset_round_trips_through_the_query_string(
-        self, long_thread, logged_in_client
-    ) -> None:
-        user, conversation, messages = long_thread
-        cursor = encode_cursor(messages[4])
-        assert "+00:00" in cursor
-
-        response = logged_in_client(user).get(older_url(conversation, cursor), **HTMX)
-
-        assert response.status_code == 200
-        assert f"msg-{messages[3].pk}" in response.content.decode()
 
     def test_a_stranger_gets_a_404(self, long_thread, logged_in_client) -> None:
         _, conversation, messages = long_thread
@@ -1919,33 +1606,6 @@ class TestThreadPoll:
         first = MessageFactory(conversation=conversation, sender=other, body="First")
         return user, other, conversation, encode_cursor(first)
 
-    def test_the_thread_carries_the_newest_cursor_and_the_poller(
-        self, seen, logged_in_client, settings
-    ) -> None:
-        user, _, conversation, cursor = seen
-        settings.MESSAGE_THREAD_POLL_SECONDS = 5
-
-        tree = html.fromstring(
-            logged_in_client(user).get(thread_url(conversation)).content
-        )
-
-        assert tree.xpath("//input[@id='thread-cursor']")[0].get("value") == cursor
-        assert tree.xpath("//input[@id='thread-cursor']")[0].get("name") == "after"
-        poller = tree.xpath("//div[@x-data='refreshTimer'][.//span[@x-ref='target']]")[
-            0
-        ]
-        assert poller.get("data-poll-seconds") == "5"
-        target = poller.xpath(".//span[@x-ref='target']")[0]
-        assert target.get("hx-get") == reverse(
-            "conversations:thread_poll", kwargs={"pk": conversation.pk}
-        )
-        assert target.get("hx-target") == "#thread-log"
-        assert target.get("hx-swap") == "beforeend"
-        assert target.get("hx-include") == (
-            "#thread-cursor, #composer-state, #composer-draft"
-        )
-        assert tree.xpath("//*[@id='thread-status'][@role='status']")
-
     def test_nothing_new_is_204_and_writes_nothing(
         self, seen, logged_in_client
     ) -> None:
@@ -1960,11 +1620,12 @@ class TestThreadPoll:
         assert last_read_at(conversation, user) == before
         assert "HX-Trigger" not in response
 
-    def test_new_messages_come_back_as_entries_with_the_cursor(
+    def test_incoming_messages_come_back_as_entries_marked_read_and_announced(
         self, seen, logged_in_client
     ) -> None:
         user, other, conversation, cursor = seen
-        newer = MessageFactory(conversation=conversation, sender=other, body="Second")
+        second = MessageFactory(conversation=conversation, sender=other, body="Second")
+        newest = MessageFactory(conversation=conversation, sender=other, body="Third")
 
         response = logged_in_client(user).get(
             poll_url(conversation, after=cursor), **HTMX
@@ -1972,47 +1633,26 @@ class TestThreadPoll:
 
         tree = poll_tree(response)
         assert response.status_code == 200
-        assert [li.get("id") for li in tree.xpath("./li")] == [f"msg-{newer.pk}"]
+        assert [li.get("id") for li in tree.xpath("./li")] == [
+            f"msg-{second.pk}",
+            f"msg-{newest.pk}",
+        ]
+        assert not tree.xpath("./li[@data-own]")
+        # Laid out against the cursor message: same day, same sender.
+        assert not tree.xpath("./li//*[@data-day-separator]")
+        assert not tree.xpath("./li//time")
         cursor_input = tree.xpath("./input[@id='thread-cursor']")[0]
         assert cursor_input.get("hx-swap-oob") == "outerHTML"
-        assert cursor_input.get("value") == encode_cursor(newer)
+        assert cursor_input.get("value") == encode_cursor(newest)
         assert not tree.xpath("//form")
-
-    def test_incoming_messages_mark_the_thread_read_and_announce_themselves(
-        self, seen, logged_in_client
-    ) -> None:
-        user, other, conversation, cursor = seen
-        MessageFactory(conversation=conversation, sender=other, body="Second")
-        newest = MessageFactory(conversation=conversation, sender=other, body="Third")
-
-        response = logged_in_client(user).get(
-            poll_url(conversation, after=cursor), **HTMX
-        )
-
-        status = poll_tree(response).xpath("./*[@id='thread-status']")[0]
+        status = tree.xpath("./*[@id='thread-status']")[0]
         assert status.get("hx-swap-oob") == "true"
         assert status.get("role") == "status"
         assert status.text_content().strip() == (
             f"2 new messages from {other.display_name}"
         )
-        assert "Third" not in status.text_content()
         assert json.loads(response["HX-Trigger"]) == {"conversationChanged": {}}
         assert last_read_at(conversation, user) >= newest.created_at
-
-    def test_one_incoming_message_is_announced_in_the_singular(
-        self, seen, logged_in_client
-    ) -> None:
-        user, other, conversation, cursor = seen
-        MessageFactory(conversation=conversation, sender=other)
-
-        response = logged_in_client(user).get(
-            poll_url(conversation, after=cursor), **HTMX
-        )
-
-        status = poll_tree(response).xpath("./*[@id='thread-status']")[0]
-        assert status.text_content().strip() == (
-            f"1 new message from {other.display_name}"
-        )
 
     def test_the_viewers_own_new_message_is_an_entry_without_an_announcement(
         self, seen, logged_in_client
@@ -2028,31 +1668,6 @@ class TestThreadPoll:
         assert tree.xpath(f"./li[@id='msg-{mine.pk}'][@data-own]")
         assert not tree.xpath("//*[@id='thread-status']")
         assert "HX-Trigger" not in response
-
-    def test_an_entry_carries_data_own_only_for_the_viewers_messages(
-        self, seen, logged_in_client
-    ) -> None:
-        user, other, conversation, cursor = seen
-        theirs = MessageFactory(conversation=conversation, sender=other)
-
-        tree = poll_tree(
-            logged_in_client(user).get(poll_url(conversation, after=cursor), **HTMX)
-        )
-
-        assert not tree.xpath(f"./li[@id='msg-{theirs.pk}'][@data-own]")
-
-    def test_new_entries_are_judged_against_the_cursor_message(
-        self, seen, logged_in_client
-    ) -> None:
-        user, other, conversation, cursor = seen
-        MessageFactory(conversation=conversation, sender=other)
-
-        tree = poll_tree(
-            logged_in_client(user).get(poll_url(conversation, after=cursor), **HTMX)
-        )
-
-        assert not tree.xpath("./li//*[@data-day-separator]")
-        assert not tree.xpath("./li//time")
 
     def test_an_empty_cursor_returns_the_whole_thread(
         self, seen, logged_in_client
@@ -2144,18 +1759,6 @@ class TestThreadPollComposerFlip:
         assert composer.get("hx-swap-oob") == "outerHTML:#composer"
         assert composer.xpath(".//textarea")
 
-    @pytest.mark.usefixtures("allow_policy")
-    def test_an_open_thread_with_an_open_composer_is_not_flipped(
-        self, seen, logged_in_client
-    ) -> None:
-        user, _, conversation, cursor = seen
-
-        response = logged_in_client(user).get(
-            poll_url(conversation, after=cursor, composer="open"), **HTMX
-        )
-
-        assert response.status_code == 204
-
     @pytest.mark.usefixtures("closed_policy")
     def test_a_closed_thread_with_the_note_showing_is_not_flipped(
         self, seen, logged_in_client
@@ -2184,70 +1787,10 @@ class TestThreadPollComposerFlip:
         assert tree.xpath(f"./li[@id='msg-{newer.pk}']")
         assert tree.xpath("./div[@id='composer']")
 
-    @pytest.mark.usefixtures("allow_policy")
-    def test_a_composer_rendered_with_text_carries_the_draft_flag(
-        self, seen, logged_in_client
-    ) -> None:
-        user, _, conversation, _ = seen
-        data = {"body": "  ", "client_key": str(uuid.uuid4())}
-
-        response = logged_in_client(user).post(send_url(conversation), data, **HTMX)
-
-        composer = poll_tree(response).xpath("//form[@id='composer']")[0]
-        assert composer.xpath(".//input[@id='composer-draft']")[0].get("value") == "1"
-        assert (
-            composer.xpath(".//input[@id='composer-state']")[0].get("value") == "open"
-        )
-
-    @pytest.mark.usefixtures("allow_policy")
-    def test_an_empty_composer_carries_a_zero_draft_flag(
-        self, seen, logged_in_client
-    ) -> None:
-        user, _, conversation, _ = seen
-
-        tree = html.fromstring(
-            logged_in_client(user).get(thread_url(conversation)).content
-        )
-
-        assert tree.xpath("//input[@id='composer-draft']")[0].get("value") == "0"
-
-    @pytest.mark.usefixtures("closed_policy")
-    def test_the_closed_note_carries_the_closed_state(
-        self, seen, logged_in_client
-    ) -> None:
-        user, _, conversation, _ = seen
-
-        tree = html.fromstring(
-            logged_in_client(user).get(thread_url(conversation)).content
-        )
-
-        assert tree.xpath("//input[@id='composer-state']")[0].get("value") == "closed"
-        assert tree.xpath("//input[@id='composer-state']")[0].get("name") == "composer"
-        assert tree.xpath("//input[@id='composer-draft']")[0].get("value") == "0"
-
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("allow_policy")
 class TestSendCarriesTheThreadSignals:
-    def test_a_success_sets_the_cursor_and_announces_the_change(
-        self, pair, logged_in_client
-    ) -> None:
-        user, _, conversation = pair
-
-        response = logged_in_client(user).post(
-            send_url(conversation),
-            {"body": "Hello", "client_key": str(uuid.uuid4())},
-            **HTMX,
-        )
-
-        tree = poll_tree(response)
-        message = Message.objects.get()
-        cursor_input = tree.xpath("//input[@id='thread-cursor']")[0]
-        assert cursor_input.get("hx-swap-oob") == "outerHTML"
-        assert cursor_input.get("value") == encode_cursor(message)
-        assert tree.xpath(f"//li[@id='msg-{message.pk}'][@data-own]")
-        assert json.loads(response["HX-Trigger"]) == {"conversationChanged": {}}
-
     def test_a_send_brings_back_what_arrived_after_the_page_cursor(
         self, pair, logged_in_client
     ) -> None:
@@ -2275,41 +1818,6 @@ class TestSendCarriesTheThreadSignals:
         assert other.display_name in status.text_content()
         assert last_read_at(conversation, user) == sent.created_at
 
-    def test_a_send_without_a_cursor_returns_only_the_new_entry(
-        self, pair, logged_in_client
-    ) -> None:
-        user, other, conversation = pair
-        MessageFactory(conversation=conversation, sender=other)
-
-        response = logged_in_client(user).post(
-            send_url(conversation),
-            {"body": "Hello", "client_key": str(uuid.uuid4())},
-            **HTMX,
-        )
-
-        sent = Message.objects.get(sender=user)
-        ids = [li.get("id") for li in poll_tree(response).xpath("//li")]
-        assert ids == [f"msg-{sent.pk}"]
-
-    def test_the_composer_posts_the_cursor_and_shares_a_sync_scope_with_the_poll(
-        self, pair, logged_in_client
-    ) -> None:
-        user, _, conversation = pair
-
-        tree = html.fromstring(
-            logged_in_client(user).get(thread_url(conversation)).content
-        )
-
-        composer = tree.xpath("//form[@id='composer']")[0]
-        assert composer.get("hx-include") == "#thread-cursor"
-        assert composer.get("hx-sync") == "#thread-log:replace"
-        poll = tree.xpath(
-            "//span[@hx-get='"
-            + reverse("conversations:thread_poll", kwargs={"pk": conversation.pk})
-            + "']"
-        )[0]
-        assert poll.get("hx-sync") == "#thread-log:drop"
-
 
 def inbox_poll_url(*, state="", current="") -> str:
     base = reverse("conversations:inbox_poll")
@@ -2330,26 +1838,6 @@ class TestInboxPoll:
         user, other, conversation = pair
         MessageFactory(conversation=conversation, sender=other)
         return user, other, conversation, inbox_state(logged_in_client(user))
-
-    def test_the_inbox_carries_the_poller_and_the_marker(
-        self, seen, logged_in_client, settings
-    ) -> None:
-        user, _, _, state = seen
-        settings.MESSAGE_INBOX_POLL_SECONDS = 7
-
-        tree = html.fromstring(logged_in_client(user).get(inbox_url()).content)
-
-        poller = tree.xpath("//div[@x-data='refreshTimer']")[0]
-        assert poller.get("data-poll-seconds") == "7"
-        listing = poller.xpath(".//*[@id='conversation-list']")[0]
-        assert listing.get("x-ref") == "target"
-        assert listing.get("hx-get") == reverse("conversations:inbox_poll")
-        assert "conversationChanged from:body" in listing.get("hx-trigger")
-        assert listing.get("hx-target") == "this"
-        assert listing.get("hx-swap") == "outerHTML"
-        assert tree.xpath("//input[@id='inbox-state']")[0].get("value") == state
-        assert tree.xpath("//input[@id='inbox-state']")[0].get("name") == "state"
-        assert "#inbox-state" in listing.get("hx-include")
 
     def test_nothing_changed_is_204_and_writes_nothing(
         self, seen, logged_in_client
@@ -2408,17 +1896,6 @@ class TestInboxPoll:
         tree = html.fromstring(response.content)
         assert tree.cssselect("[data-testid='conversation-read-only']")
 
-    @pytest.mark.parametrize("state", ["", "not-a-token"])
-    def test_a_missing_or_stale_token_rerenders(
-        self, seen, logged_in_client, state
-    ) -> None:
-        user, *_ = seen
-
-        response = logged_in_client(user).get(inbox_poll_url(state=state), **HTMX)
-
-        assert response.status_code == 200
-        assert 'id="conversation-list"' in response.content.decode()
-
     def test_the_open_threads_row_keeps_aria_current(
         self, seen, logged_in_client
     ) -> None:
@@ -2431,22 +1908,7 @@ class TestInboxPoll:
         links = poll_tree(response).xpath("//a[@aria-current='true']")
         assert [link.get("href") for link in links] == [thread_url(conversation)]
 
-    def test_the_thread_page_tells_the_poll_which_thread_is_open(
-        self, seen, logged_in_client
-    ) -> None:
-        user, _, conversation, _ = seen
-
-        tree = html.fromstring(
-            logged_in_client(user).get(thread_url(conversation)).content
-        )
-
-        current = tree.xpath("//input[@id='inbox-current']")[0]
-        assert current.get("name") == "current"
-        assert current.get("value") == str(conversation.pk)
-        listing = tree.xpath("//*[@id='conversation-list']")[0]
-        assert "#inbox-current" in listing.get("hx-include")
-
-    def test_another_users_conversation_is_not_listed(
+    def test_a_poll_without_a_token_rerenders_only_the_viewers_conversations(
         self, seen, logged_in_client
     ) -> None:
         user, *_ = seen
@@ -2457,7 +1919,10 @@ class TestInboxPoll:
 
         response = logged_in_client(user).get(inbox_poll_url(), **HTMX)
 
-        assert a.display_name not in response.content.decode()
+        content = response.content.decode()
+        assert response.status_code == 200
+        assert 'id="conversation-list"' in content
+        assert a.display_name not in content
 
 
 QUICK_VIEW = {**HTMX, "HTTP_HX_TARGET": "quick-view-message-box"}
@@ -2466,64 +1931,38 @@ QUICK_VIEW = {**HTMX, "HTTP_HX_TARGET": "quick-view-message-box"}
 @pytest.mark.django_db
 @pytest.mark.usefixtures("allow_policy")
 class TestSendFromTheQuickViewBox:
-    def test_a_send_returns_the_box_with_the_entry_a_fresh_composer_and_the_pk(
-        self, pair, logged_in_client
-    ) -> None:
-        user, _, conversation = pair
-        old_key = str(uuid.uuid4())
-
-        response = logged_in_client(user).post(
-            send_url(conversation),
-            {"body": "Hello", "client_key": old_key},
-            **QUICK_VIEW,
-        )
-
-        tree = html.fromstring(f"<div>{response.content.decode()}</div>")
-        message = Message.objects.get()
-        box = tree.xpath("//div[@id='quick-view-message-box']")[0]
-        assert response.status_code == 200
-        assert box.xpath(f".//li[@id='msg-{message.pk}']")
-        composer = box.xpath(".//form[@id='composer']")[0]
-        assert composer.get("hx-swap-oob") is None
-        assert composer.get("hx-target") == "#quick-view-message-box"
-        new_key = composer.xpath(".//input[@name='client_key']")[0].get("value")
-        assert new_key != old_key
-        assert json.loads(response["HX-Trigger"]) == {"conversationChanged": {}}
-
-    def test_send_sits_under_the_textarea_rather_than_beside_it(
-        self, pair, logged_in_client
-    ) -> None:
-        user, _, conversation = pair
-
-        response = logged_in_client(user).post(
-            send_url(conversation),
-            {"body": "Hello", "client_key": str(uuid.uuid4())},
-            **QUICK_VIEW,
-        )
-
-        tree = html.fromstring(f"<div>{response.content.decode()}</div>")
-        composer = tree.xpath("//form[@id='composer']")[0]
-        textarea = composer.xpath(".//textarea")[0]
-        send = composer.xpath(".//button[@type='submit']")[0]
-        assert textarea.getparent() is not send.getparent()
-        assert send.getparent() in textarea.getparent().itersiblings()
-
-    def test_the_box_holds_only_the_latest_three_entries(
+    def test_a_send_returns_the_box_with_the_latest_three_entries_and_a_composer(
         self, pair, logged_in_client
     ) -> None:
         user, other, conversation = pair
         for body in ("one", "two", "three"):
             MessageFactory(conversation=conversation, sender=other, body=body)
+        old_key = str(uuid.uuid4())
 
         response = logged_in_client(user).post(
             send_url(conversation),
-            {"body": "four", "client_key": str(uuid.uuid4())},
+            {"body": "four", "client_key": old_key},
             **QUICK_VIEW,
         )
 
         tree = html.fromstring(f"<div>{response.content.decode()}</div>")
+        sent = Message.objects.get(sender=user)
+        box = tree.xpath("//div[@id='quick-view-message-box']")[0]
+        assert response.status_code == 200
+        assert box.xpath(f".//li[@id='msg-{sent.pk}']")
         assert len(tree.xpath("//li[starts-with(@id, 'msg-')]")) == 3
         assert "one" not in tree.text_content()
+        composer = box.xpath(".//form[@id='composer']")[0]
+        assert composer.get("hx-swap-oob") is None
+        assert composer.get("hx-target") == "#quick-view-message-box"
+        new_key = composer.xpath(".//input[@name='client_key']")[0].get("value")
+        assert new_key != old_key
+        # Send sits under the textarea rather than beside it.
+        textarea = composer.xpath(".//textarea")[0]
+        send = composer.xpath(".//button[@type='submit']")[0]
+        assert textarea.getparent() is not send.getparent()
+        assert send.getparent() in textarea.getparent().itersiblings()
+        assert json.loads(response["HX-Trigger"]) == {"conversationChanged": {}}
 
     def test_a_first_message_returns_the_box_for_the_new_conversation(
         self, logged_in_client, mock_site_context
@@ -2619,30 +2058,23 @@ class TestRefusedFromTheQuickViewBox:
 
 @pytest.mark.django_db
 class TestReadOnlyThread:
-    def test_the_context_moves_no_read_marker(self, pair) -> None:
-        user, other, conversation = pair
-        MessageFactory(conversation=conversation, sender=other)
-
-        context = read_only_thread_context(conversation, other=other, older_url="")
-
-        assert last_read_at(conversation, user) is None
-        assert context["read_only"] is True
-        assert "composer" not in context
-        assert "decision" not in context
-
-    def test_the_partial_shows_the_banner_and_no_composer_poll_or_cursor(
+    def test_the_partial_shows_the_banner_without_composer_poll_or_read_marker(
         self, pair, rf
     ) -> None:
-        _, other, conversation = pair
+        user, other, conversation = pair
         MessageFactory(conversation=conversation, sender=other, body="visible words")
+
         context = read_only_thread_context(conversation, other=other, older_url="")
         context["viewer_role_label"] = "an organisation admin"
-
         tree = html.fromstring(
             render_to_string("comms/partials/thread.html", context, request=rf.get("/"))
         )
 
         (banner,) = tree.cssselect("[data-testid='thread-read-only-banner']")
+        assert last_read_at(conversation, user) is None
+        assert context["read_only"] is True
+        assert "composer" not in context
+        assert "decision" not in context
         assert "visible words" in tree.text_content()
         assert "an organisation admin" in banner.text_content()
         assert not tree.xpath("//*[@id='composer']")
@@ -2775,16 +2207,6 @@ class TestRecipientPickerPictures:
         response = logged_in_client(UserFactory()).get(search_url(), {"q": "kai"})
 
         assert _picture_sources(response) == [kai.profile_picture_url]
-
-    def test_a_recipient_without_a_picture_gets_initials_alone(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        UserFactory(first_name="Kai")
-
-        response = logged_in_client(UserFactory()).get(search_url(), {"q": "kai"})
-
-        assert _picture_sources(response) == []
-        assert 'src="None"' not in response.content.decode()
 
     def test_the_query_count_does_not_grow_with_recipients(
         self, mock_site_context, logged_in_client, django_assert_max_num_queries

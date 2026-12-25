@@ -84,7 +84,7 @@ class TestNotificationRendering:
 
         assert notification.url is None
 
-    def test_label_and_icon_come_from_the_category(
+    def test_label_icon_and_a_missing_colour_come_from_the_category(
         self, mock_site_context, settings
     ) -> None:
         settings.NOTIFICATION_CATEGORIES = [_coloured_category(None)]
@@ -92,6 +92,7 @@ class TestNotificationRendering:
 
         assert notification.label == "Coloured"
         assert notification.icon == "course"
+        assert notification.colour is None
 
     def test_colour_comes_from_the_category(self, mock_site_context, settings) -> None:
         settings.NOTIFICATION_CATEGORIES = [
@@ -100,13 +101,6 @@ class TestNotificationRendering:
         notification = NotificationFactory(category="test.coloured")
 
         assert notification.colour == NotificationColour.SUCCESS
-
-    def test_a_category_with_no_colour_gives_a_notification_with_no_colour(
-        self, mock_site_context
-    ) -> None:
-        notification = NotificationFactory(category="course.registered")
-
-        assert notification.colour is None
 
 
 @pytest.mark.django_db

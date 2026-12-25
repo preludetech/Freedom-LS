@@ -103,13 +103,16 @@ class TestRaiseNotificationDroppedCategory:
 
 @pytest.mark.django_db
 class TestRaiseNotificationWrite:
-    def test_a_valid_call_writes_one_row_with_the_given_site_target_and_data(
+    def test_a_valid_call_writes_one_row_and_enqueues_no_delivery_by_default(
         self, mock_site_context, django_capture_on_commit_callbacks
     ) -> None:
         course = CourseFactory()
         user = UserFactory()
 
-        with django_capture_on_commit_callbacks(execute=True):
+        with (
+            patch("freedom_ls.comms.notify.default_task_backend") as backend,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
             raise_notification(
                 user=user,
                 category="course.registered",
@@ -123,6 +126,7 @@ class TestRaiseNotificationWrite:
         assert notification.site_id == mock_site_context.pk
         assert notification.target == course
         assert notification.data == {"course_title": course.title}
+        backend.enqueue.assert_not_called()
 
     def test_a_rolled_back_transaction_writes_nothing(
         self, mock_site_context, django_capture_on_commit_callbacks
@@ -168,23 +172,27 @@ class TestRaiseNotificationWrite:
 
 
 # Finishing a course raises no notification: the learner is on the completion page.
-@pytest.mark.django_db(transaction=True)
+@pytest.mark.django_db
 def test_completing_a_course_notifies_nothing(
-    mock_site_context, logged_in_client
+    mock_site_context, logged_in_client, django_capture_on_commit_callbacks
 ) -> None:
     user = UserFactory()
     course = CourseFactory(access_config={"access_type": "free"})
     client = logged_in_client(user)
-    client.post(
-        reverse(
-            "learner_interface:initiate_course_access",
-            kwargs={"course_slug": course.slug},
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post(
+            reverse(
+                "learner_interface:initiate_course_access",
+                kwargs={"course_slug": course.slug},
+            )
         )
-    )
 
-    response = client.get(
-        reverse("learner_interface:course_finish", kwargs={"course_slug": course.slug})
-    )
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.get(
+            reverse(
+                "learner_interface:course_finish", kwargs={"course_slug": course.slug}
+            )
+        )
 
     assert response.context["course_progress"].completed_time is not None
     assert not Notification._base_manager.filter(
@@ -337,6 +345,7 @@ class TestRollupNotification:
         assert Notification.objects.filter(rollup_key__isnull=True).count() == 2
 
 
+# Each thread has its own connection, which sees only committed rows.
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_raises_leave_one_unread_row(site) -> None:
     user, other = UserFactory(site=site), UserFactory(site=site)

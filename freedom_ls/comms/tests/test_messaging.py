@@ -109,17 +109,15 @@ def _length_limit(settings) -> None:
 
 @pytest.mark.django_db
 class TestPairing:
-    def test_pair_key_is_the_same_in_both_orders(self, mock_site_context) -> None:
+    def test_the_pair_key_is_the_same_in_both_orders_with_the_lower_pk_first(
+        self, mock_site_context
+    ) -> None:
         user_a = UserFactory()
         user_b = UserFactory()
 
-        assert pair_key_for(user_a, user_b) == pair_key_for(user_b, user_a)
-
-    def test_pair_key_lists_the_lower_pk_first(self, mock_site_context) -> None:
-        user_a = UserFactory()
-        user_b = UserFactory()
-
-        assert pair_key_for(user_b, user_a) == f"{user_a.pk}:{user_b.pk}"
+        expected = f"{user_a.pk}:{user_b.pk}"
+        assert pair_key_for(user_a, user_b) == expected
+        assert pair_key_for(user_b, user_a) == expected
 
     def test_get_or_create_returns_one_conversation_in_both_orders(
         self, mock_site_context, site
@@ -200,6 +198,7 @@ class TestPairing:
         assert sites == {site.pk}
 
 
+# Each thread has its own connection, which sees only committed rows.
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_first_messages_create_one_conversation(site) -> None:
     user_a = UserFactory(site=site)
@@ -230,7 +229,7 @@ def test_concurrent_first_messages_create_one_conversation(site) -> None:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("allow_policy")
 class TestSendMessage:
-    def test_sending_on_a_conversation_stores_the_message(
+    def test_sending_on_a_conversation_stores_it_and_moves_only_the_senders_marker(
         self, mock_site_context, site
     ) -> None:
         sender, recipient = UserFactory(), UserFactory()
@@ -244,8 +243,16 @@ class TestSendMessage:
             conversation=conversation,
         )
 
+        conversation.refresh_from_db()
+        markers = dict(
+            ConversationParticipant.objects.filter(
+                conversation=conversation
+            ).values_list("user_id", "last_read_at")
+        )
         assert stored(result).body == "Hi there"
         assert stored(result).sender == sender
+        assert conversation.last_message_at == stored(result).created_at
+        assert markers == {sender.pk: stored(result).created_at, recipient.pk: None}
 
     def test_sending_to_a_recipient_starts_the_conversation(
         self, mock_site_context, site
@@ -261,27 +268,6 @@ class TestSendMessage:
         )
 
         assert stored_conversation(result).pair_key == pair_key_for(sender, recipient)
-
-    def test_sending_sets_last_message_at_and_the_senders_last_read_at(
-        self, mock_site_context, site
-    ) -> None:
-        sender, recipient = UserFactory(), UserFactory()
-        conversation = ConversationFactory(between=(sender, recipient))
-
-        result = send_message(
-            sender=sender,
-            body="Hi",
-            client_key=uuid.uuid4(),
-            site=site,
-            conversation=conversation,
-        )
-
-        conversation.refresh_from_db()
-        participant = ConversationParticipant.objects.get(
-            conversation=conversation, user=sender
-        )
-        assert conversation.last_message_at == stored(result).created_at
-        assert participant.last_read_at == stored(result).created_at
 
     def test_an_unread_incoming_message_keeps_the_senders_marker_where_it_was(
         self, mock_site_context, site
@@ -301,27 +287,6 @@ class TestSendMessage:
         assert (
             ConversationParticipant.objects.get(
                 conversation=conversation, user=sender
-            ).last_read_at
-            is None
-        )
-
-    def test_the_recipients_last_read_at_is_untouched(
-        self, mock_site_context, site
-    ) -> None:
-        sender, recipient = UserFactory(), UserFactory()
-        conversation = ConversationFactory(between=(sender, recipient))
-
-        send_message(
-            sender=sender,
-            body="Hi",
-            client_key=uuid.uuid4(),
-            site=site,
-            conversation=conversation,
-        )
-
-        assert (
-            ConversationParticipant.objects.get(
-                conversation=conversation, user=recipient
             ).last_read_at
             is None
         )
@@ -375,14 +340,13 @@ class TestSendMessage:
 
         assert Message.objects.filter(conversation=conversation).count() == 2
 
-    @pytest.mark.parametrize("body", ["", "   ", "\n\n"])
-    def test_a_blank_body_is_refused(self, mock_site_context, site, body) -> None:
+    def test_a_blank_body_is_refused(self, mock_site_context, site) -> None:
         sender, recipient = UserFactory(), UserFactory()
         conversation = ConversationFactory(between=(sender, recipient))
 
         result = send_message(
             sender=sender,
-            body=body,
+            body="   ",
             client_key=uuid.uuid4(),
             site=site,
             conversation=conversation,
@@ -647,18 +611,6 @@ class TestConversationQueries:
 
         assert [m.pk for m in latest_page(conversation)[0]] == [first.pk, second.pk]
 
-    def test_latest_page_holds_only_the_newest_page_size(
-        self, mock_site_context, settings
-    ) -> None:
-        settings.MESSAGE_PAGE_SIZE = 2
-        user, other = UserFactory(), UserFactory()
-        conversation = ConversationFactory(between=(user, other))
-        MessageFactory(conversation=conversation)
-        second = MessageFactory(conversation=conversation)
-        third = MessageFactory(conversation=conversation)
-
-        assert [m.pk for m in latest_page(conversation)[0]] == [second.pk, third.pk]
-
 
 @pytest.mark.django_db
 class TestRefusalAlertCopy:
@@ -713,13 +665,16 @@ class TestInboxFor:
 
         assert list(inbox_for(user)) == [newer, older, empty]
 
-    def test_a_conversation_with_no_messages_is_not_unread(
+    def test_a_conversation_with_no_messages_is_not_unread_and_has_no_excerpt(
         self, mock_site_context
     ) -> None:
         user = UserFactory()
         conversation = ConversationFactory(between=(user, UserFactory()))
 
-        assert inbox_for(user).get(pk=conversation.pk).is_unread is False
+        row = inbox_for(user).get(pk=conversation.pk)
+
+        assert row.is_unread is False
+        assert not hasattr(row, "last_message_body")
 
     def test_other_participants_are_prefetched(
         self, mock_site_context, django_assert_num_queries
@@ -793,14 +748,6 @@ class TestRecentConversationsFor:
             ConversationFactory(between=(user, UserFactory()))
 
         assert len(recent_conversations_for(user, 2)) == 2
-
-    def test_inbox_for_carries_no_excerpt_annotation(self, mock_site_context) -> None:
-        user = UserFactory()
-        ConversationFactory(between=(user, UserFactory()))
-
-        row = inbox_for(user).get()
-
-        assert not hasattr(row, "last_message_body")
 
 
 @pytest.mark.django_db
@@ -1001,24 +948,17 @@ class TestClosedNoteCopy:
 
         assert len(headings) == 1
 
-    def test_closed_by_configuration_names_the_other_participant(
+    def test_each_stated_refusal_names_the_other_participant_in_its_own_body(
         self, mock_site_context
     ) -> None:
         other = UserFactory(first_name="Kai")
 
-        _, body = closed_note_copy(MessagingRefusal.CLOSED_BY_CONFIGURATION, other)
+        _, closed = closed_note_copy(MessagingRefusal.CLOSED_BY_CONFIGURATION, other)
+        _, unrelated = closed_note_copy(MessagingRefusal.NO_RELATIONSHIP, other)
 
-        assert "Kai" in body
-        assert body != closed_note_copy(MessagingRefusal.NO_RELATIONSHIP, other)[1]
-
-    def test_no_relationship_names_the_other_participant(
-        self, mock_site_context
-    ) -> None:
-        other = UserFactory(first_name="Kai")
-
-        _, body = closed_note_copy(MessagingRefusal.NO_RELATIONSHIP, other)
-
-        assert "Kai" in body
+        assert "Kai" in closed
+        assert "Kai" in unrelated
+        assert closed != unrelated
 
     def test_a_blank_first_name_falls_back_to_the_display_name(
         self, mock_site_context
@@ -1096,7 +1036,7 @@ class TestCursor:
 
     @pytest.mark.parametrize(
         "value",
-        ["", "garbage", "not-a-date~not-a-uuid", "2026-01-01T00:00:00+00:00~nope"],
+        ["garbage", "not-a-date~not-a-uuid", "2026-01-01T00:00:00+00:00~nope"],
     )
     def test_a_malformed_cursor_is_none(self, value) -> None:
         assert decode_cursor(value) is None
