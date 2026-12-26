@@ -227,6 +227,8 @@ def test_an_owner_with_no_name_is_refused_on_opening_and_on_posting(signed_in):
     posted = _switch_on(client, "ada", digest="anything")
 
     assert (opened.status_code, posted.status_code) == (422, 422)
+    assert PUBLICATION_CHANGED in opened.headers.get("HX-Trigger", "")
+    assert PUBLICATION_CHANGED in posted.headers.get("HX-Trigger", "")
     assert not _dialog(posted.content).xpath(".//input[@name='handle']")
     _assert_nothing_published(user)
 
@@ -238,6 +240,7 @@ def test_a_stale_submit_on_a_page_that_is_on_is_refused(signed_in):
     response = _switch_on(client, "other")
 
     assert response.status_code == 422
+    assert PUBLICATION_CHANGED in response.headers.get("HX-Trigger", "")
     assert not _dialog(response.content).xpath(".//input[@name='handle']")
     assert PublicProfile.objects.get(user=user).handles.get().handle == "ada"
     assert PublicProfileConsent.objects.count() == 1
@@ -377,6 +380,7 @@ def test_a_link_change_on_a_page_that_is_off_is_refused(signed_in):
     response = _change_link(client, "countess")
 
     assert response.status_code == 422
+    assert PUBLICATION_CHANGED in response.headers.get("HX-Trigger", "")
     assert not _dialog(response.content).xpath(".//input[@name='handle']")
     assert _current_handle(user) == "ada"
 

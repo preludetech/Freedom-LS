@@ -133,6 +133,23 @@ def _switch_on(page: Page) -> str:
     return link.inner_text()
 
 
+def _assert_stale_tab_catches_up(stale_tab: Page, link: str) -> None:
+    """Pressing the switch in a tab that still reads Off refuses, and shows the
+    page's real state behind the refusal."""
+    public_link = stale_tab.get_by_test_id("public-link")
+    expect(public_link).to_have_count(0)
+    stale_tab.get_by_role("link", name="Switch on").click()
+    dialog = stale_tab.locator("#app-modal")
+    dialog.get_by_label("Your link").fill("another-link")
+    dialog.get_by_role("button", name="Switch on").click()
+
+    expect(public_link, "the section still reads Off").to_have_text(link)
+    expect(dialog, "the refusal closed").to_be_visible()
+    expect(dialog.get_by_label("Your link")).to_have_count(0)
+    stale_tab.keyboard.press("Escape")
+    expect(dialog, "the refusal stayed open").to_be_hidden()
+
+
 def _assert_fits_every_viewport(page: Page) -> None:
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
@@ -158,10 +175,16 @@ def test_a_learner_publishes_their_profile_and_takes_it_down(
         _add_current_job(page)
         _fill_links(page)
         _add_other_link(page)
+        stale_tab = page.context.new_page()
+        stale_tab.goto(page.url)
         link = _switch_on(page)
 
         assert_canvas_holds_only_boxes(page)
         _assert_fits_every_viewport(page)
+
+    # Outside the console guard: the browser logs the refusal's 422.
+    _assert_stale_tab_catches_up(stale_tab, link)
+    stale_tab.close()
 
     with no_console_errors(visitor):
         visitor.goto(link)

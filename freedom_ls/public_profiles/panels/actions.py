@@ -205,6 +205,17 @@ class _HandleAction(FormPanelAction):
         form.add_error("handle", handle_unavailable_error())
         return self.form_invalid(ctx, form)
 
+    def refuse_stale_section(
+        self, ctx: PanelContext, *, title: str, message: str
+    ) -> HttpResponse:
+        """A refusal of a control the section no longer offers. It refreshes the
+        section too, so the page behind the dialog shows the real state."""
+        response = refusal_response(ctx, title=title, message=message)
+        response["HX-Trigger"] = build_hx_trigger(
+            self.get_success_events(_profile_of(ctx))
+        )
+        return response
+
 
 class SwitchOnAction(_HandleAction):
     label = "Switch on"
@@ -230,14 +241,14 @@ class SwitchOnAction(_HandleAction):
     def _refuse_without_name(self, ctx: PanelContext) -> HttpResponse | None:
         if _profile_of(ctx).public_name:
             return None
-        return refusal_response(
+        return self.refuse_stale_section(
             ctx,
             title=self.form_title,
             message="Add your name in Personal details first.",
         )
 
     def _refuse_already_on(self, ctx: PanelContext) -> HttpResponse:
-        return refusal_response(
+        return self.refuse_stale_section(
             ctx, title="Your page is already on", message="Nothing was changed."
         )
 
@@ -281,7 +292,7 @@ class ChangeLinkAction(_HandleAction):
         return _profile_of(ctx).is_on
 
     def _refuse_off(self, ctx: PanelContext) -> HttpResponse:
-        return refusal_response(
+        return self.refuse_stale_section(
             ctx, title="Your page is off", message="Nothing was changed."
         )
 
