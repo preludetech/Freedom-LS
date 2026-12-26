@@ -683,7 +683,6 @@ def quiz_attempt_paper_context(
         "existing_answers": answers,
         "show_answer_key": True,
         "question_marks": loaded.marks,
-        # Only the questions that have a badge.
         "question_version_badges": {
             q.id: badge
             for q in path.questions()
