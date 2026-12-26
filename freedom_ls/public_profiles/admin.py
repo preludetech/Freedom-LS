@@ -11,6 +11,13 @@ class SitePublicProfileConfigAdminForm(ConstraintValidationFormMixin):
     class Meta:
         model = SitePublicProfileConfig
         fields = ["enabled", "display_name"]
+        help_texts = {
+            "enabled": "Lets learners on this site make a public page about themselves.",
+            "display_name": (
+                "What learners and visitors see this feature called, such as in the "
+                "account menu."
+            ),
+        }
 
 
 @admin.register(SitePublicProfileConfig)
