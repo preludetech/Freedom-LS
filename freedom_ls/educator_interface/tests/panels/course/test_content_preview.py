@@ -145,7 +145,7 @@ def _hooked(element: lxml.html.HtmlElement, testid: str) -> list[lxml.html.HtmlE
 
 
 def _kind(row: lxml.html.HtmlElement) -> str | None:
-    """What an outline row is: course, part, topic, form or page."""
+    """What an outline row is: course, part, topic, form, quiz or page."""
     (kind,) = _hooked(row, "outline-kind")
     name: str | None = kind.get("data-kind")
     return name
@@ -472,6 +472,36 @@ def test_a_multi_page_form_expands_into_one_row_per_page(staff_client: Client) -
         "a[aria-haspopup='dialog'][hx-get][aria-label^='Preview']"
     )
     assert "page=" not in str(trigger_url(quiz_trigger))
+
+
+@pytest.mark.django_db
+def test_a_quiz_row_and_a_survey_row_are_different_types(
+    staff_client: Client,
+) -> None:
+    course = CourseFactory()
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=_quiz_form(pages=2), order=0
+    )
+    ContentCollectionItemFactory(
+        collection_object=course,
+        child_object=_quiz_form("Recap quiz", pages=1),
+        order=1,
+    )
+    ContentCollectionItemFactory(
+        collection_object=course, child_object=FormFactory(), order=2
+    )
+
+    panel = _course_content_panel(staff_client, course)
+
+    rows = _outline_rows(panel)[1:]
+    assert [_kind(row) for row in rows] == ["quiz", "page", "page", "quiz", "form"]
+    quiz_row, survey_row = rows[0], rows[-1]
+    assert (
+        quiz_row.cssselect(".sr-only")[0].text_content()
+        != survey_row.cssselect(".sr-only")[0].text_content()
+    )
+    cards = panel.cssselect("li.panel-data-table-card")[1:]
+    assert [_kind(card) for card in cards] == ["quiz", "page", "page", "quiz", "form"]
 
 
 @pytest.mark.django_db
@@ -2398,6 +2428,30 @@ def test_a_quiz_page_row_shows_no_facts(staff_client: Client) -> None:
     assert "Quiz page 1" in document.text_content()
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("strategy", "page_index", "expected"),
+    [
+        (FormStrategy.QUIZ, None, "quiz"),
+        (FormStrategy.QUIZ, 1, "quiz-page"),
+        (FormStrategy.CATEGORY_VALUE_SUM, None, "form"),
+    ],
+)
+def test_a_preview_heading_says_whether_it_shows_a_quiz(
+    staff_client: Client,
+    strategy: FormStrategy,
+    page_index: int | None,
+    expected: str,
+) -> None:
+    form = FormFactory(strategy=strategy)
+    pages = [FormPageFactory(form=form, order=order) for order in range(2)]
+    page = None if page_index is None else pages[page_index]
+
+    document = _drawing_page_preview(staff_client, form, page)
+
+    assert _preview_heading(document)[0] == expected
+
+
 def _flagged_titles(rows: list[OutlineRow]) -> list[str]:
     """The titles of every row at any depth that is flagged retired."""
     return [
@@ -2685,7 +2739,9 @@ def test_with_the_permission_no_row_is_withheld_and_every_row_previews(
 
     assert not any(row.preview_withheld for row in rows)
     assert all(
-        row.preview_query for row in rows if row.kind in {"form", "page", "topic"}
+        row.preview_query
+        for row in rows
+        if row.kind in {"form", "quiz", "page", "topic"}
     )
 
 
@@ -2768,7 +2824,7 @@ def test_an_outline_card_names_its_type_and_footers_its_button(
     cards = panel.cssselect("li.panel-data-table-card")
     for title, kind, control in (
         ("Intro", "topic", "a[aria-label='Preview Intro']"),
-        ("Safety quiz", "form", "button[disabled]"),
+        ("Safety quiz", "quiz", "button[disabled]"),
     ):
         (card,) = [
             card

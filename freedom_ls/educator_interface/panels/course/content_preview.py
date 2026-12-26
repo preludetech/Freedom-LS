@@ -115,7 +115,7 @@ class OutlineRow:
 
     number: str
     title: str
-    kind: Literal["course", "part", "topic", "form", "page"]
+    kind: Literal["course", "part", "topic", "form", "quiz", "page"]
     preview_query: str = ""
     children: tuple[OutlineRow, ...] = ()
     note: str = ""
@@ -157,12 +157,13 @@ class OutlineRow:
             "part": "Part",
             "topic": "Topic",
             "form": "Form",
+            "quiz": "Quiz",
             "page": "Page",
         }[self.kind]
 
     @property
     def icon(self) -> str:
-        return {"part": "folder", "form": "form", "page": "form"}.get(
+        return {"part": "folder", "form": "form", "quiz": "form", "page": "form"}.get(
             self.kind, "topic"
         )
 
@@ -279,9 +280,11 @@ def _outline_item_rows(
             open_counts=open_counts,
             path=path,
         )
-    withheld = is_quiz(child) and not may_view_questions
+    quiz = is_quiz(child)
+    withheld = quiz and not may_view_questions
     preview_query = "" if withheld else f"item={item.pk}"
     if isinstance(child, Form):
+        form_kind: Literal["form", "quiz"] = "quiz" if quiz else "form"
         pages = _form_page_rows(
             item, child, number, withheld=withheld, open_counts=open_counts
         )
@@ -289,7 +292,7 @@ def _outline_item_rows(
             return OutlineRow(
                 number=label,
                 title=child.title,
-                kind="form",
+                kind=form_kind,
                 preview_query=preview_query,
                 item_pk=item.pk,
                 outline_path=path,
@@ -298,7 +301,7 @@ def _outline_item_rows(
                 preview_withheld=withheld,
                 **_anchor_fields(child, open_counts),
             )
-        kind: Literal["form", "topic"] = "form"
+        kind: Literal["form", "quiz", "topic"] = form_kind
     else:
         kind = "topic"
     return OutlineRow(
@@ -803,6 +806,7 @@ class PreviewContentAction(PanelAction):
         context: dict[str, object] = {
             "collection_item": collection_item,
             "child": collection_item.child,
+            "quiz": quiz,
         }
         if isinstance(collection_item.child, Topic | Form):
             context.update(comments_column_context(ctx, self.course_list))
