@@ -9,7 +9,7 @@ individually on the course:
 * **A** (``--email-a``) is also registered on every ``--extra-course-slug``
   (the default is "Stock Counting", built into the site when it is named) and holds no ``FormProgress`` at any form in those courses. The topics ahead
   of each course's first form are complete, so that form's start screen is
-  reachable and offers "Start Form" (a quiz after another quiz stays locked
+  reachable and offers "Start quiz" (a quiz after another quiz stays locked
   until the one before it is passed).
 * **B** (``--email-b``) has the topic complete and one open sitting at the quiz
   with its own declaration, with no ``FormDeclaration`` and no answers: a
@@ -17,7 +17,7 @@ individually on the course:
 * **C** (``--email-c``) has the topic complete, a passed and signed sitting at
   the first quiz (so the second is reachable), and a completed, failed, signed
   sitting at the quiz with the default declaration: its start screen offers
-  "Try Again".
+  "Retry quiz".
 
 Signed sittings go through ``start_attempt`` with a declaration, as the
 declaration view does, so the declaration is the effective text and is signed

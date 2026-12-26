@@ -47,7 +47,7 @@ def navigate_to_form(page: Page, live_server: object, course: Course) -> str:
 
 def start_form(page: Page) -> None:
     """Follow the landing page's Start (or Continue) button to the first runner page."""
-    page.get_by_role("link", name=re.compile(r"^(Start|Continue) Form$")).click()
+    page.get_by_test_id(re.compile(r"^(start|continue)-form-button$")).click()
     expect(page).to_have_url(re.compile(r"/fill_form/1$"))
     # The URL changes before Alpine binds the runner. Until it does, Next submits
     # the form natively and the answered tally does not follow the answers.
@@ -56,7 +56,7 @@ def start_form(page: Page) -> None:
 
 def continue_form(page: Page) -> None:
     """Follow the landing page's Continue button to the runner page last open."""
-    page.get_by_role("link", name="Continue Form").click()
+    page.get_by_test_id("continue-form-button").click()
     expect(page).to_have_url(re.compile(r"/fill_form/\d+$"))
     page.wait_for_load_state()
 

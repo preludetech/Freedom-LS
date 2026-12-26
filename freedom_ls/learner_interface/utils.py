@@ -26,7 +26,7 @@ from freedom_ls.deadlines.consequences import (
 )
 from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
 from freedom_ls.deadlines.resolver import NO_DEADLINE, CourseDeadlines
-from freedom_ls.form_engine.models import Form, FormProgress, FormStrategy
+from freedom_ls.form_engine.models import Form, FormProgress, FormStrategy, is_quiz
 from freedom_ls.form_engine.queries import quiz_verdict
 from freedom_ls.learner_management.queries import is_registered_for_course_expression
 from freedom_ls.learner_progress.attempts import (
@@ -1129,10 +1129,12 @@ def form_start_page_buttons(
     the attempt limit's verdict for an attempt-limited quiz, None for any other form.
     """
     buttons: list[dict[str, str | bool]] = []
+    quiz = is_quiz(form)
 
     # If user has incomplete progress, show Continue button
     if incomplete_form_progress:
-        buttons.append({"text": "Continue Form", "action": "continue"})
+        text = "Continue quiz" if quiz else "Continue"
+        buttons.append({"text": text, "action": "continue"})
         return buttons
 
     # Check if there's any completed progress
@@ -1145,17 +1147,18 @@ def form_start_page_buttons(
             refusal = decision.refusal if decision is not None else None
             if refusal == AttemptRefusal.WAITING:
                 buttons.append(
-                    {"text": "Try Again", "action": "try_again", "wait": True}
+                    {"text": "Retry quiz", "action": "try_again", "wait": True}
                 )
             elif refusal != AttemptRefusal.NO_ATTEMPTS_LEFT:
-                buttons.append({"text": "Try Again", "action": "try_again"})
+                buttons.append({"text": "Retry quiz", "action": "try_again"})
         elif is_last_item:
             buttons.append({"text": "Finish Course", "action": "finish_course"})
         else:
             buttons.append({"text": "Next", "action": "next"})
     else:
         # No progress at all - show Start button
-        buttons.append({"text": "Start Form", "action": "start"})
+        text = "Start quiz" if quiz else "Start"
+        buttons.append({"text": text, "action": "start"})
 
     return buttons
 

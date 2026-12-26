@@ -1,13 +1,13 @@
 """Create (or reset) a single clean applicant persona for form/application QA.
 
-The shape this builds is the one an application-forms QA plan keeps asking for:
+The persona this builds is what application-form testing needs:
 
 * a plain learner -- ``is_staff=False``, ``is_superuser=False``, ``is_active=True``;
 * a verified + primary allauth ``EmailAddress`` so login skips the
   "Verify Your Email Address" interstitial;
 * password equal to the email address (the DemoDev convention);
 * **no** ``CourseApplication`` and **no** ``FormProgress``, so every form start
-  screen reads "Start Form" and the by-application courses still offer "Apply now";
+  screen reads "Start" ("Start quiz" on a quiz) and the by-application courses still offer "Apply now";
 * optionally registered for named free courses, via the same two rows
   ``initiate_course_access`` writes (``Learner`` + ``LearnerCourseRegistration``).
 

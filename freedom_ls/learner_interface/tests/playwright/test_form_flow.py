@@ -808,7 +808,7 @@ def _declaration_quiz_course() -> Course:
 
 
 def _empty_declaration_is_refused(page: Page) -> None:
-    page.get_by_role("link", name="Start Form").click()
+    page.get_by_test_id("start-form-button").click()
     expect(
         page.get_by_test_id("declaration-text"), "start: declaration text"
     ).to_contain_text("I wrote every answer myself.")

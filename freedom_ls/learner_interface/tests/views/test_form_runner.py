@@ -3005,6 +3005,30 @@ def test_started_form_shows_continue_button(mock_site_context):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("sitting_open", [False, True], ids=["start", "continue"])
+def test_start_page_button_text_says_when_the_form_is_a_quiz(
+    mock_site_context, sitting_open
+):
+    buttons = []
+    for strategy in (FormStrategy.QUIZ, FormStrategy.CATEGORY_VALUE_SUM):
+        form = FormFactory(strategy=strategy)
+        [button] = form_start_page_buttons(
+            form=form,
+            incomplete_form_progress=(
+                FormProgressFactory(form=form) if sitting_open else None
+            ),
+            completed_form_progress=FormProgress.objects.none(),
+            is_last_item=False,
+            decision=None,
+        )
+        buttons.append(button)
+
+    quiz_button, other_button = buttons
+    assert quiz_button["text"] != other_button["text"]
+    assert quiz_button["action"] == other_button["action"]
+
+
+@pytest.mark.django_db
 def test_completed_non_quiz_not_last_shows_next_button(mock_site_context):
     """When user completed a non-quiz form (not last item), show Next button."""
     form = FormFactory()

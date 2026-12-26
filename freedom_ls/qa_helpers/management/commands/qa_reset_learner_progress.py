@@ -2,7 +2,7 @@
 
 Browser QA of the quiz runner leaves ``FormProgress`` rows behind (one per
 attempt, plus half-finished ones), which changes what the start screen offers
-("Continue Form" / "Next" / "Try Again" instead of "Start Form") and unlocks
+("Continue quiz" / "Next" / "Retry quiz" instead of "Start quiz") and unlocks
 items that a later run needs to see BLOCKED. There is no UI route to clear
 them, so this command does it.
 

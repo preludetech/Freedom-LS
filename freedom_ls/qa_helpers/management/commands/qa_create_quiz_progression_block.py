@@ -27,7 +27,7 @@ every question toward ``max_score`` and free-text questions can never be scored
 correct, so a quiz holding one could never reach 100%.
 
 The QA learner is deliberately left with NO ``FormProgress`` so the quiz start
-screen offers "Start Form" from a clean state.
+screen offers "Start quiz" from a clean state.
 
 Usage:
     uv run python manage.py qa_create_quiz_progression_block
@@ -290,7 +290,7 @@ def command(site_name: str) -> None:
 
     _register(learner, course, site)
     # Item 1 complete => item 2 (the quiz) is READY; the quiz itself is left
-    # untouched so the start screen shows "Start Form".
+    # untouched so the start screen shows "Start quiz".
     _complete_topic(learner, course, first_topic, site)
 
     indexes = {

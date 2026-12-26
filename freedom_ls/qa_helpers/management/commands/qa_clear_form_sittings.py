@@ -5,8 +5,9 @@ tester walked, and there is no UI route to clear one. Two different tables have
 to go or the two surfaces disagree:
 
 * the **start screen** button is chosen by ``form_start_page_buttons`` from the
-  learner's ``FormProgress`` for that form -- "Continue Form" / "Try Again" /
-  "Next" / "Finish Course", and only "Start Form" when there is no sitting;
+  learner's ``FormProgress`` for that form -- "Continue" / "Continue quiz" /
+  "Retry quiz" / "Next" / "Finish Course", and only "Start" / "Start quiz" when
+  there is no sitting;
 * the **outline** status is chosen by ``get_content_status`` from the
   ``CourseFormAttempt`` rows at that ``ContentCollectionItem``.
 

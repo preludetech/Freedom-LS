@@ -66,7 +66,7 @@
                                 </c-button>
                             {% else %}
                                 <c-button href="{{ item.url }}" icon_left="next" class="sm:w-40 justify-center" data-testid="outstanding-action" data-action="{% if item.is_quiz %}start-quiz{% elif item.is_form %}start-form{% else %}open{% endif %}">
-                                    {% if item.is_quiz %}Start quiz{% elif item.is_form %}Start form{% else %}Go to item{% endif %}
+                                    {% if item.is_quiz %}Start quiz{% elif item.is_form %}Start{% else %}Go to item{% endif %}
                                 </c-button>
                             {% endif %}
                         </li>
