@@ -18,12 +18,13 @@ source_files:
   - freedom_ls/comms/templates/comms/partials/conversation_list.html
   - freedom_ls/comms/templates/comms/partials/conversation_row.html
   - freedom_ls/comms/templates/comms/partials/thread.html
+  - freedom_ls/comms/templates/comms/partials/conversation_header.html
   - freedom_ls/comms/templates/comms/partials/message_entry.html
   - freedom_ls/comms/templates/comms/partials/composer.html
   - freedom_ls/comms/templates/comms/partials/participant_avatar.html
   - freedom_ls/base/templates/partials/header_bar.html
   - freedom_ls/base/templates/_base.html
-captured: fb16a4aad
+captured: 8d6b44764
 ---
 
 # How to reply to a message
@@ -61,9 +62,11 @@ conversation with them yourself.
 
    *As Lerato Molefe, on a phone: the conversations from Elena Rossi and Victor Ahmed are both marked Unread.*
 
-3. The conversation opens with the newest message at the bottom. Type your reply in the box under it, then select **Send**.
+3. The conversation opens with the newest message at the bottom. Type your
+   reply in the box under it, then select **Send**. **Staff** beside the person's name shows that
+   they are a member of staff.
 
-   ![The conversation with Elena Rossi. A reply is typed in the box at the bottom and the Send button is outlined.](../images/learner-reply-to-a-message-03.png)
+   ![The conversation with Elena Rossi, marked Staff. A reply is typed in the box at the bottom and the Send button is outlined.](../images/learner-reply-to-a-message-03.png)
 
    *As Lerato Molefe: the message she is answering sits just above the message box.*
 

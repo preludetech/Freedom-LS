@@ -21,7 +21,7 @@ source_files:
   - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 049c2a7bd
+captured: 8d6b44764
 ---
 
 # How to give a staff role

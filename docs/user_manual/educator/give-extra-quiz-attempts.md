@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 56fc72c21
+captured: 8d6b44764
 ---
 
 # How to give a learner extra quiz attempts

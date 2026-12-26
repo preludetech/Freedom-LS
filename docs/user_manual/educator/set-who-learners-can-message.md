@@ -38,7 +38,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/deactivate_registration.html
-captured: 09a1da319
+captured: 8d6b44764
 ---
 
 # How to set who learners can message
