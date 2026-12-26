@@ -83,7 +83,8 @@ def _check_reading_a_conversation_on_a_phone(
     # Opening it shows the message and a back link; the list pane is hidden.
     row.click()
     expect(
-        page.get_by_text("Welcome to the course"), "thread: message not shown"
+        page.locator("#thread-log").get_by_text("Welcome to the course"),
+        "thread: message not shown",
     ).to_be_visible()
     back = page.get_by_role("link", name="Back to messages")
     expect(back, "thread: no back link").to_be_visible()
@@ -106,7 +107,8 @@ def _check_reading_a_conversation_on_a_phone(
     ).to_be_hidden()
     page.get_by_role("link", name="Kai Ngata").click()
     expect(
-        page.get_by_text("Welcome to the course"), "reopened thread: no message"
+        page.locator("#thread-log").get_by_text("Welcome to the course"),
+        "reopened thread: no message",
     ).to_be_visible()
     expect(
         page.get_by_role("link", name="Kai Ngata"), "thread: list pane still shown"
@@ -150,7 +152,8 @@ def _check_a_polled_reply_is_appended_beside_the_draft(
 
     # The poll appends it and leaves the draft alone.
     expect(
-        page.get_by_text("Did you see the new topic?"), "poll: reply not appended"
+        page.locator("#thread-log").get_by_text("Did you see the new topic?"),
+        "poll: reply not appended",
     ).to_be_visible()
     expect(box, "poll: draft lost").to_have_value("Half a reply")
 
@@ -175,7 +178,7 @@ def _check_the_inbox_and_thread_fit_every_viewport(
         assert_no_horizontal_overflow(page)
         page.get_by_role("link", name="Kai Ngata").first.click()
         expect(
-            page.get_by_text("Welcome to the course"),
+            page.locator("#thread-log").get_by_text("Welcome to the course"),
             f"layout at {width}px: thread did not open",
         ).to_be_visible()
         assert_no_horizontal_overflow(page)
@@ -249,7 +252,9 @@ def _check_a_new_message_from_the_start_page_on_a_phone(
     # Sending lands in the new thread.
     page.get_by_label("Message to Kai Ngata").fill("Hello Kai")
     page.get_by_role("button", name="Send").click()
-    expect(page.get_by_text("Hello Kai"), "phone send: not shown").to_be_visible()
+    expect(
+        page.locator("#thread-log").get_by_text("Hello Kai"), "phone send: not shown"
+    ).to_be_visible()
 
     # Layout: the picker has no horizontal overflow at any viewport.
     for viewport in QA_VIEWPORTS:
@@ -331,7 +336,9 @@ def _open_thread(
     page.goto(
         reverse_url(live_server, "conversations:thread", kwargs={"pk": conversation.pk})
     )
-    expect(page.get_by_text("Welcome to the course")).to_be_visible()
+    expect(
+        page.locator("#thread-log").get_by_text("Welcome to the course")
+    ).to_be_visible()
     return conversation
 
 
@@ -366,7 +373,7 @@ def test_thread_composer_flow(
     # A double click on Send posts once and focus returns to the box.
     box.fill("Only once")
     send.dblclick()
-    expect(page.get_by_text("Only once")).to_have_count(1)
+    expect(page.locator("#thread-log").get_by_text("Only once")).to_have_count(1)
     expect(box, "focus did not return to the box after sending").to_be_focused()
     sent.append("Only once")
     assert _sent_bodies(conversation) == sent, "double click did not post exactly once"
@@ -380,7 +387,7 @@ def test_thread_composer_flow(
         send.click()
     expect(send, "Send enabled while the request was in flight").to_be_disabled()
     held[0].continue_()
-    expect(page.get_by_text("Slow send")).to_have_count(1)
+    expect(page.locator("#thread-log").get_by_text("Slow send")).to_have_count(1)
     expect(send).to_be_enabled()
     page.unroute("**/messages/*/send/")
     sent.append("Slow send")
@@ -390,7 +397,7 @@ def test_thread_composer_flow(
     expect(page.get_by_text("Ctrl+Enter to send")).to_be_visible()
     box.fill("From the keyboard")
     box.press("Control+Enter")
-    expect(page.get_by_text("From the keyboard")).to_be_visible()
+    expect(page.locator("#thread-log").get_by_text("From the keyboard")).to_be_visible()
     sent.append("From the keyboard")
     assert _sent_bodies(conversation) == sent, "Ctrl+Enter did not send the message"
 
@@ -413,7 +420,7 @@ def test_thread_composer_flow(
 
     page.unroute("**/messages/*/send/")
     alert.get_by_role("button", name="Retry").click()
-    expect(page.get_by_text("Flaky network")).to_have_count(1)
+    expect(page.locator("#thread-log").get_by_text("Flaky network")).to_have_count(1)
     expect(alert).to_be_hidden()
     sent.append("Flaky network")
     assert _sent_bodies(conversation) == sent, "Retry did not send exactly once"
@@ -425,7 +432,9 @@ def test_thread_composer_flow(
     # message is sent once.
     box.fill("Sent through a stale token")
     assert_csrf_refusal_recovers(page, send, "**/messages/*/send/")
-    expect(page.get_by_text("Sent through a stale token")).to_have_count(1)
+    expect(
+        page.locator("#thread-log").get_by_text("Sent through a stale token")
+    ).to_have_count(1)
     sent.append("Sent through a stale token")
     assert _sent_bodies(conversation) == sent, "the retry did not send exactly once"
 
@@ -466,7 +475,7 @@ COMPOSER_VIEWPORTS = [
 def _check_loading_earlier_messages_keeps_the_readers_place(page: Page) -> None:
     log = page.locator("#thread-log")
     load_earlier = page.get_by_role("button", name="Load earlier messages")
-    reading = page.get_by_text("Entry 36", exact=True)
+    reading = page.locator("#thread-log").get_by_text("Entry 36", exact=True)
     expect(reading, "load earlier: Entry 36 not shown").to_be_visible()
 
     # Prepending older messages with the log scrolled to the top used to leave
@@ -477,7 +486,8 @@ def _check_loading_earlier_messages_keeps_the_readers_place(page: Page) -> None:
     top_before = reading.evaluate(OFFSET_IN_LOG)
     load_earlier.click()
     expect(
-        page.get_by_text("Entry 06", exact=True), "load earlier: no first page"
+        page.locator("#thread-log").get_by_text("Entry 06", exact=True),
+        "load earlier: no first page",
     ).to_be_attached()
     page.wait_for_function("() => document.querySelector('#thread-log').scrollTop > 0")
     top_after = reading.evaluate(OFFSET_IN_LOG)
@@ -487,12 +497,13 @@ def _check_loading_earlier_messages_keeps_the_readers_place(page: Page) -> None:
 
     # Loading the final page removed the control above the log, which grew the
     # log and moved the entry the reader was looking at upward.
-    reading = page.get_by_text("Entry 06", exact=True)
+    reading = page.locator("#thread-log").get_by_text("Entry 06", exact=True)
     log.evaluate("el => { el.scrollTop = 0; }")
     top_before = reading.evaluate("el => el.getBoundingClientRect().top")
     load_earlier.click()
     expect(
-        page.get_by_text("Entry 01", exact=True), "load earlier: no last page"
+        page.locator("#thread-log").get_by_text("Entry 01", exact=True),
+        "load earlier: no last page",
     ).to_be_attached()
     expect(load_earlier, "load-earlier control left after the last page").to_have_count(
         0
@@ -511,7 +522,8 @@ def _check_the_csrf_callout_keeps_the_log_at_the_bottom(
     """
     page.goto(thread_url)
     expect(
-        page.get_by_text("Entry 65", exact=True), "CSRF callout: thread not loaded"
+        page.locator("#thread-log").get_by_text("Entry 65", exact=True),
+        "CSRF callout: thread not loaded",
     ).to_be_visible()
     log = page.locator("#thread-log")
     log.evaluate("el => { el.scrollTop = el.scrollHeight; }")
@@ -539,7 +551,7 @@ def _check_the_composer_stays_in_the_viewport(page: Page, thread_url: str) -> No
         page.set_viewport_size(viewport)
         page.goto(thread_url)
         expect(
-            page.get_by_text("Entry 65", exact=True),
+            page.locator("#thread-log").get_by_text("Entry 65", exact=True),
             f"composer at {width}px: thread not loaded",
         ).to_be_visible()
         send = page.get_by_role("button", name="Send")
