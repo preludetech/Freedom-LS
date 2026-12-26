@@ -186,6 +186,7 @@ class RemoveProfilePictureAction(ConfirmAction):
     label = "Remove picture"
     action_name = "remove_profile_picture"
     capability = REMOVE_OWN_PROFILE_PICTURE
+    variant = "error"
     success_events = (ACCOUNT_CHANGED,)
     confirm_label = "Remove"
     confirm_variant = "error"
