@@ -155,7 +155,7 @@ Sentry does nothing until an operator supplies a DSN. An error report can includ
 
 ## Analytics and advertising
 
-Providers load only once configured. None loads on a page whose URL carries a token or a person's name, such as the public profile page, so add any such new page to `ANALYTICS_FREE_URL_NAMES` in `freedom_ls/deployment/context_processors.py`. Activity goes straight from the browser to the provider; Google, Meta and TikTok hold it outside South Africa.
+Providers load only once configured. None loads on a page whose URL or browser title carries a token or a person's name, such as the public profile page and its preview, so add any such new page to `ANALYTICS_FREE_URL_NAMES` in `freedom_ls/deployment/context_processors.py`. Activity goes straight from the browser to the provider; Google, Meta and TikTok hold it outside South Africa.
 
 - **Google Analytics 4 and Google Ads**: a signed-in visitor is identified only by numeric account ID. No email, name, phone number or other personal data goes in any event parameter.
 - **Meta and TikTok pixels**: receive the course-funnel conversions and no visitor identifier; Meta's automatic event collection is off. Both also use the data for their own purposes. They load only for visitors known to be outside the EEA, UK and Switzerland, so not when the country is unknown, and never on educator pages (`ad_pixels_allowed` in `freedom_ls/base/analytics_events.py`). A new staff-facing URL namespace is pixel-free only once its app passes its `app_name` to `register_pixel_free_namespace` (same file) in `AppConfig.ready()`, as `educator_interface` does.
