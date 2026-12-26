@@ -384,18 +384,18 @@ This is **bold** text
 
         markdown_text = (
             '<c-picture src="images/cat.png" alt="A cat" number="2" '
-            'title="Propeller diagram" />'
+            'title="Propeller diagram" />\n\nAfter.'
         )
         result = render_markdown(
             markdown_text, mock_request, context={"content_instance": FakeInstance()}
         )
 
-        (number,) = lxml.html.fromstring(result).xpath(
-            "//*[@data-testid='picture-number']"
-        )
+        page = lxml.html.fragment_fromstring(result, create_parent="main")
+        (number,) = page.xpath("//*[@data-testid='picture-number']")
         assert "2" in number.text_content()
         # Distinct from alt="A cat" so this proves the title rendered in chrome.
         assert "Propeller diagram" in result
+        assert page.xpath("./p[normalize-space()='After.']")
 
     @override_settings(MARKDOWN_TEMPLATE_RENDER_ON=False)
     def test_c_picture_description_attr_survives_sanitising(self, mock_request):
@@ -1187,6 +1187,61 @@ class TestMarkdownBodyMarking:
             result = render_markdown(markup, mock_request)
 
         assert "<strong>bold</strong>" in result
+
+
+@pytest.mark.django_db
+class TestSelfClosingComponents:
+    """The `<c-name ... />` form ends the component where the author closed it."""
+
+    @pytest.mark.parametrize(
+        "tag",
+        [
+            '<c-youtube video_id="abc123" />',
+            '<c-youtube video_id="abc123"/>',
+            '<c-flashcard size="wide" />',
+            '<c-picture src="images/cat.png" alt="a > b / c" title="Cat" number="2" />',
+            '<c-pdf-embed src="docs/guide.pdf" caption="Guide" height="400" />',
+            '<c-audio src="audio/cat.mp3" label="cat" respelling="kat" />',
+            '<c-pull-quote cite="https://example.com/a/" />',
+            "<c-pull-quote source='A > B' />",
+            "<c-equation />",
+        ],
+    )
+    def test_paragraph_after_the_component_stays_outside_it(
+        self, mock_request: HttpRequest, tag: str
+    ) -> None:
+        result = _render_in_topic(f"{tag}\n\nAfter.", mock_request)
+
+        page = lxml.html.fragment_fromstring(result, create_parent="main")
+        (paragraph,) = page.xpath("//p[normalize-space()='After.']")
+        assert paragraph.getparent() is page
+        assert len(page) > 1  # the component rendered too
+
+    @override_settings(MARKDOWN_TEMPLATE_RENDER_ON=False)
+    def test_attribute_values_holding_slashes_and_brackets_are_kept(
+        self, mock_request: HttpRequest
+    ) -> None:
+        result = render_markdown(
+            '<c-pull-quote cite="https://example.com/a/" source="x /> y" />\n\nAfter.',
+            mock_request,
+        )
+
+        page = lxml.html.fragment_fromstring(result, create_parent="main")
+        (quote,) = page.xpath("./c-pull-quote")
+        assert quote.get("cite") == "https://example.com/a/"
+        assert quote.get("source") == "x /> y"
+        assert quote.text_content() == ""
+
+    @pytest.mark.parametrize("template", ["Write `{tag}` here.", "```html\n{tag}\n```"])
+    def test_tag_quoted_in_code_stays_as_written(
+        self, mock_request: HttpRequest, template: str
+    ) -> None:
+        tag = '<c-youtube video_id="abc123" />'
+
+        result = render_markdown(template.format(tag=tag), mock_request)
+
+        (code,) = lxml.html.fromstring(result).xpath("//code")
+        assert code.text_content().strip() == tag
 
 
 _RAW_HTML_PARENTS = pytest.mark.parametrize(

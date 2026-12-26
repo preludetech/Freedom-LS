@@ -52,6 +52,28 @@ class _MarkMarkdownBodies(Preprocessor):
         return text.split("\n")
 
 
+# nh3 parses as HTML, which ignores the slash in <c-name /> and takes the rest
+# of the page as the component's body. Quoted attribute values may hold / and >.
+# Tags quoted in code are already escaped by the time this runs.
+@cache
+def _self_closing_component(tags: tuple[str, ...]) -> re.Pattern[str]:
+    return re.compile(
+        r"<(?P<tag>"
+        + "|".join(map(re.escape, tags))
+        + r""")(?=[\s/])(?P<attrs>(?:"[^"]*"|'[^']*'|[^"'>/]|/(?!>))*+)/>"""
+    )
+
+
+def _close_components(html: str, tags: tuple[str, ...]) -> str:
+    """Rewrite each `<c-name attrs />` as `<c-name attrs></c-name>`."""
+    components = tuple(tag for tag in tags if tag.startswith("c-"))
+    if not components:
+        return html
+    return _self_closing_component(components).sub(
+        r"<\g<tag>\g<attrs>></\g<tag>>", html
+    )
+
+
 def render_markdown(
     markdown_text: str,
     request: HttpRequest | None,
@@ -105,6 +127,9 @@ def render_markdown(
     attributes["li"] = {"class"}
     attributes["ul"] = {"class"}
 
+    rendered_content = _close_components(
+        rendered_content, tuple(allowed_attribute_tags)
+    )
     rendered_content = nh3.clean(
         rendered_content, tags=allowed_tags, attributes=attributes
     )
