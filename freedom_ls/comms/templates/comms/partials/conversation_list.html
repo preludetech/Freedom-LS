@@ -2,34 +2,37 @@
 The inbox list. Rendered in place wherever this file is included, and on its
 own as the "conversation-list" partial when htmx asks for just the list.
 The wrapper polls the list and refreshes it when a conversation changes. The
-hidden inputs tell the poll what the list shows and which thread is open, so
-the open row keeps aria-current.
+hidden inputs tell the poll what the list shows, which thread is open and
+which person is selected with no conversation yet, so the open row keeps
+aria-current and that person keeps their row.
 {% endcomment %}
 <div x-data="refreshTimer" data-poll-seconds="{{ inbox_poll_seconds }}">
     {% include "comms/partials/inbox_state.html" %}
     <input type="hidden" name="current" id="inbox-current" value="{{ current_pk|default:'' }}">
+    <input type="hidden" name="recipient" id="inbox-recipient" value="{{ recipient.pk|default:'' }}">
     {% partialdef conversation-list inline %}
         <div id="conversation-list"
              x-ref="target"
              hx-get="{% url 'conversations:inbox_poll' %}"
              hx-trigger="refresh, conversationChanged from:body"
-             hx-include="#inbox-state, #inbox-current"
+             hx-include="#inbox-state, #inbox-current, #inbox-recipient"
              hx-target="this"
              hx-swap="outerHTML">
-            {% if inbox_rows %}
-                <ul class="m-0 list-none divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface p-0">
+            {% if inbox_rows or selected_recipient %}
+                <ul class="m-0 list-none space-y-2 p-2">
+                    {% if selected_recipient %}
+                        {% include "comms/partials/conversation_row.html" with conversation=None other=selected_recipient can_reply=True %}
+                    {% endif %}
                     {% for row in inbox_rows %}
                         {% include "comms/partials/conversation_row.html" with conversation=row.conversation other=row.other can_reply=row.can_reply %}
                     {% endfor %}
                 </ul>
             {% else %}
-                <div class="rounded-lg border border-border bg-surface">
-                    {% if has_recipients %}
-                        <c-panel-empty-state icon="message" message="No conversations yet." data-testid="messages-inbox-empty" data-variant="can-start" />
-                    {% else %}
-                        <c-panel-empty-state icon="message" message="Your educators can message you, and you can reply." data-testid="messages-inbox-empty" data-variant="reply-only" />
-                    {% endif %}
-                </div>
+                {% if has_recipients %}
+                    <c-panel-empty-state icon="message" message="No conversations yet." data-testid="messages-inbox-empty" data-variant="can-start" />
+                {% else %}
+                    <c-panel-empty-state icon="message" message="Your educators can message you, and you can reply." data-testid="messages-inbox-empty" data-variant="reply-only" />
+                {% endif %}
             {% endif %}
         </div>
     {% endpartialdef %}

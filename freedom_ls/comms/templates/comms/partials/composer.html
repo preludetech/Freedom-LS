@@ -39,6 +39,7 @@ message.
       data-max-length="{{ composer.max_length }}"
       data-counter-from="{{ composer.counter_from }}"
       x-on:keydown="onKeydown"
+      x-on:htmx:response-error="onRefused"
       x-on:htmx:send-error="onFailed"
       x-on:htmx:timeout="onFailed"
       x-on:htmx:before-request="onBeforeRequest"
@@ -101,6 +102,7 @@ message.
             <span class="sr-only">Retry</span>
         </button>
     </p>
+    <div role="status">{% include "comms/partials/request_error.html#answered" with line_class="mt-1" %}</div>
 </div>
 {% endpartialdef %}
 

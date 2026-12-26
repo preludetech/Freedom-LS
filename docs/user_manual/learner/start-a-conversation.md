@@ -18,16 +18,17 @@ source_files:
   - freedom_ls/comms/templates/comms/partials/conversation_row.html
   - freedom_ls/comms/templates/comms/partials/new_message_button.html
   - freedom_ls/comms/templates/comms/partials/thread_placeholder.html
-  - freedom_ls/comms/templates/comms/partials/new_conversation_pane.html
+  - freedom_ls/comms/templates/comms/modal/new_message.html
   - freedom_ls/comms/templates/comms/partials/recipient_picker.html
   - freedom_ls/comms/templates/comms/partials/thread.html
+  - freedom_ls/comms/templates/comms/partials/conversation_header.html
   - freedom_ls/comms/templates/comms/partials/message_entry.html
   - freedom_ls/comms/templates/comms/partials/composer.html
   - freedom_ls/comms/templates/comms/partials/participant_avatar.html
   - freedom_ls/base/templates/cotton/page.html
   - freedom_ls/base/templates/cotton/button.html
   - freedom_ls/base/templates/_base.html
-captured: f7ea2a488
+captured: 8d6b44764
 ---
 
 # How to start a conversation
@@ -50,7 +51,8 @@ Learner
 
    *As Lerato Molefe: the red number on the icon counts her unread conversations.*
 
-2. In the **Messages** panel, select **See all messages**. The **Messages** page lists your conversations on the left.
+2. In the **Messages** panel, select **See all messages**. The **Messages** page lists your
+   conversations on the left, each with the start of its newest message.
 
    ![The Messages panel listing two conversations. See all messages at the bottom of the panel is outlined.](../images/learner-start-a-conversation-02.png)
 
@@ -62,33 +64,37 @@ Learner
 
    *As Lerato Molefe, on a phone: select the cross at the top right to close the panel without going on.*
 
-3. On the **Messages** page, select **New message**. The **New message** pane lists the people you can write to.
+3. On the **Messages** page, select **New message**. The **New message** dialog lists
+   the people you can write to.
 
    ![The Messages page with two conversations listed on the left. The New message button beside the Messages heading is outlined.](../images/learner-start-a-conversation-03.png)
 
    *As Lerato Molefe: her conversations are listed on the left, newest first.*
 
-4. In the **New message** pane, select the person you want to message. To find someone, type their
-   name in **To**.
+4. In the **New message** dialog, select the person you want to message. To find someone, type at
+   least two letters of their name in **To**. The list narrows as you type.
 
-   ![The New message pane listing people under Cohort admin, Cohort viewer and a course title. Victor Ahmed is outlined.](../images/learner-start-a-conversation-04.png)
+   ![The New message dialog listing people under Cohort admin, Cohort viewer and a course title. Victor Ahmed is outlined.](../images/learner-start-a-conversation-04.png)
 
    *As Lerato Molefe: the list holds only the people she may message, grouped by how she knows them.*
 
-   On a phone: **New message** opens a page of its own. Select **Back to messages** to return to
-   your conversations.
+   On a phone: the dialog opens as a sheet from the bottom of the screen, with **Cancel** at its
+   foot.
 
-   ![The New message page on a phone, listing the same people. Victor Ahmed is outlined.](../images/learner-start-a-conversation-04-phone.png)
+   ![The New message sheet on a phone, listing the same people. Victor Ahmed is outlined.](../images/learner-start-a-conversation-04-phone.png)
 
-   *As Lerato Molefe, on a phone: the people are grouped the same way as on a large screen.*
+   *As Lerato Molefe, on a phone: the cross at the top right closes the sheet too.*
 
-5. The conversation with that person opens. Type your message in the box at the bottom, then select **Send**.
+5. The conversation with that person opens. If you have never written to each other, it says
+   **No messages yet.** Type your message in the box at the bottom, then select **Send**.
+   **Staff** beside the person's name shows that they are a member of staff.
 
-   ![The conversation with Victor Ahmed. A message is typed in the box at the bottom and the Send button is outlined.](../images/learner-start-a-conversation-05.png)
+   ![The conversation with Victor Ahmed, marked Staff. A message is typed in the box at the bottom and the Send button is outlined.](../images/learner-start-a-conversation-05.png)
 
    *As Lerato Molefe: Victor's earlier welcome message shows above the box.*
 
-   On a phone: **Send** is a button with a paper plane on it, under the message box.
+   On a phone: **Send** is a button with a paper plane on it, under the message box. The arrow
+   beside the person's name goes back to your conversations.
 
    ![The conversation on a phone, with a message typed and the paper plane Send button outlined.](../images/learner-start-a-conversation-05-phone.png)
 

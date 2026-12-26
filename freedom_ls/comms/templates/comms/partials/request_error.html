@@ -1,0 +1,20 @@
+{% comment %}
+Why a request made by a failedRequest component failed, and what to do about it.
+The status region is always present, so a screen reader hears a line appear.
+line_class spaces a line where it is included. The "answered" partial holds the
+lines for a request the server did answer; the composer includes it alone,
+because its own line for a lost connection offers Retry.
+{% endcomment %}
+<div role="status">
+    <div x-show="noConnection" x-cloak class="{{ line_class }}" data-testid="request-error" data-variant="connection">
+        <c-panel-callout-text tone="error">Could not connect. Check your connection and try again.</c-panel-callout-text>
+    </div>
+    {% partialdef answered inline %}
+    <div x-show="notFound" x-cloak class="{{ line_class }}" data-testid="request-error" data-variant="missing">
+        <c-panel-callout-text tone="error">Not found. Reload the page and try again.</c-panel-callout-text>
+    </div>
+    <div x-show="ourFault" x-cloak class="{{ line_class }}" data-testid="request-error" data-variant="server">
+        <c-panel-callout-text tone="error">Something went wrong on our side. Try again later.</c-panel-callout-text>
+    </div>
+    {% endpartialdef %}
+</div>

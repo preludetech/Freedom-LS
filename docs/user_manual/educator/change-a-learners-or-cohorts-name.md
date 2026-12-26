@@ -20,7 +20,7 @@ source_files:
   - freedom_ls/accounts/models.py
   - freedom_ls/audit_log/actions.py
   - freedom_ls/base_roles/roles.py
-captured: dfce55811
+captured: 8d6b44764
 ---
 
 # How to change a learner's or cohort's name

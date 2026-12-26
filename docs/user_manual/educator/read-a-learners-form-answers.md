@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: a45abb72d
+captured: 8d6b44764
 ---
 
 # How to read a learner's form answers

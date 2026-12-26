@@ -1,22 +1,44 @@
 {% comment %}
-The recipient picker: a search field and the grouped results. It is rendered
-whole inside #recipient-picker on the new-message page, and as just the
-"results" partial when the search field asks for fresh matches. Each result
-links to choose_url with the person's id; with in_pane it loads the chosen
-state into the messages page's #thread-pane instead of navigating.
+The recipient picker in the "New message" dialog: a search field and the grouped
+results, the "results" partial alone when the field asks for fresh matches.
+
+It holds no form: the dialog asks before discarding a form whose fields changed,
+and ignores a click outside while it holds one, and a typed search is neither.
+The field carries the request itself. Its form attribute names a form the
+messages page has only without JavaScript, so that Enter searches there.
+
+Escape is handled on the field: the browser would otherwise spend the first
+press on clearing it. data-htmx-owns-errors keeps a refused search from
+reloading the page, so the line under the field can say what happened.
+
+A typed search can hold someone's name or email, so no result link carries it:
+page addresses reach the browser history, server logs and analytics.
+keptRecipientSearch holds it in the browser tab instead.
 {% endcomment %}
-<form id="recipient-search"
-      method="get"
-      action="{{ choose_url }}"
-      hx-get="{{ search_url }}"
-      hx-trigger="submit, input changed delay:300ms from:#recipient-q, search from:#recipient-q"
-      hx-sync="this:replace"
-      {% if in_pane %}hx-vals='{"in_pane": "1"}'{% endif %}
-      hx-target="#recipient-results"
-      hx-select="#recipient-results"
-      hx-swap="outerHTML">
-    <c-panel-search-field name="q" id="recipient-q" value="{{ term }}" label="To" placeholder="Search by name" hx-preserve />
-</form>
+<div x-data="keptRecipientSearch" x-on:click="keep">
+<div x-data="failedRequest"
+     x-on:htmx:response-error="onFailed"
+     x-on:htmx:send-error="onFailed"
+     x-on:htmx:timeout="onFailed"
+     x-on:htmx:before-request="onBeforeRequest"
+     data-htmx-owns-errors>
+    <c-panel-search-field name="q"
+                          id="recipient-q"
+                          value="{{ term }}"
+                          label="To"
+                          placeholder="{% if include_email %}Search by name, email or cohort{% else %}Search by name{% endif %}"
+                          autofocus="true"
+                          autocomplete="off"
+                          form="recipient-search"
+                          x-on:keydown.escape.prevent="requestClose"
+                          hx-get="{{ search_url }}"
+                          hx-trigger="input changed delay:300ms, search"
+                          hx-sync="this:replace"
+                          hx-target="#recipient-results"
+                          hx-select="#recipient-results"
+                          hx-swap="outerHTML" />
+    {% include "comms/partials/request_error.html" with line_class="mt-2" %}
+</div>
 {% partialdef results inline %}
     <div id="recipient-results" class="mt-4">
         {% if search.needs_term %}
@@ -25,19 +47,18 @@ state into the messages page's #thread-pane instead of navigating.
             {% for group in search.groups %}
                 <div role="group" {% if group.label %}aria-labelledby="recipient-group-{{ forloop.counter }}"{% endif %} class="mb-4">
                     {% if group.label %}
-                        <h2 id="recipient-group-{{ forloop.counter }}"
-                            class="text-xs font-semibold uppercase tracking-wide text-muted">{{ group.label }}</h2>
+                        <h3 id="recipient-group-{{ forloop.counter }}"
+                            class="m-0 text-xs font-semibold uppercase tracking-wide text-muted">{{ group.label }}</h3>
                     {% endif %}
-                    <ul class="m-0 mt-1 list-none divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface p-0">
+                    <ul class="m-0 mt-1 list-none space-y-1 p-0">
                         {% for user in group.users %}
                             <li>
                                 <a href="{{ choose_url }}?recipient={{ user.pk }}"
-                                   {% if in_pane %}hx-get="{{ choose_url }}?recipient={{ user.pk }}" hx-target="#thread-pane" hx-swap="innerHTML" hx-push-url="true"{% endif %}
-                                   class="block min-h-6 px-3 py-2 text-on-surface no-underline hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)]">
+                                   class="-mx-2 block min-h-6 rounded-md px-2 py-2 text-on-surface no-underline hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)]">
                                     <c-panel-avatar-chip name="{{ user.display_name }}"
                                                          user_id="{{ user.pk }}"
                                                          :picture_url="user.profile_picture_url"
-                                                         secondary="{% if include_email %}{{ user.email }}{% endif %}" />
+                                                         secondary="{% if user.pk in search.email_pks %}{{ user.email }}{% endif %}" />
                                 </a>
                             </li>
                         {% endfor %}
@@ -59,3 +80,4 @@ state into the messages page's #thread-pane instead of navigating.
         </p>
     </div>
 {% endpartialdef %}
+</div>

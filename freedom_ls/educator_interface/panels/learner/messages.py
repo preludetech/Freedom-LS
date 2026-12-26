@@ -122,7 +122,7 @@ class LearnerMessagesPanel(Panel):
 class LearnerOtherConversationsPanel(Panel):
     """The learner's conversations with their other educators, for someone
     with oversight of the learner: one row each, opening the conversation
-    read-only in the app modal."""
+    read-only under the row."""
 
     model = Learner
     title = "Other educator conversations"
@@ -208,8 +208,8 @@ class SendToLearnerAction(PanelAction):
 
 
 class ViewConversationAction(PanelAction):
-    """Opens one of the learner's educator conversations read-only in the app
-    modal, for someone who holds oversight of the learner. Every open is
+    """Serves one of the learner's educator conversations read-only, for its row
+    to show in place, to someone who holds oversight of the learner. Every open is
     recorded in the learner's history, so only the page's own htmx request
     may open one: a plain GET from a prefetch or a cross-site tag must not
     leave a false entry."""
@@ -217,7 +217,7 @@ class ViewConversationAction(PanelAction):
     action_name = "view_conversation"
     capability = VIEW_CONVERSATION
     renders_in_footer = False
-    template_name = "educator_interface/modal/conversation_oversight.html"
+    template_name = "educator_interface/panels/learner_other_conversation_thread.html"
 
     def has_permission(self, ctx: PanelContext) -> bool:
         return comms_config.MESSAGING_ENABLED and super().has_permission(ctx)

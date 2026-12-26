@@ -1,20 +1,37 @@
 {% extends "_base.html" %}
+{% load static %}
 
 {% block head_title %}Messages{% endblock head_title %}
 
+{% block alpine_components %}
+<script defer src="{% static 'panel_framework/js/alpine-components.js' %}"></script>
+{% endblock alpine_components %}
+
 {% block content %}
     <c-page width="wide" class="py-0!">
-        <div class="flex border-x border-border">
+        <div class="flex border-x border-border"{% if main.server_modal_html %} inert data-server-inert{% endif %}>
             <aside aria-label="Conversations"
-                   class="{% if conversation %}hidden {% endif %}w-full shrink-0 overflow-y-auto border-r border-border bg-surface md:block md:w-80">
-                <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-                    {% if conversation %}<h2 class="m-0 text-lg font-semibold">Messages</h2>{% else %}<h1 class="m-0 text-lg font-semibold">Messages</h1>{% endif %}
-                    {% if has_recipients %}{% include "comms/partials/new_message_button.html" %}{% endif %}
+                   class="{% if conversation or recipient %}hidden {% endif %}w-full shrink-0 overflow-y-auto border-r border-border bg-surface md:block md:w-80">
+                <div x-data="failedRequest"
+                     x-on:htmx:response-error="onFailed"
+                     x-on:htmx:send-error="onFailed"
+                     x-on:htmx:timeout="onFailed"
+                     x-on:htmx:before-request="onBeforeRequest"
+                     class="border-b border-border">
+                    <div class="flex items-center justify-between gap-3 px-4 py-3">
+                        {% if conversation or recipient %}<h2 class="m-0 text-lg font-semibold">Messages</h2>{% else %}<h1 class="m-0 text-lg font-semibold">Messages</h1>{% endif %}
+                        {% if has_recipients %}{% include "comms/partials/new_message_button.html" %}{% endif %}
+                    </div>
+                    {% include "comms/partials/request_error.html" with line_class="px-4 pb-3" %}
                 </div>
                 {% include "comms/partials/conversation_list.html" %}
             </aside>
-            <div id="thread-pane" x-data="threadPane" x-on:resize.window="measure" class="{% if not conversation %}hidden md:block {% endif %}min-w-0 flex-1">
-                {% if conversation %}
+            {% comment %}
+            data-htmx-owns-errors: a refused send or a failed load must not reload
+            the page, which would lose a message being typed.
+            {% endcomment %}
+            <div id="thread-pane" data-htmx-owns-errors x-data="threadPane" x-on:resize.window="measure" class="{% if not conversation and not recipient %}hidden md:block {% endif %}min-w-0 flex-1">
+                {% if conversation or recipient %}
                     {% include "comms/partials/thread.html" %}
                 {% else %}
                     {% include "comms/partials/thread_placeholder.html" %}
@@ -23,6 +40,19 @@
         </div>
     </c-page>
 {% endblock content %}
+
+{% block extra_body %}
+    {% comment %}
+    The "New message" dialog. data-htmx-owns-errors: the button's request targets
+    the dialog, and its failure is said by the button, not by reloading the page.
+    {% endcomment %}
+    <div x-data="openServerDialog" data-htmx-owns-errors>
+        {% include "panel_framework/partials/modal_host.html" %}
+    </div>
+    <noscript>
+        <form id="recipient-search" method="get" action="{% url 'conversations:start' %}"></form>
+    </noscript>
+{% endblock extra_body %}
 
 {% comment %}
 The pane fills the viewport below the header, so the footer would sit below

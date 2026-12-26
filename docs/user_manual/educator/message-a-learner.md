@@ -7,9 +7,6 @@ url_paths:
   - /educator/organisations/<id>/learners
   - /educator/organisations/<id>/learners/<id>
   - /educator/organisations/<id>/learners/<id>/__tabs/messages
-  - /messages/
-  - /messages/new/
-  - /messages/<id>/
 source_files:
   - freedom_ls/educator_interface/panels/learner/instance_view.py
   - freedom_ls/educator_interface/panels/learner/messages.py
@@ -21,17 +18,6 @@ source_files:
   - freedom_ls/comms/messaging_urls.py
   - freedom_ls/comms/messaging_views.py
   - freedom_ls/comms/templatetags/comms_tags.py
-  - freedom_ls/comms/templates/comms/thread.html
-  - freedom_ls/comms/templates/comms/start.html
-  - freedom_ls/comms/templates/comms/partials/messages_button.html
-  - freedom_ls/comms/templates/comms/partials/messages_panel.html
-  - freedom_ls/comms/templates/comms/partials/messages_panel_row.html
-  - freedom_ls/comms/templates/comms/partials/unread_badge.html
-  - freedom_ls/comms/templates/comms/partials/conversation_list.html
-  - freedom_ls/comms/templates/comms/partials/conversation_row.html
-  - freedom_ls/comms/templates/comms/partials/new_message_button.html
-  - freedom_ls/comms/templates/comms/partials/new_conversation_pane.html
-  - freedom_ls/comms/templates/comms/partials/recipient_picker.html
   - freedom_ls/comms/templates/comms/partials/thread.html
   - freedom_ls/comms/templates/comms/partials/message_entry.html
   - freedom_ls/comms/templates/comms/partials/composer.html
@@ -43,7 +29,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 049c2a7bd
+captured: 8d6b44764
 ---
 
 # How to message a learner
@@ -135,6 +121,7 @@ The learner reads your message and replies: [How to reply to a message](../learn
 
 ## Related pages
 
+- [How to start a conversation from the Messages page](start-a-conversation-from-the-messages-page.md)
 - [How to reply to a message](../learner/reply-to-a-message.md)
 - [How to choose who learners can message](../admin/choose-who-learners-can-message.md)
 - [Educator pages](index.md)

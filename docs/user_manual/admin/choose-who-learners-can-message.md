@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/messaging_policy/chains.py
   - freedom_ls/messaging_policy/policy.py
   - freedom_ls/site_aware_models/admin.py
-captured: f7ea2a488
+captured: 8d6b44764
 ---
 
 # How to choose who learners can message

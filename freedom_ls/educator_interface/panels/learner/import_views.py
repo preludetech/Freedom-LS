@@ -37,8 +37,8 @@ from freedom_ls.base.viewer_zone import in_viewer_zone
 from freedom_ls.comms.config import config as comms_config
 from freedom_ls.comms.messaging import decode_cursor
 from freedom_ls.comms.messaging_views import (
-    READ_ONLY_THREAD_ID,
     older_page_response,
+    read_only_thread_id,
 )
 from freedom_ls.comms.views import login_required_htmx_to
 from freedom_ls.educator_interface.forms import LearnerImportForm
@@ -137,7 +137,7 @@ def partial_oversight_thread_older(
         conversation,
         cursor,
         older_url=request.path,
-        thread_id=READ_ONLY_THREAD_ID,
+        thread_id=read_only_thread_id(conversation),
     )
 
 

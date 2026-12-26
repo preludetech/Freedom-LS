@@ -26,6 +26,7 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import (
     VIEW_LEARNER,
     all_cohorts_visible_to,
+    can_view_any_learner,
     cohorts_visible_to,
     colleagues_of,
     educators_of,
@@ -102,6 +103,14 @@ def organisation_config_of(row: Learner) -> OrganisationMessagingConfig | None:
         return None
 
 
+def _active_members(site: Site, cohorts: QuerySet[Cohort]) -> QuerySet[Learner]:
+    """The active learner rows on the site that are members of any of `cohorts`,
+    once per membership."""
+    return Learner.objects.filter(
+        site=site, is_active=True, cohortmembership__cohort__in=cohorts
+    )
+
+
 class _Resolution(NamedTuple):
     """What one call needs about the sender, read once."""
 
@@ -122,7 +131,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
         # One query answers both questions: the row is there when some candidate
         # reaches the recipient whatever it resolves to, which is what separates
         # "closed" from "no relationship", and is_open says whether one resolved open.
-        by_role = self._role_condition(sender, resolution)
+        by_role = self._role_condition(sender, site)
         reaches_open = by_role | self._candidate_condition(resolution, open_only=True)
         reaches_any = by_role | self._candidate_condition(resolution, open_only=False)
         is_open = (
@@ -209,7 +218,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
         if not reachable:
             return decisions
         resolution = self._resolve(sender, site)
-        by_role = self._role_condition(sender, resolution)
+        by_role = self._role_condition(sender, site)
         reaches_open = by_role | self._candidate_condition(resolution, open_only=True)
         reaches_any = by_role | self._candidate_condition(resolution, open_only=False)
         open_by_pk = dict(
@@ -301,12 +310,14 @@ class LayeredMessagingPolicy(MessagingPolicy):
         site: Site,
         recipients: Sequence[User],
         scope: Model | None = None,
+        term: str = "",
     ) -> list[RecipientGroup]:
         """Group ``recipients`` by the context that connects them to the sender.
 
         A person is listed once, under the first group that claims them, in this
-        order: offered educator roles, the sender's courses, the cohorts the
-        sender can see, colleagues, then anyone left over. Each role, course and
+        order: the cohorts the sender can see whose name contains a word of
+        ``term``, offered educator roles, the sender's courses, the other cohorts
+        the sender can see, colleagues, then anyone left over. Each role, course and
         catch-all group is one query over the recipients' ids, and the cohort
         groups share one, so the query count follows neither the number of
         people nor the number of cohorts.
@@ -337,6 +348,11 @@ class LayeredMessagingPolicy(MessagingPolicy):
                 ),
             )
 
+        cohort_members = self._cohort_members(sender, site, ids, scope)
+        words = term.casefold().split()
+        for cohort_name, member_ids in cohort_members:
+            if any(word in cohort_name.casefold() for word in words):
+                place_ids(cohort_name, member_ids)
         resolution = self._resolve(sender, site)
         if resolution.rows:
             # A learner looks for their educators first, so those groups come
@@ -376,18 +392,26 @@ class LayeredMessagingPolicy(MessagingPolicy):
                     course_title,
                     User.objects.filter(pk__in=holders_of_course.values("user_id")),
                 )
+        for cohort_name, member_ids in cohort_members:
+            place_ids(cohort_name, member_ids)
+        place(_("Colleagues"), colleagues_of(sender, site))
+        # Anyone the policy offers but no group above claimed still appears.
+        place(_("Others"), User.objects.filter(site=site))
+        return groups
+
+    def _cohort_members(
+        self, sender: User, site: Site, ids: list[int], scope: Model | None
+    ) -> list[tuple[str, set[int]]]:
+        """Each cohort the sender can see that holds any of `ids`, as its name and
+        those members, in name order. One query."""
         cohorts = (
             cohorts_visible_to(sender, scope)
             if isinstance(scope, Organisation)
             else all_cohorts_visible_to(sender)
         )
         memberships = (
-            Learner.objects.filter(
-                site=site,
-                is_active=True,
-                user_id__in=ids,
-                cohortmembership__cohort__in=cohorts,
-            )
+            _active_members(site, cohorts)
+            .filter(user_id__in=ids)
             .order_by("cohortmembership__cohort__name", "cohortmembership__cohort_id")
             .values_list(
                 "cohortmembership__cohort_id",
@@ -398,12 +422,32 @@ class LayeredMessagingPolicy(MessagingPolicy):
         cohort_members: dict[UUID, tuple[str, set[int]]] = {}
         for cohort_id, cohort_name, user_id in memberships:
             cohort_members.setdefault(cohort_id, (cohort_name, set()))[1].add(user_id)
-        for cohort_name, staff_member_ids in cohort_members.values():
-            place_ids(cohort_name, staff_member_ids)
-        place(_("Colleagues"), colleagues_of(sender, site))
-        # Anyone the policy offers but no group above claimed still appears.
-        place(_("Others"), User.objects.filter(site=site))
-        return groups
+        return list(cohort_members.values())
+
+    def is_messaging_staff(self, *, user: User, site: Site) -> bool:
+        return can_view_any_learner(user, site)
+
+    def email_condition(self, *, sender: User, site: Site) -> Q:
+        # Being offered as a recipient is not enough: a sender with a role in
+        # one organisation may know the person only as a fellow learner.
+        if sender.is_superuser:
+            return Q()
+        return self._role_condition(sender, site)
+
+    def cohort_condition(self, *, sender: User, site: Site, word: str) -> Q:
+        cohorts = all_cohorts_visible_to(sender).filter(name__icontains=word)
+        return Q(pk__in=_active_members(site, cohorts).values("user_id"))
+
+    def visible_cohort_names(
+        self, *, viewer: User, other: User, site: Site
+    ) -> list[str]:
+        cohorts = all_cohorts_visible_to(viewer)
+        memberships = _active_members(site, cohorts).filter(user=other)
+        return list(
+            cohorts.filter(pk__in=memberships.values("cohortmembership__cohort_id"))
+            .order_by("name", "pk")
+            .values_list("name", flat=True)
+        )
 
     def _courses_of(self, rows: list[Learner]) -> list[tuple[str, QuerySet]]:
         """Each course any of the sender's rows is registered for, by title, as
@@ -451,18 +495,17 @@ class LayeredMessagingPolicy(MessagingPolicy):
         stays filterable.
         """
         return self._users_on_site(sender, resolution.site).filter(
-            self._role_condition(sender, resolution)
+            self._role_condition(sender, resolution.site)
             | self._candidate_condition(resolution, open_only=open_only)
         )
 
     def _users_on_site(self, sender: User, site: Site) -> QuerySet[User]:
         return User.objects.filter(site=site, is_active=True).exclude(pk=sender.pk)
 
-    def _role_condition(self, sender: User, resolution: _Resolution) -> Q:
+    def _role_condition(self, sender: User, site: Site) -> Q:
         """Q over User rows: colleagues of the sender and the users of learners the
         sender is an educator of. Reads the sender's site grants once, so callers
         that need it twice build it once."""
-        site = resolution.site
         roles = roles_granting(VIEW_LEARNER, site)
         visible_learners = Learner.objects.filter(site=site, is_active=True).filter(
             visible_learners_expression(sender, roles, site)

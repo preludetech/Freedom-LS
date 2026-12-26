@@ -144,6 +144,19 @@ function headerPanel(name) {
     };
 }
 
+/** Which line of comms/partials/request_error.html a failed htmx request gets. */
+function failureCause(event) {
+    // A dropped connection and a timeout have no status.
+    const status = event.detail.xhr.status;
+    if (status === 0) return "connection";
+    return status === 403 || status === 404 ? "missing" : "server";
+}
+
+/** Per person, so the next one to sign in in this tab never sees the search. */
+function keptSearchKey() {
+    return "recipient-search:" + (document.body.dataset.pageUser || "");
+}
+
 document.addEventListener("alpine:init", () => {
     // Header bell (comms/partials/notification_bell.html).
     //
@@ -200,6 +213,8 @@ document.addEventListener("alpine:init", () => {
         counterFrom: 0,
         length: 0,
         failed: false,
+        // Why the server refused the send, as failureCause names it.
+        cause: "",
         hint: "Ctrl+Enter to send",
         init() {
             this.maxLength = Number(this.$root.dataset.maxLength);
@@ -208,6 +223,12 @@ document.addEventListener("alpine:init", () => {
                 this.hint = "⌘+Enter to send";
             }
             this.onInput();
+        },
+        get notFound() {
+            return this.cause === "missing";
+        },
+        get ourFault() {
+            return this.cause === "server";
         },
         get remaining() {
             return Math.abs(this.maxLength - this.length);
@@ -241,8 +262,12 @@ document.addEventListener("alpine:init", () => {
         onFailed() {
             this.failed = true;
         },
+        onRefused(event) {
+            this.cause = failureCause(event);
+        },
         onBeforeRequest() {
             this.failed = false;
+            this.cause = "";
         },
         retry() {
             htmx.trigger(this.$root, "submit");
@@ -258,11 +283,10 @@ document.addEventListener("alpine:init", () => {
 
     // The messages page's #thread-pane (comms/thread.html).
     //
-    // Sets --thread-top to the site header's height, which the thread and the
-    // new-message pane subtract from the viewport so the page itself does not
-    // scroll. It sits on the wrapper because htmx swaps what is inside it.
-    // The header's height changes across breakpoints, so the measurement
-    // repeats on window resize (bound with x-on:resize.window on the wrapper).
+    // Sets --thread-top to the site header's height, which the thread subtracts
+    // from the viewport so the page itself does not scroll. The header's height
+    // changes across breakpoints, so the measurement repeats on window resize
+    // (bound with x-on:resize.window on the pane).
     Alpine.data("threadPane", () => ({
         init() {
             this.measure();
@@ -271,6 +295,78 @@ document.addEventListener("alpine:init", () => {
             const header = document.querySelector("header.header");
             const top = header ? header.getBoundingClientRect().height : 0;
             this.$el.style.setProperty("--thread-top", top + "px");
+        },
+    }));
+
+    // A dialog the server rendered open is not modal: Esc, focus and the backdrop
+    // work only once showModal() has run.
+    Alpine.data("openServerDialog", () => ({
+        init() {
+            this.$nextTick(() => {
+                const dialog = this.$root.querySelector("dialog[data-server-open]");
+                if (!dialog) return;
+                document
+                    .querySelectorAll("header[inert], footer[inert], [data-server-inert]")
+                    .forEach((el) => el.removeAttribute("inert"));
+                dialog.removeAttribute("open");
+                dialog.removeAttribute("data-server-open");
+                // The browser gives focus back to this button when the dialog closes.
+                document.getElementById("new-message-button")?.focus();
+                dialog.showModal();
+            });
+        },
+    }));
+
+    // Says why a request made inside the element failed, until the next one
+    // (comms/partials/request_error.html).
+    Alpine.data("failedRequest", () => ({
+        cause: "",
+        get noConnection() {
+            return this.cause === "connection";
+        },
+        get notFound() {
+            return this.cause === "missing";
+        },
+        get ourFault() {
+            return this.cause === "server";
+        },
+        onFailed(event) {
+            this.cause = failureCause(event);
+        },
+        onBeforeRequest() {
+            this.cause = "";
+        },
+    }));
+
+    // Keeps the typed recipient search in the browser tab, never in an address,
+    // so "New message" can reopen with it. On the picker, keep stores the search
+    // when a person is selected. On the button, addKept sends it with the request
+    // for the dialog, and data-forget drops it.
+    Alpine.data("keptRecipientSearch", () => ({
+        init() {
+            if ("forget" in this.$el.dataset) sessionStorage.removeItem(keptSearchKey());
+        },
+        keep(event) {
+            if (!event.target.closest("a")) return;
+            const field = this.$root.querySelector("#recipient-q");
+            sessionStorage.setItem(keptSearchKey(), field.value.trim());
+        },
+        addKept(event) {
+            const term = sessionStorage.getItem(keptSearchKey());
+            if (term) event.detail.parameters.q = term;
+        },
+    }));
+
+    // The conversation header's "+N" button: it gives way to the other cohort
+    // chips, and focus moves to the first of them.
+    Alpine.data("moreCohorts", () => ({
+        shown: false,
+        get collapsed() {
+            return !this.shown;
+        },
+        showAll() {
+            this.shown = true;
+            this.$nextTick(() => this.$refs.firstMore.focus());
         },
     }));
 

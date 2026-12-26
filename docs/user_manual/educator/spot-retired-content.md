@@ -41,7 +41,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 049c2a7bd
+captured: 8d6b44764
 ---
 
 # How to spot retired content

@@ -2,21 +2,27 @@
 {% load comms_tags %}
 {% comment %}
 The learner's conversations with their other educators, one row each, the
-rows separated by space; a row opens the conversation read-only in the app
-modal. Context: oversight_rows ((conversation, educator) pairs).
+rows separated by space; a row opens the conversation read-only under itself,
+and closes it again. Context: oversight_rows ((conversation, educator) pairs).
 {% endcomment %}
 {% block panel_body %}
     {% if oversight_rows %}
         <ul class="m-0 list-none space-y-1 p-0">
             {% for conversation, educator in oversight_rows %}
-                <li>
+                <li x-data="otherEducatorConversation">
+                    {% comment %}
+                    The row is aria-disabled while loading, not disabled, so
+                    keyboard focus stays on it. Each icon sits in a span because
+                    c-icon forwards no attributes.
+                    {% endcomment %}
                     <button type="button"
-                            hx-get="{{ row_action_urls.view_conversation }}?conversation={{ conversation.pk }}"
-                            hx-target="#app-modal-body"
-                            hx-swap="innerHTML"
-                            hx-disabled-elt="this"
-                            aria-haspopup="dialog"
-                            class="-mx-3 flex w-[calc(100%+1.5rem)] items-start gap-3 rounded-md px-3 py-2 text-left hover:bg-surface-2">
+                            x-on:click="toggle"
+                            aria-expanded="false"
+                            x-bind:aria-expanded="open"
+                            x-bind:aria-busy="loading"
+                            x-bind:aria-disabled="loading"
+                            aria-controls="other-educator-conversation-{{ conversation.pk }}"
+                            class="group -mx-3 flex w-[calc(100%+1.5rem)] items-start gap-3 rounded-md px-3 py-2 text-left hover:bg-surface-2">
                         <span class="min-w-0 flex-1 text-sm font-semibold text-on-surface">
                             {% if educator %}
                                 <c-panel-avatar-chip size="sm" name="{{ educator.display_name }}" user_id="{{ educator.pk }}" secondary="{{ conversation.last_message_body }}" />
@@ -25,7 +31,26 @@ modal. Context: oversight_rows ((conversation, educator) pairs).
                             {% endif %}
                         </span>
                         {% if conversation.last_message_at %}<time datetime="{{ conversation.last_message_at|date:'c' }}" class="shrink-0 text-sm text-muted">{{ conversation.last_message_at|relative_time }}</time>{% endif %}
+                        <span x-show="idle" class="flex h-5 shrink-0 items-center text-muted"><c-icon name="dropdown" class="size-4 group-aria-expanded:rotate-180 motion-safe:transition-[rotate]" /></span>
+                        <span x-show="loading" x-cloak class="flex h-5 shrink-0 items-center text-muted"><c-icon name="loading" class="size-4 animate-spin motion-reduce:animate-none" /></span>
                     </button>
+                    <div role="status">
+                        <div x-show="failed" x-cloak x-transition>
+                            <c-panel-callout-text tone="error" data-testid="other-conversation-error">This conversation could not be loaded. Select it again to retry.</c-panel-callout-text>
+                        </div>
+                    </div>
+                    {% comment %}
+                    Never hidden: the thread scrolls its log to the newest message
+                    as it starts, which needs a visible log. The timeout ends a
+                    request that would otherwise leave the row unselectable.
+                    {% endcomment %}
+                    <div id="other-educator-conversation-{{ conversation.pk }}"
+                         x-ref="region"
+                         hx-get="{{ row_action_urls.view_conversation }}?conversation={{ conversation.pk }}"
+                         hx-trigger="openConversation"
+                         hx-target="this"
+                         hx-swap="innerHTML"
+                         hx-request='{"timeout": 30000}'></div>
                 </li>
             {% endfor %}
         </ul>

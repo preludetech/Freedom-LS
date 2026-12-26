@@ -13,7 +13,7 @@ source_files:
   - freedom_ls/educator_interface/messaging.py
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_messages.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/learner_other_conversations.html
-  - freedom_ls/educator_interface/templates/educator_interface/modal/conversation_oversight.html
+  - freedom_ls/educator_interface/templates/educator_interface/panels/learner_other_conversation_thread.html
   - freedom_ls/comms/templates/comms/partials/thread.html
   - freedom_ls/comms/templates/comms/partials/message_entry.html
   - freedom_ls/base_roles/roles.py
@@ -21,7 +21,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
   - freedom_ls/messaging_policy/policy.py
-captured: 049c2a7bd
+captured: 8d6b44764
 ---
 
 # How to read a learner's conversations
@@ -93,23 +93,17 @@ conversations you need, because every opening is on the record.
 
 4. Select the conversation you want to read.
 
-   ![The Other educator conversations panel. The row for Elena Rossi is outlined.](../images/educator-read-a-learners-conversations-04.png)
+   ![The Other educator conversations panel. The row for Elena Rossi, with an arrow pointing down at its right end, is outlined.](../images/educator-read-a-learners-conversations-04.png)
 
    *As Oliver Grant: the whole row opens the conversation.*
 
-5. Read the conversation. To see older messages, select **Load earlier messages**. When you have
-   finished, select **Close**.
+5. The conversation opens under the row, with the newest message at the bottom. To see older
+   messages, select **Load earlier messages**. When you have finished, select the row again to
+   close the conversation. You can open more than one row at a time.
 
-   ![The Conversation with Elena Rossi dialog, showing messages between Lerato Molefe and Elena Rossi, a Read only notice and an outlined Close button.](../images/educator-read-a-learners-conversations-05.png)
+   ![The conversation between Lerato Molefe and Elena Rossi, open under Elena's outlined row, with a Read only notice below the messages.](../images/educator-read-a-learners-conversations-05.png)
 
    *As Oliver Grant: the notice at the bottom says he is reading as an organisation admin, and there is no message box.*
-
-   On a phone: the conversation opens as a sheet from the bottom of the screen, with **Close** at
-   the bottom left.
-
-   ![The conversation on a phone, as a sheet over the learner's page. The Close button is outlined.](../images/educator-read-a-learners-conversations-05-phone.png)
-
-   *As Oliver Grant, on a phone: the cross at the top right closes the sheet too.*
 
 ## Result
 
@@ -123,6 +117,7 @@ educator has exchanged messages with this learner.
 ## Related pages
 
 - [How to message a learner](message-a-learner.md)
+- [How to start a conversation from the Messages page](start-a-conversation-from-the-messages-page.md)
 - [About educator roles](../reference/about-educator-roles.md)
 - [How to choose who learners can message](../admin/choose-who-learners-can-message.md)
 - [Educator pages](index.md)

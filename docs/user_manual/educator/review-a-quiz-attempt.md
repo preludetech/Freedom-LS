@@ -34,7 +34,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: a1f7dd21a
+captured: 8d6b44764
 ---
 
 # How to review a quiz attempt

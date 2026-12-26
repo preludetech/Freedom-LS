@@ -251,6 +251,19 @@ with `TASKS` on the database backend so that **Running** shows. Use an empty dat
 - Uses:
   - eve | navigate-to-educator-interface
 
+## start-a-conversation-from-the-messages-page
+
+- Topic: Messaging
+- Focus: Start a conversation from the Messages page, finding the person by name, email or cohort in the New message dialog. The example learner is in three of the educator's cohorts and has no conversation with her yet; messaging from the learner's page is left to message-a-learner.
+- Seed: uv run python manage.py qa_create_direct_messaging_scenario
+- Start: /messages/
+- Personas:
+  - eve | educator | elena.rossi@yourbrand.test | manual-pass-2026 | Elena Rossi  # pragma: allowlist secret
+- Actors:
+  1. eve -> educator/start-a-conversation-from-the-messages-page.md
+- Concepts:
+  - reference/about-educator-roles.md | educator roles | Users and roles
+
 ## configure-messaging
 
 - Topic: Messaging

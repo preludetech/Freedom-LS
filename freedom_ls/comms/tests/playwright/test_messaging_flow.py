@@ -8,10 +8,11 @@ composer's script, scroll position and the layout at each viewport.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from typing import cast
 
 import pytest
-from playwright.sync_api import Page, Route, expect
+from playwright.sync_api import Locator, Page, Route, expect
 from pytest_django.fixtures import SettingsWrapper
 from pytest_django.live_server_helper import LiveServer
 
@@ -61,6 +62,23 @@ class OpenPolicy(MessagingPolicy):
         return User.objects.filter(site=site).exclude(pk=sender.pk)
 
 
+class ChippedPolicy(OpenPolicy):
+    """Everyone is staff, in four cohorts, one with a long name."""
+
+    def is_messaging_staff(self, *, user: User, site: Site) -> bool:
+        return True
+
+    def visible_cohort_names(
+        self, *, viewer: User, other: User, site: Site
+    ) -> list[str]:
+        return [
+            "Health and Safety Representatives, Northern Depots and Warehouses",
+            "Intake B",
+            "Intake C",
+            "Intake D",
+        ]
+
+
 class ClosedPolicy(OpenPolicy):
     """Refuses every reply."""
 
@@ -83,7 +101,8 @@ def _check_reading_a_conversation_on_a_phone(
     # Opening it shows the message and a back link; the list pane is hidden.
     row.click()
     expect(
-        page.get_by_text("Welcome to the course"), "thread: message not shown"
+        page.locator("#thread-log").get_by_text("Welcome to the course"),
+        "thread: message not shown",
     ).to_be_visible()
     back = page.get_by_role("link", name="Back to messages")
     expect(back, "thread: no back link").to_be_visible()
@@ -106,7 +125,8 @@ def _check_reading_a_conversation_on_a_phone(
     ).to_be_hidden()
     page.get_by_role("link", name="Kai Ngata").click()
     expect(
-        page.get_by_text("Welcome to the course"), "reopened thread: no message"
+        page.locator("#thread-log").get_by_text("Welcome to the course"),
+        "reopened thread: no message",
     ).to_be_visible()
     expect(
         page.get_by_role("link", name="Kai Ngata"), "thread: list pane still shown"
@@ -150,7 +170,8 @@ def _check_a_polled_reply_is_appended_beside_the_draft(
 
     # The poll appends it and leaves the draft alone.
     expect(
-        page.get_by_text("Did you see the new topic?"), "poll: reply not appended"
+        page.locator("#thread-log").get_by_text("Did you see the new topic?"),
+        "poll: reply not appended",
     ).to_be_visible()
     expect(box, "poll: draft lost").to_have_value("Half a reply")
 
@@ -165,6 +186,23 @@ def _check_a_polled_reply_is_appended_beside_the_draft(
     box.fill("")
 
 
+def _check_the_keyboard_shows_the_other_cohorts(page: Page) -> None:
+    """The caller is on a thread page under ChippedPolicy."""
+    button = page.locator("button[data-more-count='2']")
+    hidden = page.get_by_test_id("cohort-chip").filter(has_text="Intake C")
+    expect(hidden, "header: third cohort shown at once").to_be_hidden()
+
+    button.focus()
+    page.keyboard.press("Enter")
+
+    expect(hidden, "header: third cohort not shown").to_be_visible()
+    expect(hidden, "header: focus not on the first new chip").to_be_focused()
+    expect(
+        page.get_by_test_id("cohort-chip").filter(has_text="Intake D")
+    ).to_be_visible()
+    expect(button, "header: button still shown").to_be_hidden()
+
+
 def _check_the_inbox_and_thread_fit_every_viewport(
     live_server: LiveServer, page: Page
 ) -> None:
@@ -175,7 +213,7 @@ def _check_the_inbox_and_thread_fit_every_viewport(
         assert_no_horizontal_overflow(page)
         page.get_by_role("link", name="Kai Ngata").first.click()
         expect(
-            page.get_by_text("Welcome to the course"),
+            page.locator("#thread-log").get_by_text("Welcome to the course"),
             f"layout at {width}px: thread did not open",
         ).to_be_visible()
         assert_no_horizontal_overflow(page)
@@ -189,7 +227,7 @@ def test_a_learner_reads_a_conversation_on_a_phone_and_receives_a_reply(
     settings: SettingsWrapper,
 ) -> None:
     settings.MESSAGING_ENABLED = True
-    settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
+    settings.MESSAGING_POLICY = f"{__name__}.ChippedPolicy"
     settings.MESSAGE_THREAD_POLL_SECONDS = 1
     page = logged_in_page
     page.set_viewport_size(PHONE)
@@ -203,106 +241,208 @@ def test_a_learner_reads_a_conversation_on_a_phone_and_receives_a_reply(
         live_server, page, conversation, logged_in_user
     )
     _check_a_polled_reply_is_appended_beside_the_draft(page, conversation, kai)
+    _check_the_keyboard_shows_the_other_cohorts(page)
     _check_the_inbox_and_thread_fit_every_viewport(live_server, page)
 
 
-def _open_the_pane_picker(live_server: LiveServer, page: Page) -> None:
-    page.goto(reverse_url(live_server, "conversations:inbox"))
-    # A marker that survives only while the document is not reloaded.
-    page.evaluate("window.sameDocument = true")
-    page.get_by_label("Conversations").get_by_role("link", name="New message").and_(
-        page.locator(":visible")
-    ).click()
-    expect(
-        page.locator("#thread-pane #recipient-picker"),
-        "New message: no picker in the thread pane",
-    ).to_be_visible()
-    assert page.evaluate("window.sameDocument === true"), (
-        "New message link reloaded the document"
-    )
+def _new_message_dialog(page: Page) -> Locator:
+    return page.get_by_role("dialog", name="New message")
 
 
-def _check_a_new_message_from_the_start_page_on_a_phone(
+def _new_message_button(page: Page) -> Locator:
+    return page.get_by_label("Conversations").get_by_role("link", name="New message")
+
+
+def _check_the_messages_panel_leads_to_the_open_dialog(
     live_server: LiveServer, page: Page
 ) -> None:
     page.set_viewport_size(PHONE)
-    page.goto(reverse_url(live_server, "conversations:start"))
-    expect(
-        page.get_by_role("heading", name="New message"), "picker: no heading"
-    ).to_be_visible()
+    page.goto(reverse_url(live_server, "conversations:inbox"))
+    page.locator("#messages-button").click()
+    page.locator("#messages-panel").get_by_role("link", name="New message").click()
 
-    # Typing narrows the list to the matching person.
-    page.get_by_label("To").fill("kai")
+    dialog = _new_message_dialog(page)
+    expect(dialog, "panel link: dialog not open").to_be_visible()
+    expect(page).to_have_url(reverse_url(live_server, "conversations:start"))
+    field = dialog.get_by_label("To")
+    expect(field, "panel link: field not focused").to_be_focused()
+    # A bottom sheet: the full width, against the bottom edge.
+    page.wait_for_function(
+        "() => { const box = document.querySelector('#app-modal')"
+        ".getBoundingClientRect();"
+        " return Math.abs(box.bottom - window.innerHeight) < 1"
+        " && Math.abs(box.width - window.innerWidth) < 1; }"
+    )
+
+    page.keyboard.press("Escape")
+    expect(dialog, "Esc: dialog still open").to_be_hidden()
+    expect(_new_message_button(page), "Esc: focus not on the button").to_be_focused()
+
+
+def _check_a_first_message_from_the_dialog_on_a_phone(page: Page) -> None:
+    """The caller is on the messages page with the dialog closed."""
+    # The page behind the closed dialog takes input again.
+    _new_message_button(page).click()
+    dialog = _new_message_dialog(page)
+    expect(dialog.get_by_label("To"), "button: field not focused").to_be_focused()
+
+    dialog.get_by_label("To").fill("kai")
     expect(
-        page.get_by_role("link", name="Kai Ngata"), "search: Kai not listed"
-    ).to_be_visible()
-    expect(
-        page.get_by_role("link", name="Ana Smith"), "search: Ana still listed"
+        dialog.get_by_role("link", name="Ana Smith"), "search: Ana still listed"
     ).to_have_count(0)
+    dialog.get_by_role("link", name="Kai Ngata").click()
 
-    # Choosing a person shows the composer addressed to them.
-    page.get_by_role("link", name="Kai Ngata").click()
+    expect(dialog, "selection: dialog still open").to_be_hidden()
     expect(
-        page.get_by_label("Message to Kai Ngata"), "picker: no composer for Kai"
-    ).to_be_visible()
-
-    # Sending lands in the new thread.
+        page.get_by_label("Conversations"), "selection on a phone: list shown"
+    ).to_be_hidden()
+    expect(page.get_by_test_id("thread-no-messages")).to_be_visible()
     page.get_by_label("Message to Kai Ngata").fill("Hello Kai")
     page.get_by_role("button", name="Send").click()
-    expect(page.get_by_text("Hello Kai"), "phone send: not shown").to_be_visible()
-
-    # Layout: the picker has no horizontal overflow at any viewport.
-    for viewport in QA_VIEWPORTS:
-        page.set_viewport_size(viewport)
-        page.goto(reverse_url(live_server, "conversations:start"))
-        assert_no_horizontal_overflow(page)
-
-
-def _check_the_new_message_link_swaps_in_the_picker(
-    live_server: LiveServer, page: Page
-) -> None:
-    page.set_viewport_size(DESKTOP)
-    _open_the_pane_picker(live_server, page)
-
-    page.locator("#recipient-results").get_by_role("link", name="Ana Smith").click()
-    page.get_by_label("Message to Ana Smith").fill("Hello Ana")
-    page.get_by_role("button", name="Send").click()
-
     expect(
-        page.locator("#thread-log").get_by_text("Hello Ana"),
-        "desktop send: not shown",
+        page.locator("#thread-log").get_by_text("Hello Kai"), "phone send: not shown"
     ).to_be_visible()
-    assert "/messages/new" not in page.url, "send left the user on /messages/new"
 
 
-def _check_picking_in_the_pane_keeps_send_above_the_fold(
+def _check_closing_the_dialog_leaves_the_conversation(page: Page) -> None:
+    """The caller is on a conversation's page."""
+    page.set_viewport_size(DESKTOP)
+    url = page.url
+    button = _new_message_button(page)
+    dialog = _new_message_dialog(page)
+
+    button.click()
+    expect(dialog.get_by_label("To"), "dialog: field not focused").to_be_focused()
+    dialog.get_by_label("To").fill("ana")
+    page.keyboard.press("Escape")
+    expect(dialog, "Esc in a filled field: dialog still open").to_be_hidden()
+    expect(button, "Esc: focus not on the button").to_be_focused()
+    expect(page.locator("#thread-log").get_by_text("Hello Kai")).to_be_visible()
+    assert page.url == url, "the dialog changed the address"
+
+    button.click()
+    dialog.get_by_label("To").fill("ana")
+    page.mouse.click(10, DESKTOP["height"] - 10)
+    expect(dialog, "outside click: dialog still open").to_be_hidden()
+
+
+def _check_failed_requests_say_why_in_place(
     live_server: LiveServer, page: Page
 ) -> None:
-    """Picking someone in the pane picker swaps the thread in without the page
-    setup a full load gives it, which once left the document one header taller
-    than the viewport and pushed the composer below the fold.
-    """
-    viewport = {"width": 1920, "height": 1080}
-    page.set_viewport_size(viewport)
-    _open_the_pane_picker(live_server, page)
-    page.locator("#recipient-results").get_by_role("link", name="Kai Ngata").click()
+    """The caller is on the messages page with the dialog closed."""
+    # A marker that survives only while the document is not reloaded.
+    page.evaluate("window.sameDocument = true")
+    button = _new_message_button(page)
+    dialog = _new_message_dialog(page)
+    search = "**/messages/new/search/**"
+    button.click()
+    field = dialog.get_by_label("To")
+    error = dialog.get_by_test_id("request-error").filter(visible=True)
 
+    failures: list[tuple[str, str, Callable[[Route], None]]] = [
+        ("ann", "server", lambda route: route.fulfill(status=500)),
+        ("anna", "missing", lambda route: route.fulfill(status=404)),
+        ("annab", "connection", lambda route: route.abort()),
+    ]
+    for term, variant, answer in failures:
+        page.route(search, answer)
+        field.fill(term)
+        expect(error, f"search {variant}: no line").to_have_attribute(
+            "data-variant", variant
+        )
+        page.unroute(search)
+
+    field.fill("ana")
+    expect(
+        dialog.get_by_role("link", name="Ana Smith"), "search: no results again"
+    ).to_be_visible()
+    expect(error, "search: line stayed").to_have_count(0)
+    page.keyboard.press("Escape")
+
+    start = reverse_url(live_server, "conversations:start")
+    page.route(start, lambda route: route.fulfill(status=404))
+    button.click()
+    expect(
+        page.get_by_label("Conversations")
+        .get_by_test_id("request-error")
+        .filter(visible=True),
+        "button: no line",
+    ).to_have_attribute("data-variant", "missing")
+    page.unroute(start)
+    assert page.evaluate("window.sameDocument === true"), "a failure reloaded the page"
+
+
+def _check_selecting_a_person_opens_an_empty_conversation(page: Page) -> None:
+    """The caller is on the messages page with the dialog closed."""
+    _new_message_button(page).click()
+    expect(
+        page.get_by_label("Conversations")
+        .get_by_test_id("request-error")
+        .filter(visible=True),
+        "button: line stayed",
+    ).to_have_count(0)
+    dialog = _new_message_dialog(page)
+    dialog.get_by_label("To").fill("ana")
+    # The results carry the term once the search has answered.
+    expect(
+        dialog.get_by_role("link", name="Kai Ngata"), "search: Kai still listed"
+    ).to_have_count(0)
+    dialog.get_by_role("link", name="Ana Smith").click()
+
+    expect(page, "selection: search in the address").to_have_url(
+        re.compile(r"/messages/new/\?recipient=\d+$")
+    )
+    row = page.get_by_label("Conversations").get_by_role("link", name="Ana Smith")
+    expect(row, "selection: row not selected").to_have_attribute("aria-current", "true")
     send = page.get_by_role("button", name="Send")
-    expect(send, "pane picker: no Send button").to_be_visible()
-    expect(page, "pane picker did not land on the thread URL").to_have_url(
-        re.compile(r"/messages/[0-9a-f-]{36}/$")
-    )
+    expect(send, "selection: composer not shown").to_be_visible()
     send_bottom = send.evaluate("el => el.getBoundingClientRect().bottom")
-    scroll_height = page.evaluate("document.documentElement.scrollHeight")
-    assert send_bottom <= viewport["height"], (
-        "Send below the fold after the pane picker"
-    )
-    assert scroll_height <= viewport["height"], (
-        "document taller than the viewport after the pane picker"
-    )
+    assert send_bottom <= DESKTOP["height"], "selection: composer below the fold"
+
+    # "New message" reopens the search as it was typed.
+    _new_message_button(page).click()
+    expect(dialog.get_by_label("To"), "reopened: term lost").to_have_value("ana")
+    dialog.get_by_role("link", name="Ana Smith").click()
 
 
-def test_a_learner_starts_new_messages_from_the_picker(
+def _check_their_first_message_lands_beside_the_draft(
+    page: Page, user: User, other: User
+) -> None:
+    """The caller is on the page of a person with no conversation yet."""
+    box = page.get_by_label("Message to Ana Smith")
+    box.click()
+    box.press_sequentially("Hello Ana")
+
+    conversation = ConversationFactory(between=(user, other))
+    MessageFactory(conversation=conversation, sender=other, body="Are you there?")
+
+    log = page.locator("#thread-log")
+    expect(
+        log.get_by_text("Are you there?"), "first message: not shown"
+    ).to_be_visible()
+    expect(page.get_by_test_id("thread-no-messages")).to_be_hidden()
+    expect(box, "first message: draft lost").to_have_value("Hello Ana")
+    expect(box, "first message: focus lost").to_be_focused()
+    row = page.get_by_label("Conversations").get_by_role("link", name="Ana Smith")
+    expect(row, "first message: row shown twice or not at all").to_have_count(1)
+    expect(row, "first message: row not selected").to_have_attribute(
+        "aria-current", "true"
+    )
+
+    page.get_by_role("button", name="Send").click()
+    page.wait_for_url(f"**/messages/{conversation.pk}/")
+    expect(log.get_by_text("Are you there?"), "sent: theirs missing").to_be_visible()
+    expect(log.get_by_text("Hello Ana"), "sent: own missing").to_be_visible()
+
+    # Once the message is sent, "New message" starts from an empty search.
+    _new_message_button(page).click()
+    expect(
+        _new_message_dialog(page).get_by_label("To"), "sent: old search kept"
+    ).to_have_value("")
+    page.keyboard.press("Escape")
+
+
+def test_a_learner_starts_new_messages_from_the_dialog(
     live_server: LiveServer,
     logged_in_page: Page,
     logged_in_user: User,
@@ -311,13 +451,27 @@ def test_a_learner_starts_new_messages_from_the_picker(
 ) -> None:
     settings.MESSAGING_ENABLED = True
     settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
+    settings.MESSAGE_THREAD_POLL_SECONDS = 1
     page = logged_in_page
     UserFactory(first_name="Kai", last_name="Ngata")
-    UserFactory(first_name="Ana", last_name="Smith")
+    ana = UserFactory(first_name="Ana", last_name="Smith")
+    bo = UserFactory(first_name="Bo", last_name="Reed")
 
-    _check_a_new_message_from_the_start_page_on_a_phone(live_server, page)
-    _check_the_new_message_link_swaps_in_the_picker(live_server, page)
-    _check_picking_in_the_pane_keeps_send_above_the_fold(live_server, page)
+    _check_the_messages_panel_leads_to_the_open_dialog(live_server, page)
+    _check_a_first_message_from_the_dialog_on_a_phone(page)
+    _check_closing_the_dialog_leaves_the_conversation(page)
+    _check_failed_requests_say_why_in_place(live_server, page)
+    _check_selecting_a_person_opens_an_empty_conversation(page)
+    _check_their_first_message_lands_beside_the_draft(page, logged_in_user, ana)
+    start = reverse_url(live_server, "conversations:start")
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        page.goto(start)
+        expect(_new_message_dialog(page)).to_be_visible()
+        assert_no_horizontal_overflow(page)
+        page.goto(f"{start}?recipient={bo.pk}")
+        expect(page.get_by_test_id("thread-no-messages")).to_be_visible()
+        assert_no_horizontal_overflow(page)
 
 
 def _open_thread(
@@ -331,7 +485,9 @@ def _open_thread(
     page.goto(
         reverse_url(live_server, "conversations:thread", kwargs={"pk": conversation.pk})
     )
-    expect(page.get_by_text("Welcome to the course")).to_be_visible()
+    expect(
+        page.locator("#thread-log").get_by_text("Welcome to the course")
+    ).to_be_visible()
     return conversation
 
 
@@ -342,6 +498,10 @@ def _sent_bodies(conversation: Conversation) -> list[str]:
         .order_by("created_at")
         .values_list("body", flat=True)
     )
+
+
+def _answer_with(status: int) -> Callable[[Route], None]:
+    return lambda route: route.fulfill(status=status)
 
 
 def test_thread_composer_flow(
@@ -366,7 +526,7 @@ def test_thread_composer_flow(
     # A double click on Send posts once and focus returns to the box.
     box.fill("Only once")
     send.dblclick()
-    expect(page.get_by_text("Only once")).to_have_count(1)
+    expect(page.locator("#thread-log").get_by_text("Only once")).to_have_count(1)
     expect(box, "focus did not return to the box after sending").to_be_focused()
     sent.append("Only once")
     assert _sent_bodies(conversation) == sent, "double click did not post exactly once"
@@ -380,7 +540,7 @@ def test_thread_composer_flow(
         send.click()
     expect(send, "Send enabled while the request was in flight").to_be_disabled()
     held[0].continue_()
-    expect(page.get_by_text("Slow send")).to_have_count(1)
+    expect(page.locator("#thread-log").get_by_text("Slow send")).to_have_count(1)
     expect(send).to_be_enabled()
     page.unroute("**/messages/*/send/")
     sent.append("Slow send")
@@ -390,7 +550,7 @@ def test_thread_composer_flow(
     expect(page.get_by_text("Ctrl+Enter to send")).to_be_visible()
     box.fill("From the keyboard")
     box.press("Control+Enter")
-    expect(page.get_by_text("From the keyboard")).to_be_visible()
+    expect(page.locator("#thread-log").get_by_text("From the keyboard")).to_be_visible()
     sent.append("From the keyboard")
     assert _sent_bodies(conversation) == sent, "Ctrl+Enter did not send the message"
 
@@ -413,7 +573,7 @@ def test_thread_composer_flow(
 
     page.unroute("**/messages/*/send/")
     alert.get_by_role("button", name="Retry").click()
-    expect(page.get_by_text("Flaky network")).to_have_count(1)
+    expect(page.locator("#thread-log").get_by_text("Flaky network")).to_have_count(1)
     expect(alert).to_be_hidden()
     sent.append("Flaky network")
     assert _sent_bodies(conversation) == sent, "Retry did not send exactly once"
@@ -421,11 +581,37 @@ def test_thread_composer_flow(
         "client key was not rotated after the retry"
     )
 
+    # A server error and a 404 for a send say why, and leave the page as it is:
+    # a reload would lose the typed message. The send after them shows the
+    # document is still the same.
+    page.evaluate("window.sameDocument = true")
+    error = page.locator("#composer").get_by_test_id("request-error")
+    box.fill("Kept through a 404")
+    for status, variant in ((500, "server"), (404, "missing")):
+        page.route("**/messages/*/send/", _answer_with(status))
+        send.click()
+        expect(error.filter(visible=True), f"{status} send: no line").to_have_attribute(
+            "data-variant", variant
+        )
+        page.unroute("**/messages/*/send/")
+    expect(send).to_be_enabled()
+    expect(box, "404 send: typed message lost").to_have_value("Kept through a 404")
+    send.click()
+    expect(error.filter(visible=True), "next send: line stayed").to_have_count(0)
+    expect(page.locator("#thread-log").get_by_text("Kept through a 404")).to_have_count(
+        1
+    )
+    assert page.evaluate("window.sameDocument === true"), "404 send reloaded the page"
+    sent.append("Kept through a 404")
+    assert _sent_bodies(conversation) == sent, "send after a 404 did not post once"
+
     # An out-of-date token is fixed by one retry with a fresh one, and the
     # message is sent once.
     box.fill("Sent through a stale token")
     assert_csrf_refusal_recovers(page, send, "**/messages/*/send/")
-    expect(page.get_by_text("Sent through a stale token")).to_have_count(1)
+    expect(
+        page.locator("#thread-log").get_by_text("Sent through a stale token")
+    ).to_have_count(1)
     sent.append("Sent through a stale token")
     assert _sent_bodies(conversation) == sent, "the retry did not send exactly once"
 
@@ -466,7 +652,7 @@ COMPOSER_VIEWPORTS = [
 def _check_loading_earlier_messages_keeps_the_readers_place(page: Page) -> None:
     log = page.locator("#thread-log")
     load_earlier = page.get_by_role("button", name="Load earlier messages")
-    reading = page.get_by_text("Entry 36", exact=True)
+    reading = page.locator("#thread-log").get_by_text("Entry 36", exact=True)
     expect(reading, "load earlier: Entry 36 not shown").to_be_visible()
 
     # Prepending older messages with the log scrolled to the top used to leave
@@ -477,7 +663,8 @@ def _check_loading_earlier_messages_keeps_the_readers_place(page: Page) -> None:
     top_before = reading.evaluate(OFFSET_IN_LOG)
     load_earlier.click()
     expect(
-        page.get_by_text("Entry 06", exact=True), "load earlier: no first page"
+        page.locator("#thread-log").get_by_text("Entry 06", exact=True),
+        "load earlier: no first page",
     ).to_be_attached()
     page.wait_for_function("() => document.querySelector('#thread-log').scrollTop > 0")
     top_after = reading.evaluate(OFFSET_IN_LOG)
@@ -487,12 +674,13 @@ def _check_loading_earlier_messages_keeps_the_readers_place(page: Page) -> None:
 
     # Loading the final page removed the control above the log, which grew the
     # log and moved the entry the reader was looking at upward.
-    reading = page.get_by_text("Entry 06", exact=True)
+    reading = page.locator("#thread-log").get_by_text("Entry 06", exact=True)
     log.evaluate("el => { el.scrollTop = 0; }")
     top_before = reading.evaluate("el => el.getBoundingClientRect().top")
     load_earlier.click()
     expect(
-        page.get_by_text("Entry 01", exact=True), "load earlier: no last page"
+        page.locator("#thread-log").get_by_text("Entry 01", exact=True),
+        "load earlier: no last page",
     ).to_be_attached()
     expect(load_earlier, "load-earlier control left after the last page").to_have_count(
         0
@@ -511,7 +699,8 @@ def _check_the_csrf_callout_keeps_the_log_at_the_bottom(
     """
     page.goto(thread_url)
     expect(
-        page.get_by_text("Entry 65", exact=True), "CSRF callout: thread not loaded"
+        page.locator("#thread-log").get_by_text("Entry 65", exact=True),
+        "CSRF callout: thread not loaded",
     ).to_be_visible()
     log = page.locator("#thread-log")
     log.evaluate("el => { el.scrollTop = el.scrollHeight; }")
@@ -539,7 +728,7 @@ def _check_the_composer_stays_in_the_viewport(page: Page, thread_url: str) -> No
         page.set_viewport_size(viewport)
         page.goto(thread_url)
         expect(
-            page.get_by_text("Entry 65", exact=True),
+            page.locator("#thread-log").get_by_text("Entry 65", exact=True),
             f"composer at {width}px: thread not loaded",
         ).to_be_visible()
         send = page.get_by_role("button", name="Send")

@@ -188,6 +188,8 @@ Administrative changes are recorded; the actions are in `freedom_ls/audit_log/ac
 
 Where [messaging](../user_manual/reference/about-messaging-settings.md) is on, message text is stored unencrypted, so database access or an unencrypted dump reads it. Only the two participants read a peer conversation. A learner-educator conversation can also be opened, read-only, by the learner's organisation admins and site admins; the composer says so and each open is audited. Message text is kept out of the Django admin.
 
+`is_messaging_staff` on the messaging policy (`freedom_ls/comms/messaging_policy.py`) decides more than the "Staff" chip: a sender it returns `True` for also searches recipients by email and sees addresses. `email_condition` on the same policy says whose: by default the learners the sender's role lets them see and their colleagues, never someone they know only as a fellow learner. A custom policy that widens either shows more addresses. The typed search stays out of page addresses, and so out of analytics (`keptRecipientSearch` in `freedom_ls/comms/static/comms/js/alpine-components.js`).
+
 Messages are kept indefinitely. Force deleting a user leaves their sent messages with the other participant, read-only, sender shown as a deleted user; an operator removes that text by hand if an erasure request covers it.
 
 ## Retention and erasure

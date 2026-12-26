@@ -15,6 +15,7 @@ urlpatterns = [
         messaging_views.partial_recipient_search,
         name="recipient_search",
     ),
+    path("new/poll/", messaging_views.partial_start_poll, name="start_poll"),
     path("<uuid:pk>/", messaging_views.thread, name="thread"),
     path(
         "<uuid:pk>/older/",

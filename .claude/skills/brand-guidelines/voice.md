@@ -57,7 +57,7 @@ One format everywhere a person reads a date: `3 Nov 2026` for a date and `3 Nov 
 
 ## Error messages
 
-Name the specific problem, suggest a specific fix, in plain language. Explain any code you show. Routine actions end on a full stop.
+Name the specific problem, suggest a specific fix, in plain language. When a request fails, the words follow the cause: no connection, not found or no access, and a fault on our side each get their own message, with the step that helps in that case. Explain any code you show. Routine actions end on a full stop.
 
 ```
 ✅ "Could not find the course file. Expected a course.md in /courses/my-course/"
@@ -65,6 +65,9 @@ Name the specific problem, suggest a specific fix, in plain language. Explain an
 
 ✅ "This email is already registered. Try signing in, or use a different email."
 ❌ "Error 409: Duplicate entry."
+
+✅ No connection: "Could not connect. Check your connection and try again." Server fault: "Something went wrong on our side. Try again later."
+❌ "Request failed." for both
 
 ✅ "Progress saved. You're 60% through this module."
 ❌ "Success! Your learning journey progress has been updated."
@@ -171,6 +174,8 @@ opens the add dialog.
   after the action: nothing it describes differs from the result, nothing it promises is lost by it.
 - A failure after an action that may have partly run says some changes may not have been made and
   how to check, never a bare "Try again".
+- A failed request names its cause (no connection, not found, a fault on our side) and the step that helps, never one
+  "failed" line for every cause.
 - A count of revision questions waiting for the learner reads "N due", never "N ready".
 - Every time on a learner-facing page reads in the learner's own zone, the same clock as any other time on that page.
 - On a learner-facing page, a deadline set as a date alone reads as its own date with no time (`18 Dec`, never `19 Dec` or `19 Dec, 01:59`), whatever the browser's zone.
