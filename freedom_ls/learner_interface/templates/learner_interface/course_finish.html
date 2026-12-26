@@ -52,7 +52,7 @@
                     Still to do
                 </h2>
 
-                <ul class="space-y-4">
+                <ul class="list-none ml-0 space-y-4">
                     {% for item in outstanding_items %}
                         <li class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                             <span class="text-on-surface">{{ item.content.title }}</span>
@@ -81,7 +81,7 @@
         {% endif %}
 
         <!-- Course Progress Summary -->
-        {% if course_progress %}
+        {% if course_progress.started_at or course_progress.completed_time %}
             <div class="mb-8 p-6 bg-surface border border-border rounded-lg shadow-sm" data-testid="course-summary">
                 <h2 class="mb-4">
                     Course Summary

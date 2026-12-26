@@ -559,7 +559,7 @@ def test_an_unread_topic_withholds_the_completion_and_is_named_with_a_link(
     """Completion counts every item, not only the quizzes.
 
     A false completion cannot be taken back once integrators have heard it. A
-    course with no recorded start renders no Started row, never a labelled blank.
+    course with no recorded date renders no summary card, never an empty one.
     """
     user = UserFactory()
     course = CourseFactory(title="Unread", slug="finish-unread-topic")
@@ -586,8 +586,7 @@ def test_an_unread_topic_withholds_the_completion_and_is_named_with_a_link(
         )
         in content
     )
-    assert 'data-testid="course-summary"' in content
-    assert 'data-testid="finish-started-row"' not in content
+    assert 'data-testid="course-summary"' not in content
 
 
 @pytest.mark.django_db
