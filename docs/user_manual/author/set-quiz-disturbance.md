@@ -127,7 +127,7 @@ ended.
 
 The attempt's **Summary** shows why it ended, what made the learner leave and when.
 
-![An attempt Summary with Completion reason Disturbance: failed, Triggered by Away from the quiz and Disturbed at 23 Dec 2026, 20:51.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+![An attempt Summary with Completion reason Disturbance: failed, Triggered by Away from the quiz and Disturbed at 26 Dec 2026, 08:23.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
 *As Amara Okafor: the Summary of an auto-failed attempt.*
 
