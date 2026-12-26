@@ -135,7 +135,7 @@ The database holds:
 
 Outside the database: cohort report PDFs and profile pictures. FLS reads the browser's time zone from the `fls_time_zone` cookie and does not store it. It stores no payment or biometric data.
 
-A public profile that is on is readable at `/p/<handle>/` without sign-in. `PublicProfileQuerySet.public()` (`freedom_ls/public_profiles/models.py`) alone decides who is public, so any surface that lists or shows profiles to others must use it. On the public page, every case that is not public gets the same uncached 404. Deactivating a `Learner` does not take the page down, but deactivating the user account does.
+A public profile that is on is readable at `/p/<handle>/` without sign-in. `PublicProfileQuerySet.public()` (`freedom_ls/public_profiles/models.py`) alone decides who is public, so any surface that lists or shows profiles to others must use it. On the public page, every case that is not public gets the same uncached 404. Deactivating a `Learner` does not take the page down, but deactivating the user account does. The address holds a person's name, so the page sends only the site's origin as referrer, and a tracked visit to it is recorded with no landing page. Register any other page whose address names a person with `register_personal_address` (`freedom_ls/base/personal_addresses.py`) to leave its landing page out too.
 
 ## Encryption at rest
 

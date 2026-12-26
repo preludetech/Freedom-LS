@@ -10,6 +10,7 @@ from freedom_ls.accounts.utils import get_own_user
 from freedom_ls.public_profiles import site_config
 from freedom_ls.public_profiles.access import may_use_section
 from freedom_ls.public_profiles.countries import country_name
+from freedom_ls.public_profiles.handles import HANDLE_PATTERN
 from freedom_ls.public_profiles.models import PublicProfile
 from freedom_ls.public_profiles.panels.config import PublicProfileConfig
 from freedom_ls.public_profiles.social_links import filled_links
@@ -42,20 +43,34 @@ def _render_profile(
     )
 
 
-@never_cache
-@require_safe
-def public_profile(request: HttpRequest, handle: str) -> HttpResponse:
-    profile = (
+def _public_profile_at(handle: str) -> PublicProfile | None:
+    # An address may hold a NUL, which PostgreSQL refuses in a comparison.
+    if not HANDLE_PATTERN.fullmatch(handle):
+        return None
+    found: PublicProfile | None = (
         PublicProfile.objects.public()
-        .filter(handles__handle=handle.lower(), handles__is_current=True)
+        .filter(handles__handle=handle, handles__is_current=True)
         .select_related("user", "site", "city")
         .first()
     )
+    return found
+
+
+@never_cache
+@require_safe
+def public_profile(request: HttpRequest, handle: str) -> HttpResponse:
+    profile = _public_profile_at(handle.lower())
+    response: HttpResponse
     if profile is None:
         # Returned, not raised: never_cache adds its headers to a response,
         # and a raised Http404 leaves the view without one.
-        return page_not_found(request, Http404())
-    return _render_profile(request, profile)
+        response = page_not_found(request, Http404())
+    else:
+        response = _render_profile(request, profile)
+    # The address holds a person's name, and the next page's analytics would send
+    # it as the referrer. The origin stays, because CSRF checks read it.
+    response["Referrer-Policy"] = "strict-origin"
+    return response
 
 
 @never_cache

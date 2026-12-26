@@ -50,6 +50,10 @@ def _assert_never_cached(response: HttpResponse) -> None:
     assert "no-cache" in response["Cache-Control"]
 
 
+def _assert_address_stays_out_of_referrers(response: HttpResponse) -> None:
+    assert response["Referrer-Policy"] == "strict-origin"
+
+
 @pytest.mark.django_db
 def test_an_anonymous_visitor_sees_the_name_and_no_trace_of_the_email(
     mock_site_context, client
@@ -66,6 +70,7 @@ def test_an_anonymous_visitor_sees_the_name_and_no_trace_of_the_email(
 
     assert response.status_code == 200
     _assert_never_cached(response)
+    _assert_address_stays_out_of_referrers(response)
     content = response.content.decode()
     assert "quill" not in content
     page = html.fromstring(content)
@@ -107,9 +112,11 @@ def test_every_address_that_is_not_public_answers_with_the_same_404(
     )
 
     answers = set()
-    for handle in ["nobody", held.handle, off.handle, elsewhere.handle]:
+    # PostgreSQL refuses a NUL in a text comparison.
+    for handle in ["nobody", "a\x00b", held.handle, off.handle, elsewhere.handle]:
         response = client.get(_url(handle))
         _assert_never_cached(response)
+        _assert_address_stays_out_of_referrers(response)
         content = response.content.decode()
         # Masked afresh on every response, so no two bodies hold the same one.
         token = str(response.context["csrf_token"])

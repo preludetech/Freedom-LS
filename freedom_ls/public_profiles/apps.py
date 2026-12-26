@@ -12,6 +12,7 @@ class PublicProfilesConfig(AppConfig):
         from freedom_ls.accounts.contributions import contribute_section
         from freedom_ls.accounts.middleware import exempt_from_registration_gate
         from freedom_ls.base.page_parts import register_page_part
+        from freedom_ls.base.personal_addresses import register_personal_address
         from freedom_ls.public_profiles.panels.config import (
             PublicProfileConfig,
             menu_label,
@@ -19,6 +20,7 @@ class PublicProfilesConfig(AppConfig):
 
         # Anyone with the link may open the page, signed in or not.
         exempt_from_registration_gate("public_profiles:profile")
+        register_personal_address("public_profiles:profile")
         contribute_section(PublicProfileConfig, label=menu_label)
         register_page_part(
             "head_scripts",

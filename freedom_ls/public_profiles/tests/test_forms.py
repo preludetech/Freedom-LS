@@ -7,7 +7,14 @@ import pytest
 from django import forms
 
 from freedom_ls.public_profiles.factories import CityFactory, PublicProfileFactory
-from freedom_ls.public_profiles.forms import PlaceForm, WorkExperienceForm
+from freedom_ls.public_profiles.forms import (
+    AboutForm,
+    LinksForm,
+    PlaceForm,
+    WorkExperienceForm,
+)
+from freedom_ls.public_profiles.models import PublicProfile
+from freedom_ls.public_profiles.publishing import switch_off
 
 END_BEFORE_START = "end_before_start"
 
@@ -177,3 +184,27 @@ def test_a_city_of_the_chosen_country_fills_in_its_province(mock_site_context):
     assert form.is_valid(), form.errors
     assert form.cleaned_data["city"] == city
     assert form.cleaned_data["region"] == "Western Cape"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("form_class", "field", "value"),
+    [
+        (AboutForm, "blurb", "Hello"),
+        (PlaceForm, "country", "ZA"),
+        (LinksForm, "website_url", "https://ada.example"),
+    ],
+)
+def test_a_save_started_before_a_switch_off_leaves_the_page_off(
+    mock_site_context, form_class, field, value
+):
+    profile = PublicProfileFactory(is_on=True)
+    read_while_on = PublicProfile.objects.get(pk=profile.pk)
+    form = form_class({field: value}, instance=read_while_on)
+    assert form.is_valid()
+    switch_off(profile)
+
+    form.save()
+
+    stored = PublicProfile.objects.get(pk=profile.pk)
+    assert (getattr(stored, field), stored.is_on) == (value, False)

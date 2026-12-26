@@ -10,6 +10,7 @@ from django.http.response import HttpResponseBase
 from django.utils import timezone
 from django.utils.cache import patch_cache_control, patch_vary_headers
 
+from freedom_ls.base.personal_addresses import has_personal_address
 from freedom_ls.referral_tracking.capture import (
     append_touch,
     first_touch_from_request,
@@ -87,7 +88,12 @@ class AttributionCaptureMiddleware:
             suppress_capture(request)
             return
         landing: dict[str, str] | None = getattr(request, _LANDING_ATTR, None)
-        if landing is not None and request.user.is_authenticated:
+        if landing is None:
+            return
+        if has_personal_address(request):
+            # The same dict goes into the cookie once the view has returned.
+            landing["landing_path"] = ""
+        if request.user.is_authenticated:
             _record_live_touch(request, landing)
 
     def _handle(self, request: HttpRequest) -> HttpResponseBase:

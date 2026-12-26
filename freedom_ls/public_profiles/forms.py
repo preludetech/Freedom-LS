@@ -31,7 +31,18 @@ from freedom_ls.public_profiles.social_links import (
 )
 
 
-class AboutForm(forms.ModelForm):
+class _ProfileForm(forms.ModelForm):
+    """A form for some of the profile's fields. It saves only those, so a page
+    switched off while the form was being saved stays off."""
+
+    def save(self, commit: bool = True) -> PublicProfile:
+        profile = cast(PublicProfile, super().save(commit=False))
+        if commit:
+            profile.save(update_fields=[*self.fields, "updated_at"])
+        return profile
+
+
+class AboutForm(_ProfileForm):
     class Meta:
         model = PublicProfile
         fields = ["blurb", "open_to_work"]
@@ -42,7 +53,7 @@ def _country_options() -> list[tuple[str, str]]:
     return [("", "---------"), *country_choices()]
 
 
-class PlaceForm(forms.ModelForm):
+class PlaceForm(_ProfileForm):
     # The choices live on the form, not the model, so a change to the bundled
     # list needs no migration.
     country = forms.ChoiceField(
@@ -240,7 +251,7 @@ def _social_url_field(model_field: models.Field, **kwargs: object) -> SocialUrlF
     return SocialUrlField(_LINKS_BY_FIELD[model_field.name])
 
 
-class LinksForm(forms.ModelForm):
+class LinksForm(_ProfileForm):
     class Meta:
         model = PublicProfile
         fields = list(_LINKS_BY_FIELD)
