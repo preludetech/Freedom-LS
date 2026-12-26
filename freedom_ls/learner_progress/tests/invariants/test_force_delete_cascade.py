@@ -35,7 +35,9 @@ def _cascade_reach(roots: list[type[Model]]) -> set[type[Model]]:
 
 
 def _models_missing_from_the_allow_list(request: object) -> list[str]:
-    reached = _cascade_reach([User, Learner, CourseProgress])
+    # The force delete collects CourseProgress as a root of its own, because
+    # collection from a learner stops at the PROTECT edge into it.
+    reached = _cascade_reach([User, Learner, CourseProgress]) | {CourseProgress}
     return sorted(
         model._meta.label
         for model in reached
