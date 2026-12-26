@@ -61,7 +61,7 @@
                             {% comment %}One width for every button, so the column lines up
                             whatever the label.{% endcomment %}
                             {% if item.out_of_attempts %}
-                                <div class="flex justify-center sm:w-40">
+                                <div class="flex sm:w-40 sm:justify-center">
                                     <c-panel-status-badge tone="error" label="No attempts left" data-testid="attempt-no-attempts-left" />
                                 </div>
                             {% elif item.is_retry %}
