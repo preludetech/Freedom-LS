@@ -98,7 +98,7 @@ QUERIES_CLOSED = 4
 QUERIES_NO_RELATIONSHIP = 4
 QUERIES_GROUPS = 11
 QUERIES_GROUPS_SITE_ADMIN = 6
-MAX_QUERIES_SEARCH = 11
+MAX_QUERIES_SEARCH = 13
 
 
 def open_course_peers(settings: SettingsWrapper) -> None:
@@ -1888,6 +1888,49 @@ def test_cohorts_the_term_matches_come_before_every_other_group(
 
     assert labels[""][0] == course.title
     assert labels["intake spring"][:3] == ["Spring A", "Spring B", course.title]
+
+
+def test_a_staff_sender_sees_no_email_of_someone_they_know_only_as_a_learner(
+    policy: LayeredMessagingPolicy, world: World, settings: SettingsWrapper
+) -> None:
+    open_cohort_peers(settings)
+    sender = world.role_holders["c1_admin"]
+    cohort = CohortFactory(organisation=world.organisations["o2"])
+    peer = UserFactory(email="zq-peer@example.com")
+    for user in (sender, peer):
+        CohortMembershipFactory(
+            cohort=cohort,
+            learner=LearnerFactory(user=user, organisation=cohort.organisation),
+        )
+
+    everyone, by_email = (
+        search_recipients(sender=sender, site=world.site, term=term, include_email=True)
+        for term in ("", "zq-peer")
+    )
+
+    offered = {user.pk for group in everyone.groups for user in group.users}
+    assert peer.pk in offered
+    assert peer.pk not in everyone.email_pks
+    assert {
+        world.learners["in_c1"].user.pk,
+        world.role_holders["o1_admin"].pk,
+    } <= everyone.email_pks
+    assert by_email.count == 0
+
+
+def test_a_superuser_may_see_every_email_and_a_learner_none(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    learner = world.learners["in_c1"].user
+
+    seen = [
+        User.objects.filter(
+            policy.email_condition(sender=sender, site=world.site)
+        ).count()
+        for sender in (UserFactory(is_superuser=True), learner)
+    ]
+
+    assert seen == [User.objects.count(), 0]
 
 
 def test_searching_costs_the_same_whatever_the_number_of_people_and_cohorts(

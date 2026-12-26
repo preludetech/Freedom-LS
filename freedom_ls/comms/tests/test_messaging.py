@@ -93,6 +93,13 @@ def stored_conversation(result: SendResult) -> Conversation:
     return result.conversation
 
 
+class EmailStubPolicy(MessagingPolicy):
+    """Withholds the email of anyone whose last name is Peer."""
+
+    def email_condition(self, *, sender, site):
+        return ~Q(last_name="Peer")
+
+
 class CohortStubPolicy(MessagingPolicy):
     """Offers the people in `offered_pks`; the word "spring" reaches `member_pks`."""
 
@@ -889,8 +896,12 @@ class TestSearchRecipients:
         assert result.count == 20
         assert not result.truncated
 
-    def test_email_matches_only_when_asked(self, sender, mock_site_context) -> None:
-        UserFactory(first_name="Kai", email="zzunique@example.com")
+    def test_email_matches_only_when_asked_and_only_where_the_policy_allows(
+        self, sender, mock_site_context, settings
+    ) -> None:
+        settings.MESSAGING_POLICY = f"{__name__}.EmailStubPolicy"
+        kai = UserFactory(first_name="Kai", email="zzunique@example.com")
+        UserFactory(last_name="Peer", email="zzunique-peer@example.com")
         candidates = User.objects.exclude(pk=sender.pk)
 
         without = self.search(sender, mock_site_context, "zzunique", candidates)
@@ -899,7 +910,8 @@ class TestSearchRecipients:
         )
 
         assert without.count == 0
-        assert with_email.count == 1
+        assert [u for g in with_email.groups for u in g.users] == [kai]
+        assert with_email.email_pks == {kai.pk}
 
     def test_it_never_returns_a_user_outside_the_candidates(
         self, sender, mock_site_context

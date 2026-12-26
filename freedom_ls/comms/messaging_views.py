@@ -15,7 +15,6 @@ from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadReque
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils.http import urlencode
 from django.views.decorators.http import require_http_methods, require_POST
 
 from freedom_ls.accounts.models import User
@@ -353,8 +352,7 @@ def inbox(request: HttpRequest) -> HttpResponse:
 
     A history-restore request needs the full page.
     """
-    # A search typed before coming back here, which "New message" reopens with.
-    context = {**_page_context(request), "term": request.GET.get("q", "").strip()}
+    context = _page_context(request)
     if _is_fragment_request(request):
         return render(
             request, "comms/partials/conversation_list.html#conversation-list", context
@@ -643,7 +641,8 @@ def _offered_recipients(request: HttpRequest) -> QuerySet[User]:
 def _picker_context(request: HttpRequest, term: str) -> dict[str, object]:
     """What the picker partial needs: the search outcome and the URLs it links to.
 
-    Only a sender who is messaging staff may search by email and see addresses.
+    Only a sender who is messaging staff may search by email and see addresses,
+    and only those the policy's ``email_condition`` covers.
     """
     site = cast("Site", get_cached_site(request))
     sender = cast("User", request.user)
@@ -684,12 +683,6 @@ def _new_message_dialog(request: HttpRequest) -> HttpResponse:
     )
 
 
-def _inbox_url(term: str) -> str:
-    """The messages page, carrying a typed search to its "New message" button."""
-    url = reverse("conversations:inbox")
-    return f"{url}?{urlencode({'q': term})}" if term else url
-
-
 def _selected_recipient_page(
     request: HttpRequest,
     recipient: User,
@@ -699,7 +692,6 @@ def _selected_recipient_page(
 ) -> HttpResponse:
     """The messages page with a person selected who has no conversation yet:
     an empty thread with them, which nothing stores until a message is sent."""
-    term = request.GET.get("q", "").strip()
     context = {
         **_page_context(request, recipient=recipient),
         **_header_context(request, recipient),
@@ -709,10 +701,7 @@ def _selected_recipient_page(
         "composer": composer,
         "poll_url": f"{reverse('conversations:start_poll')}?recipient={recipient.pk}",
         "thread_poll_seconds": config.MESSAGE_THREAD_POLL_SECONDS,
-        # On a phone the list and its button are hidden, so the back link
-        # takes the typed search to them.
-        "back_url": _inbox_url(term),
-        "term": term,
+        "back_url": reverse("conversations:inbox"),
     }
     return render(request, "comms/thread.html", context, status=status)
 

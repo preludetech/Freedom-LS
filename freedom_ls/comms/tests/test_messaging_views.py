@@ -6,13 +6,14 @@ import json
 import uuid
 from datetime import timedelta
 from typing import cast
-from urllib.parse import parse_qs, quote, urlsplit
+from urllib.parse import quote
 
 import pytest
 from lxml import html
 
 from django.conf import settings as django_settings
 from django.db import connection
+from django.db.models import Q
 from django.template.loader import render_to_string
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -87,10 +88,14 @@ class OfferedButRefusedPolicy(AllowPolicy):
 
 
 class StaffSenderPolicy(AllowPolicy):
-    """Calls only a user whose first name is Staff messaging staff."""
+    """Calls only a user whose first name is Staff messaging staff, and hides
+    the email of anyone whose last name is Peer."""
 
     def is_messaging_staff(self, *, user, site):
         return user.first_name == "Staff"
+
+    def email_condition(self, *, sender, site):
+        return ~Q(last_name="Peer")
 
 
 class StaffOnlyPolicy(StaffSenderPolicy, OnlyPolicy):
@@ -925,9 +930,7 @@ class TestStartPage:
         tree = html.fromstring(response.content)
         assert tree.get_element_by_id("recipient-q").get("value") == "kai"
         links = tree.cssselect("#recipient-results a")
-        assert [a.get("href") for a in links] == [
-            f"{start_url()}?recipient={kai.pk}&q=kai"
-        ]
+        assert [a.get("href") for a in links] == [f"{start_url()}?recipient={kai.pk}"]
 
     def test_an_htmx_request_gets_the_dialog_alone(
         self, mock_site_context, logged_in_client
@@ -1179,10 +1182,6 @@ def list_links(response) -> list[tuple[str | None, str | None]]:
     ]
 
 
-def query_of(url: str) -> dict[str, list[str]]:
-    return parse_qs(urlsplit(url).query)
-
-
 @pytest.mark.django_db
 @pytest.mark.usefixtures("allow_policy")
 class TestSelectedRecipient:
@@ -1371,41 +1370,19 @@ class TestSelectedRecipient:
 
         assert response.status_code == 204
 
-    def test_the_typed_search_travels_with_the_selection(
+    def test_the_typed_search_stays_out_of_every_address(
         self, mock_site_context, logged_in_client
     ) -> None:
-        other = UserFactory(first_name="Kai", last_name="O&Hara")
+        other = UserFactory(first_name="Kai")
         client = logged_in_client(UserFactory())
-        term = "kai o&h"
 
-        results = client.get(search_url(), {"q": term})
-        selected = client.get(start_url(), {"recipient": other.pk, "q": term})
+        response = client.get(start_url(), {"recipient": other.pk, "q": "kai"})
 
-        (link,) = html.fromstring(results.content).cssselect("#recipient-results a")
-        assert query_of(link.get("href")) == {
-            "recipient": [str(other.pk)],
-            "q": [term],
-        }
-        tree = html.fromstring(selected.content)
+        tree = html.fromstring(response.content)
         button = tree.get_element_by_id("new-message-button")
-        assert query_of(button.get("href")) == {"q": [term]}
-        assert query_of(button.get("hx-get")) == {"q": [term]}
+        assert [button.get("href"), button.get("hx-get")] == [start_url()] * 2
         (back,) = tree.cssselect("header a[aria-label='Back to messages']")
-        assert urlsplit(back.get("href")).path == inbox_url()
-        assert query_of(back.get("href")) == {"q": [term]}
-
-    def test_the_inbox_passes_the_search_on_to_the_button(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        UserFactory()
-
-        response = logged_in_client(UserFactory()).get(inbox_url(), {"q": "kai o&h"})
-
-        button = html.fromstring(response.content).get_element_by_id(
-            "new-message-button"
-        )
-        assert query_of(button.get("href")) == {"q": ["kai o&h"]}
-        assert query_of(button.get("hx-get")) == {"q": ["kai o&h"]}
+        assert back.get("href") == inbox_url()
 
 
 @pytest.mark.django_db
@@ -1463,7 +1440,7 @@ class TestRecipientPicker:
         assert content.lstrip().startswith("<div")
         assert 'id="recipient-results"' in content
         assert tree.xpath("//*[@role='group']")
-        assert link.get("href") == f"{start_url()}?recipient={kai.pk}&q=kai"
+        assert link.get("href") == f"{start_url()}?recipient={kai.pk}"
         assert link.get("hx-get") is None
         assert "kai-private@example.com" not in content
         assert status.get("aria-live") == "polite"
@@ -1482,8 +1459,23 @@ class TestRecipientPicker:
 
         tree = html.fromstring(response.content)
         [link] = tree.cssselect("#recipient-results a")
-        assert link.get("href") == f"{start_url()}?recipient={kai.pk}&q=zq-priv"
+        assert link.get("href") == f"{start_url()}?recipient={kai.pk}"
         assert "zq-private@example.com" in link.text_content()
+
+    def test_a_staff_sender_is_shown_no_email_the_policy_withholds(
+        self, mock_site_context, logged_in_client, settings
+    ) -> None:
+        settings.MESSAGING_POLICY = f"{__name__}.StaffSenderPolicy"
+        UserFactory(first_name="Kai", last_name="Peer", email="zq-peer@example.com")
+        UserFactory(first_name="Kai", last_name="Seen", email="zq-seen@example.com")
+        client = logged_in_client(UserFactory(first_name="Staff"))
+
+        response = client.get(search_url(), {"q": "kai"})
+
+        content = response.content.decode()
+        assert len(html.fromstring(content).cssselect("#recipient-results a")) == 2
+        assert "zq-seen@example.com" in content
+        assert "zq-peer@example.com" not in content
 
     @pytest.mark.parametrize("extra", [{}, {"include_email": "1"}])
     def test_another_sender_finds_nobody_by_email(

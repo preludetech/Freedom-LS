@@ -559,11 +559,15 @@ def entry_for_message(message: Message) -> MessageEntry:
 
 @dataclass(frozen=True, slots=True)
 class RecipientSearch:
-    """What the picker shows: grouped people, or a prompt to type more."""
+    """What the picker shows: grouped people, or a prompt to type more.
+
+    ``email_pks`` names the people in the groups whose email the sender may see.
+    """
 
     groups: list[RecipientGroup]
     truncated: bool = False
     needs_term: bool = False
+    email_pks: frozenset[int] = frozenset()
 
     @property
     def count(self) -> int:
@@ -604,6 +608,9 @@ def search_recipients(
 
     A word may also match what the policy's ``cohort_condition`` adds. People
     whose own name or email matches every word come before the rest.
+
+    ``include_email`` lets a word match an email address, and fills
+    ``email_pks``, for the people the policy's ``email_condition`` covers.
     """
     policy = get_messaging_policy()
     if candidates is None:
@@ -611,14 +618,22 @@ def search_recipients(
     term = term.strip()
     if term and len(term) < MIN_TERM_LENGTH:
         return RecipientSearch(groups=[], needs_term=True)
-    by_person = term_condition(term, include_email=include_email)
-    matches_term = term_condition(
-        term,
-        include_email=include_email,
-        or_word=lambda word: policy.cohort_condition(
-            sender=sender, site=site, word=word
-        ),
+    email_visible = (
+        policy.email_condition(sender=sender, site=site)
+        if include_email
+        else Q(pk__in=[])
     )
+
+    def by_email(word: str) -> Q:
+        return Q(email__icontains=word) & email_visible
+
+    def by_email_or_cohort(word: str) -> Q:
+        return by_email(word) | policy.cohort_condition(
+            sender=sender, site=site, word=word
+        )
+
+    by_person = term_condition(term, include_email=False, or_word=by_email)
+    matches_term = term_condition(term, include_email=False, or_word=by_email_or_cohort)
     found = candidates.filter(matches_term)
     order = ["first_name", "last_name", "pk"]
     if term:
@@ -640,4 +655,11 @@ def search_recipients(
     groups = policy.group_recipients(
         sender=sender, site=site, recipients=matches, scope=scope, term=term
     )
-    return RecipientSearch(groups=groups, truncated=truncated)
+    email_pks: frozenset[int] = frozenset()
+    if include_email:
+        email_pks = frozenset(
+            candidates.filter(
+                email_visible, pk__in=[user.pk for user in matches]
+            ).values_list("pk", flat=True)
+        )
+    return RecipientSearch(groups=groups, truncated=truncated, email_pks=email_pks)

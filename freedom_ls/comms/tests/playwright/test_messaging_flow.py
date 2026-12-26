@@ -7,6 +7,7 @@ composer's script, scroll position and the layout at each viewport.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import cast
 
@@ -388,6 +389,9 @@ def _check_selecting_a_person_opens_an_empty_conversation(page: Page) -> None:
     ).to_have_count(0)
     dialog.get_by_role("link", name="Ana Smith").click()
 
+    expect(page, "selection: search in the address").to_have_url(
+        re.compile(r"/messages/new/\?recipient=\d+$")
+    )
     row = page.get_by_label("Conversations").get_by_role("link", name="Ana Smith")
     expect(row, "selection: row not selected").to_have_attribute("aria-current", "true")
     send = page.get_by_role("button", name="Send")
@@ -429,6 +433,13 @@ def _check_their_first_message_lands_beside_the_draft(
     page.wait_for_url(f"**/messages/{conversation.pk}/")
     expect(log.get_by_text("Are you there?"), "sent: theirs missing").to_be_visible()
     expect(log.get_by_text("Hello Ana"), "sent: own missing").to_be_visible()
+
+    # Once the message is sent, "New message" starts from an empty search.
+    _new_message_button(page).click()
+    expect(
+        _new_message_dialog(page).get_by_label("To"), "sent: old search kept"
+    ).to_have_value("")
+    page.keyboard.press("Escape")
 
 
 def test_a_learner_starts_new_messages_from_the_dialog(
@@ -487,6 +498,10 @@ def _sent_bodies(conversation: Conversation) -> list[str]:
         .order_by("created_at")
         .values_list("body", flat=True)
     )
+
+
+def _answer_with(status: int) -> Callable[[Route], None]:
+    return lambda route: route.fulfill(status=status)
 
 
 def test_thread_composer_flow(
@@ -566,17 +581,23 @@ def test_thread_composer_flow(
         "client key was not rotated after the retry"
     )
 
-    # A 404 for a send leaves the page as it is: a reload would lose the
-    # typed message. The send after it shows the document is still the same.
+    # A server error and a 404 for a send say why, and leave the page as it is:
+    # a reload would lose the typed message. The send after them shows the
+    # document is still the same.
     page.evaluate("window.sameDocument = true")
-    page.route("**/messages/*/send/", lambda route: route.fulfill(status=404))
+    error = page.locator("#composer").get_by_test_id("request-error")
     box.fill("Kept through a 404")
-    with page.expect_response("**/messages/*/send/"):
+    for status, variant in ((500, "server"), (404, "missing")):
+        page.route("**/messages/*/send/", _answer_with(status))
         send.click()
+        expect(error.filter(visible=True), f"{status} send: no line").to_have_attribute(
+            "data-variant", variant
+        )
+        page.unroute("**/messages/*/send/")
     expect(send).to_be_enabled()
     expect(box, "404 send: typed message lost").to_have_value("Kept through a 404")
-    page.unroute("**/messages/*/send/")
     send.click()
+    expect(error.filter(visible=True), "next send: line stayed").to_have_count(0)
     expect(page.locator("#thread-log").get_by_text("Kept through a 404")).to_have_count(
         1
     )
