@@ -16,7 +16,10 @@ Standard fields land in standard places via the shared skeleton and partials:
   deadline       -> footer slot, the card's last line, below the progress bar
                     (course_footer_line.html: access ended, else missed deadline, else
                     next deadline, then "Access ends"), an icon and text
-  details        -> course_details_link.html, right of the deadline on that line
+  controls       -> right of the deadline on that line: "Details"
+                    (course_details_link.html), then the button into the course,
+                    "Start" or "Continue" (course.button_action), which opens what
+                    the title link opens
 
 Title-link target by status:
   complete                 -> course_finish
@@ -33,7 +36,8 @@ Required context: course (listing_status, slug, accent_slot_key, icon,
 icon_fallback, title, progress_percentage, next_up_url, next_up_title,
 missed_deadline, next_deadline, access_ends_at, access_ended_at, paused_at,
 planned_resume_on, access_badge,
-current_price, card_organisation), user and show_time_zone_to_learners.
+current_price, card_organisation, button_action), user and
+show_time_zone_to_learners.
 {% endcomment %}
 {% if course.access_ended_at or course.paused_at %}
     {% url 'learner_interface:course_detail' course_slug=course.slug as title_url %}
@@ -86,7 +90,7 @@ current_price, card_organisation), user and show_time_zone_to_learners.
                                        label="Progress for {{ course.title }}"
                                        label_class="text-sm font-medium tabular-nums" />
             {% endif %}
-            {% include "learner_interface/partials/course_footer_line.html" %}
+            {% include "learner_interface/partials/course_footer_line.html" with button_url=title_url %}
         </div>
     </c-slot>
 </c-course-card-shell>

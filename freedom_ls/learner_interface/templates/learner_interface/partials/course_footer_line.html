@@ -2,16 +2,20 @@
 {% comment %}
 The bottom line of a course card or row, below the progress bar. At the left, the first of:
 access ended, the earliest missed deadline, the next deadline. "Access ends" sits under it, as
-the same stacked label. At
-the right, the Details link. Each is a stacked <c-deadline-label>, never a chip. When the deadline has
-under 10rem beside it, the link drops to its own line, still at the right.
+the same stacked label. Each is a stacked <c-deadline-label>, never a chip.
 
-Required context: course (access_ended_at, access_ends_at, missed_deadline, next_deadline, slug,
-title) and show_time_zone_to_learners. A course the view did not annotate lacks the deadline
-attributes, which {% if %} tolerates.
+At the right, the controls: the Details link, then the button into the course where
+course.button_action names one. They stay together, and when the deadline has under 10rem beside
+them they drop to their own line, still at the right. With nothing dated the deadline block is
+hidden, so no empty line sits above the controls.
+
+Required context: course (access_ended_at, access_ends_at, missed_deadline, next_deadline,
+button_action, slug, title), button_url (where the button goes) and show_time_zone_to_learners. A
+course the view did not annotate lacks the deadline and button attributes, which {% if %}
+tolerates.
 {% endcomment %}
 <div class="flex flex-wrap items-center justify-between gap-2 mt-auto" data-testid="course-footer-line">
-    <div class="min-w-0 flex-1 basis-40 space-y-2" data-testid="course-deadline-line">
+    <div class="min-w-0 flex-1 basis-40 space-y-2 [&:not(:has(*))]:hidden" data-testid="course-deadline-line">
         {% if course.access_ended_at %}
             <div data-testid="course-status-access_ended">
                 <c-deadline-label tier="ACCESS_ENDED" layout="stacked"><span class="whitespace-nowrap">{% local_time course.access_ended_at format="short" %}</span></c-deadline-label>
@@ -24,7 +28,13 @@ attributes, which {% if %} tolerates.
         {% endif %}
         {% include "learner_interface/partials/deadline_labels.html#access-ends-line" %}
     </div>
-    <div class="ml-auto shrink-0">
+    <div class="ml-auto flex shrink-0 items-center gap-2" data-testid="course-controls">
         {% include "learner_interface/partials/course_details_link.html" %}
+        {% if course.button_action %}
+            <c-button href="{{ button_url }}" size="small" class="relative z-10 min-w-24 whitespace-nowrap"
+                      data-testid="course-primary-button" data-action="{{ course.button_action }}">
+                {% if course.button_action == "start" %}Start{% else %}Continue{% endif %}<span class="sr-only"> for {{ course.title }}</span>
+            </c-button>
+        {% endif %}
     </div>
 </div>

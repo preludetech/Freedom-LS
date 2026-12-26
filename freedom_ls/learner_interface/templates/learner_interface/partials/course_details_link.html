@@ -13,7 +13,8 @@ Repeated identical links need distinct accessible names, so the visually
 hidden suffix carries the course title.
 
 Context: course (needs course.slug, course.title). Placement/alignment is the caller's job:
-cards and rows both wrap this on its own right-aligned footer line.
+cards and rows both put it in the right-aligned controls of their footer line, before the button
+into the course.
 {% endcomment %}
 <c-button href="{% url 'learner_interface:course_detail' course_slug=course.slug %}"
           variant="link"

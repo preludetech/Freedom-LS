@@ -112,6 +112,30 @@ def test_all_courses_registered_unstarted_row_shows_zero_progress_and_a_details_
 
 
 @pytest.mark.django_db
+def test_all_courses_offers_a_button_only_on_the_course_the_learner_has_started(
+    mock_site_context, logged_in_client
+):
+    user = UserFactory()
+    started = CourseFactory(title="Course A", slug="course-a")
+    started.items.create(child=TopicFactory(), order=0)
+    CourseFactory(title="Course B", slug="course-b")
+    course_progress_record(started, user, progress_percentage=40)
+
+    response = logged_in_client(user).get(reverse("learner_interface:courses"))
+
+    page = lxml.html.fromstring(response.content.decode())
+    [button] = page.cssselect('[data-testid="course-primary-button"]')
+    [row] = button.xpath("ancestor::article")
+    [title_link] = row.cssselect("h3 a")
+    assert button.get("data-action") == "continue"
+    assert button.get("href") == title_link.get("href")
+    assert button.get("href") == reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": started.slug, "index": 1},
+    )
+
+
+@pytest.mark.django_db
 def test_all_courses_lists_unregistered_courses_in_title_order_linking_to_their_detail_pages(
     mock_site_context, courses, logged_in_client
 ):
@@ -1580,6 +1604,7 @@ def test_all_courses_row_says_access_ended_and_links_to_the_detail_page(
     assert f'href="{detail}"' in html
     assert f'href="{home}"' not in html
     assert not _listed(response, course).next_up_title
+    assert 'data-testid="course-primary-button"' not in html
 
 
 def _paused_all_courses_page(
@@ -1617,6 +1642,7 @@ def test_all_courses_row_says_paused_until_the_planned_resume(
     status = _paused_status_text(response)
     assert "12 Dec" in status
     assert "2026" not in status
+    assert 'data-testid="course-primary-button"' not in response.content.decode()
 
 
 @pytest.mark.django_db

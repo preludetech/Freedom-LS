@@ -186,6 +186,7 @@ def test_dashboard_completed_course_moves_to_learning_history(
     assert 'id="learning-history"' in body
     assert 'data-testid="in-progress-empty-no-registrations"' not in body
     assert 'data-testid="in-progress-empty-with-history"' in body
+    assert 'data-testid="course-primary-button"' not in body
 
 
 @pytest.mark.django_db
@@ -1560,12 +1561,15 @@ def test_an_upcoming_deadline_is_named_in_a_footer_line_that_ends_the_card(
     card_html = lxml.html.tostring(card, encoding="unicode")
     progress = card_html.index("Progress for")
     deadline = card_html.index('data-testid="course-deadline-line"')
-    details = card_html.index("Details<span")
-    assert progress < deadline < details
+    controls_start = card_html.index('data-testid="course-controls"')
+    assert progress < deadline < controls_start
     [footer] = card.cssselect('[data-testid="course-footer-line"]')
-    deadline_line, link_block = footer.getchildren()
-    assert deadline_line.get("data-testid") == "course-deadline-line"
-    assert _node_text(link_block).startswith("Details")
+    [controls] = footer.cssselect('[data-testid="course-controls"]')
+    details, button = controls.cssselect("a")
+    assert details.get("href") == reverse(
+        "learner_interface:course_detail", args=[course.slug]
+    )
+    assert button.get("data-testid") == "course-primary-button"
     elements = list(card.iter())
     after_footer = elements[elements.index(footer) + 1 :]
     assert all(footer in element.iterancestors() for element in after_footer)
@@ -1628,6 +1632,7 @@ def test_card_shows_no_deadline_line_when_content_access_is_withheld(deadline_ca
     assert getattr(card, "missed_deadline", None) is None
     assert getattr(card, "next_deadline", None) is None
     assert not any(_deadline_line_texts(response.content.decode()))
+    assert 'data-testid="course-primary-button"' not in response.content.decode()
 
 
 @pytest.mark.django_db
@@ -1658,6 +1663,27 @@ def test_card_shows_a_learner_registered_today_a_fixed_past_date_missed(
     card = _card_context(client)
     assert card.missed_deadline.title == "First Topic"
     assert card.missed_deadline.deadline_tier == "MISSED"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("progress_percentage", "action"), [(0, "start"), (40, "continue")]
+)
+def test_in_progress_card_and_row_offer_a_button_to_where_the_title_leads(
+    deadline_card, progress_percentage, action
+):
+    _course, _topics, _user, record, client = deadline_card
+    record.progress_percentage = progress_percentage
+    record.save()
+
+    html = _dashboard_html(client)
+
+    [row] = lxml.html.fromstring(f"<div>{_row_lists(html)}</div>").cssselect("article")
+    for article in (_first_card(html), row):
+        [title_link] = article.cssselect("h3 a")
+        [button] = article.cssselect('[data-testid="course-primary-button"]')
+        assert button.get("data-action") == action
+        assert button.get("href") == title_link.get("href")
 
 
 def _node_text(node: lxml.html.HtmlElement) -> str:
@@ -2184,6 +2210,7 @@ def test_card_and_row_say_access_ended_and_link_to_the_detail_page(access_ending
     assert 'data-tier="MISSED"' not in card
     assert 'data-testid="course-status-access_ended"' in _row_lists(html)
     assert _tiers(_line(html)) == ["ACCESS_ENDED"]
+    assert 'data-testid="course-primary-button"' not in html
 
 
 @pytest.mark.django_db
@@ -2253,6 +2280,7 @@ def test_paused_card_and_row_say_paused_until_the_planned_resume(paused_card):
     rows = _row_lists(html)
     assert 'data-testid="course-status-paused"' in rows
     assert 'data-testid="deadline-label"' not in rows
+    assert 'data-testid="course-primary-button"' not in html
 
 
 @pytest.mark.django_db

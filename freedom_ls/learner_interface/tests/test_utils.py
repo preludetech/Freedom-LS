@@ -1,5 +1,6 @@
 """Tests for course helper functions in learner_interface.utils."""
 
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import cast
 from zoneinfo import ZoneInfo
@@ -29,6 +30,7 @@ from freedom_ls.content_engine.models import (
     Topic,
 )
 from freedom_ls.content_engine.tests.helpers import collection_item_for
+from freedom_ls.course_access.backends import CourseAccessDecision
 from freedom_ls.deadlines.models import AfterAccessEnded, DeadlineKind
 from freedom_ls.deadlines.policy import ResolvedDeadlinePolicy
 from freedom_ls.deadlines.resolver import (
@@ -55,9 +57,11 @@ from freedom_ls.learner_interface.utils import (
     PAUSED,
     READY,
     CardDeadline,
+    CourseListingStatus,
     DeadlineTier,
     OutlineMode,
     card_deadline_line,
+    course_button_action,
     course_reference_topics,
     current_entry,
     deadline_tier,
@@ -1427,3 +1431,48 @@ def test_mark_current_started_equals_a_rebuild_after_the_visit(
     )
 
     assert mark_current_started(rows) == rebuilt
+
+
+_OPEN_DECISION = CourseAccessDecision(
+    cta_label=None, cta_url=None, can_self_register=False, can_access_content=True
+)
+_AN_INSTANT = datetime(2026, 3, 31, 10, 0, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("status", "decision", "expected"),
+    [
+        (CourseListingStatus.REGISTERED, _OPEN_DECISION, "start"),
+        (CourseListingStatus.IN_PROGRESS, _OPEN_DECISION, "continue"),
+        (CourseListingStatus.COMPLETE, _OPEN_DECISION, ""),
+        (CourseListingStatus.COMING_SOON, _OPEN_DECISION, ""),
+        (
+            CourseListingStatus.IN_PROGRESS,
+            replace(_OPEN_DECISION, paused_at=_AN_INSTANT),
+            "",
+        ),
+        (
+            CourseListingStatus.IN_PROGRESS,
+            replace(_OPEN_DECISION, access_ended_at=_AN_INSTANT),
+            "",
+        ),
+        (
+            CourseListingStatus.IN_PROGRESS,
+            replace(_OPEN_DECISION, can_access_content=False),
+            "",
+        ),
+    ],
+    ids=[
+        "registered",
+        "in_progress",
+        "complete",
+        "coming_soon",
+        "paused",
+        "access_ended",
+        "content_withheld",
+    ],
+)
+def test_course_button_action(
+    status: CourseListingStatus, decision: CourseAccessDecision, expected: str
+) -> None:
+    assert course_button_action(status, decision) == expected

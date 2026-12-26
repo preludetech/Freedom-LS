@@ -11,8 +11,10 @@ Standard fields land in standard places:
                     "Not registered" status: an unregistered row has no eyebrow.
                     "Access ended" is the exception: it sits bottom-left on the
                     footer line (course_footer_line.html) as an icon and text
-  details        -> course_details_link.html, right of the deadline on the footer
-                    line (bottom-right of the row, below everything)
+  controls       -> right of the deadline on the footer line (bottom-right of the
+                    row, below everything): "Details" (course_details_link.html),
+                    then the button into the course, "Start" or "Continue"
+                    (course.button_action), which opens what the title link opens
   title + link   -> stretched title link (card_title_link.html)
   price          -> eyebrow right, as a muted chip
   organisation   -> eyebrow, left, with the difficulty
@@ -23,7 +25,8 @@ Standard fields land in standard places:
   deadline       -> the footer line, the row's last line, under a divider
                     (course_footer_line.html: access ended, else missed deadline, else
                     next deadline, then "Access ends"), an icon and text; the
-                    all-courses page passes no deadlines, so only Details shows there
+                    all-courses page passes no deadlines, so only the controls show
+                    there
 
 Title-link target by status:
   complete                 -> course_finish
@@ -42,8 +45,8 @@ Required context: course (listing_status, slug, accent_slot_key, icon,
 icon_fallback, title, progress_percentage, next_up_url, next_up_title,
 missed_deadline, next_deadline, access_ends_at, access_ended_at, paused_at,
 planned_resume_on, access_badge, current_price,
-card_organisation), user and
-show_time_zone_to_learners.
+card_organisation, button_action),
+user and show_time_zone_to_learners.
 {% endcomment %}
 {% if course.access_ended_at or course.paused_at %}
     {% url 'learner_interface:course_detail' course_slug=course.slug as title_url %}
@@ -93,9 +96,9 @@ show_time_zone_to_learners.
                                    label_class="text-xs font-medium tabular-nums text-muted" />
         {% endif %}
         {% comment %}The deadline is the row's last line, under a divider below the progress bar.
-        A row with nothing dated keeps Details on its own line with no divider.{% endcomment %}
+        A row with nothing dated keeps the controls on their own line with no divider.{% endcomment %}
         <div class="{% if course.access_ended_at or course.missed_deadline or course.next_deadline or course.access_ends_at %}mt-3 border-t border-border pt-3{% endif %}">
-            {% include "learner_interface/partials/course_footer_line.html" %}
+            {% include "learner_interface/partials/course_footer_line.html" with button_url=title_url %}
         </div>
     </c-slot>
 </c-course-row-shell>

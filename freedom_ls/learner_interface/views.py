@@ -232,6 +232,7 @@ from .utils import (
     OutlineMode,
     Unresolved,
     card_deadline_line,
+    course_button_action,
     course_reference_topics,
     current_entry,
     current_entry_status,
@@ -404,7 +405,8 @@ def _stamp_single_organisation(course: Course) -> None:
 def _annotate_registered_courses(
     courses: list[Course], user, backend: CourseAccessBackend
 ) -> None:
-    """Stamp registration status, listing status, the next-up item and the deadline line.
+    """Stamp registration and listing status, the card's button, the next-up item and
+    the deadline line.
 
     ``get_current_courses`` already excludes completed courses and stamps
     ``progress_percentage``, so the listing status here is only ever registered
@@ -424,20 +426,20 @@ def _annotate_registered_courses(
     policies_by_record = get_deadline_policy().resolve_for(open_records)
     for course in courses:
         setattr(course, "is_registered", True)  # noqa: B010
-        setattr(  # noqa: B010
-            course,
-            "listing_status",
-            derive_listing_status(
-                is_registered=True,
-                is_coming_soon=course.visibility == CourseVisibility.COMING_SOON,
-                is_complete=False,
-                progress_percentage=getattr(course, "progress_percentage", 0),
-            ),
+        status = derive_listing_status(
+            is_registered=True,
+            is_coming_soon=course.visibility == CourseVisibility.COMING_SOON,
+            is_complete=False,
+            progress_percentage=getattr(course, "progress_percentage", 0),
         )
+        setattr(course, "listing_status", status)  # noqa: B010
         # Pass can_access_content from the backend decision so a future
         # backend (e.g. subscription-gated) could revoke access without a
         # separate check.
         course_decision = decisions[course.pk]
+        setattr(  # noqa: B010
+            course, "button_action", course_button_action(status, course_decision)
+        )
         setattr(course, "access_ended_at", course_decision.access_ended_at)  # noqa: B010
         setattr(course, "paused_at", course_decision.paused_at)  # noqa: B010
         setattr(  # noqa: B010
@@ -959,6 +961,9 @@ def all_courses(request: HttpRequest) -> HttpResponse:
         _stamp_single_organisation(course)
         if entry.status in in_player:
             decision = decisions[course.pk]
+            setattr(  # noqa: B010
+                course, "button_action", course_button_action(entry.status, decision)
+            )
             setattr(course, "access_ended_at", decision.access_ended_at)  # noqa: B010
             setattr(course, "paused_at", decision.paused_at)  # noqa: B010
             setattr(course, "planned_resume_on", decision.planned_resume_on)  # noqa: B010

@@ -1215,6 +1215,56 @@ def _assert_courses_show_as_cards_from_lg(page: Page, dashboard_url: str) -> Non
             _assert_deadline_line_ends_the_card(page)
 
 
+def _assert_a_learner_continues_a_course_from_the_dashboard(
+    page: Page, live_server: LiveServer, dashboard_url: str, user: User
+) -> None:
+    """The button keeps one width for "Start" and "Continue", so "Details" lines
+    up from row to row, and a course with nothing dated leaves no empty line
+    above its controls."""
+    course = CourseFactory(title="Carried On Course", slug="carried-on-course")
+    done = TopicFactory(title="Done Topic", slug="done-topic")
+    waiting = TopicFactory(title="Waiting Topic", slug="waiting-topic")
+    for order, topic in enumerate((done, waiting)):
+        ContentCollectionItemFactory(
+            collection_object=course, child_object=topic, order=order
+        )
+    LearnerCourseRegistrationFactory(learner__user=user, course=course, is_active=True)
+    topic_completion(course, user, done, complete_time=timezone.now())
+    course_progress_record(course, user, progress_percentage=50)
+    next_item_url = _item_url(live_server, course, 2)
+
+    for viewport, layout in (
+        ({"width": 1920, "height": 1080}, "section-card-grid"),
+        ({"width": 375, "height": 812}, "section-row-list"),
+    ):
+        step = f"continue a course at {viewport['width']}px"
+        page.set_viewport_size(viewport)
+        page.goto(dashboard_url)
+        courses = page.locator("#current-courses").get_by_test_id(layout)
+        article = courses.locator("article", has_text="Carried On Course")
+        button = article.get_by_test_id("course-primary-button")
+        start = courses.locator("article", has_text="Dated Course").get_by_test_id(
+            "course-primary-button"
+        )
+        expect(button, step).to_be_visible()
+        expect(button, step).to_have_attribute("data-action", "continue")
+        expect(start, step).to_have_attribute("data-action", "start")
+        assert_no_horizontal_overflow(page)
+
+        # Both labels fit inside the minimum width, so neither stretches its button.
+        min_width = float(_computed(button, "minWidth").removesuffix("px"))
+        widths = (_box(button)["width"], _box(start)["width"])
+        assert widths == (min_width, min_width), (step, widths, min_width)
+
+        footer = _box(article.get_by_test_id("course-footer-line"))
+        controls = _box(article.get_by_test_id("course-controls"))
+        assert abs(controls["y"] - footer["y"]) <= 1, (step, footer, controls)
+        assert abs(controls["height"] - footer["height"]) <= 1, (step, footer, controls)
+
+        button.click()
+        expect(page, step).to_have_url(next_item_url)
+
+
 def _assert_an_application_row_title_is_as_heavy_as_a_course_row_title(
     page: Page, dashboard_url: str, user: User
 ) -> None:
@@ -1406,6 +1456,7 @@ def test_learner_browses_courses_from_the_dashboard(
     """A learner finds courses on the dashboard and comes back to it.
 
     - Available courses page as rows on phones and tablets, and show as cards from lg.
+    - A started course opens at its next item from its button, on desktop and phone.
     - Back on a course page returns to where the learner came from.
     - A results page with no outline takes no desktop column.
     - Where course_applications is installed, application rows and links read
@@ -1418,6 +1469,9 @@ def test_learner_browses_courses_from_the_dashboard(
     # Runs before any other course is added: more courses change the paging.
     _assert_available_courses_page_as_rows_below_lg(page, dashboard_url)
     _assert_courses_show_as_cards_from_lg(page, dashboard_url)
+    _assert_a_learner_continues_a_course_from_the_dashboard(
+        page, live_server, dashboard_url, logged_in_user
+    )
     if course_applications_installed:
         _assert_an_application_row_title_is_as_heavy_as_a_course_row_title(
             page, dashboard_url, logged_in_user

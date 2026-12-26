@@ -55,7 +55,7 @@ if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractBaseUser, AnonymousUser
 
     from freedom_ls.accounts.models import User
-    from freedom_ls.course_access.backends import AccessBadge
+    from freedom_ls.course_access.backends import AccessBadge, CourseAccessDecision
     from freedom_ls.organisations.models import Organisation
 
     type RequestUser = User | AnonymousUser | AbstractBaseUser
@@ -203,6 +203,23 @@ def derive_listing_status(
     if progress_percentage > 0:
         return CourseListingStatus.IN_PROGRESS
     return CourseListingStatus.REGISTERED
+
+
+def course_button_action(
+    status: CourseListingStatus, decision: CourseAccessDecision
+) -> str:
+    """What a card's button into the course does: "start", "continue", or "" for no
+    button. A paused course, ended access and withheld content have nothing to open."""
+    if (
+        decision.paused_at
+        or decision.access_ended_at
+        or not decision.can_access_content
+    ):
+        return ""
+    return {
+        CourseListingStatus.REGISTERED: "start",
+        CourseListingStatus.IN_PROGRESS: "continue",
+    }.get(status, "")
 
 
 def stamp_course_access_badge(course: Course, *, badge: AccessBadge | None) -> None:
