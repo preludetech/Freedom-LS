@@ -11,6 +11,8 @@ what only a browser shows:
 - deactivating then reactivating through the native #app-modal re-renders
   the page in full, header badge and state button included, with no failing
   request along the way;
+- a dialog opened at its own address, as in a new tab, answers with the page
+  under it and leaves the site header, footer and page usable;
 - saving a rename, on a computer and on a phone, updates the heading and tab
   title, leaves no modal open and returns focus to Edit.
 """
@@ -127,6 +129,29 @@ def _assert_deactivate_then_reactivate_rerenders(page: Page) -> None:
     ).to_be_visible()
 
 
+def _assert_dialog_at_its_own_address_frees_the_page(page: Page) -> None:
+    """The server marks the page inert behind a dialog it renders open."""
+    modal = page.locator("#app-modal")
+    main = page.locator("#main-content")
+    page_url = page.url
+    for label, other in (("Deactivate", "Reactivate"), ("Reactivate", "Deactivate")):
+        address = main.get_by_role("link", name=label, exact=True).first.evaluate(
+            "(link) => link.href"
+        )
+        page.goto(address)
+        expect(modal, f"{label}: dialog not open at its address").to_be_visible()
+        modal.get_by_role("button", name=label, exact=True).click()
+
+        expect(modal, f"{label}: dialog still open").to_be_hidden()
+        expect(page, f"{label}: not on the page under the dialog").to_have_url(page_url)
+        expect(main.get_by_role("link", name=other, exact=True).first).to_be_visible()
+        for region in ("header.header", "footer[data-compact]", "#main-content"):
+            # An inert element cannot take focus.
+            link = page.locator(region).locator("a[href]:visible").first
+            link.focus()
+            expect(link, f"{label}: {region} still inert").to_be_focused()
+
+
 def _assert_rename_shows_without_a_reload(page: Page) -> None:
     """From the button beside the name, on a computer and on a phone."""
     modal = page.locator("#app-modal")
@@ -184,6 +209,7 @@ def test_cohort_settings_tab_flow(
 
     _assert_dialog_opens_and_closes_from_the_keyboard(page)
     _assert_deactivate_then_reactivate_rerenders(page)
+    _assert_dialog_at_its_own_address_frees_the_page(page)
     page.wait_for_load_state("networkidle")
     assert failed == [], "a request failed while deactivating or reactivating"
 

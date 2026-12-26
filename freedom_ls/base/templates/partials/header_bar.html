@@ -7,6 +7,9 @@ instead: the browser's top layer sits above every stacking context.
 .top-layer-popover undoes the popover defaults and fades the menu in and out.
 A browser without popovers shows and hides it by data-popover-open instead,
 inside the header's stacking context.
+
+data-shell-navigation lets the panel framework lift inert when a dialog the
+server rendered open is closed.
 {% endcomment %}
 <style>
     @layer components {
@@ -48,6 +51,7 @@ inside the header's stacking context.
     }
 </style>
 <header class="header"
+        data-shell-navigation
         {% if main.server_modal_html %}inert{% endif %}
         x-data="headerScroll"
         x-bind:data-scrolled="scrolled">
