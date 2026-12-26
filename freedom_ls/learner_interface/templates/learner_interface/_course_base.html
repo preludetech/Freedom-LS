@@ -218,8 +218,14 @@ would mean restructuring the grid, and would put the footer back inside
 {% comment %}
 Live region for player steps, and the hx-sync element of every player control. It sits outside #interface-main and #course-toc-region, so no
 boosted swap replaces it and the component on it outlives every step.
+
+The includes are shell/overlays.html without partials/navigation_feedback.html: a player step
+swaps #interface-main, which that feedback does not cover, so its markup would only add weight
+to every step.
 {% endcomment %}
 {% block overlays %}
-    {{ block.super }}
+    {% include "panel_framework/partials/quick_view_host.html" %}
+    {% include "panel_framework/partials/modal_host.html" %}
+    {% include "panel_framework/partials/announcer_host.html" %}
     <div id="player-status" x-data="playerSteps" x-on:htmx:before-request.document="markBusy" x-on:htmx:after-request.document="clearBusy" x-on:htmx:after-settle.document="focusMainAfterOutlineStep" role="status" aria-live="polite" class="sr-only"></div>
 {% endblock overlays %}
