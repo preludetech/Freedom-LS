@@ -610,6 +610,11 @@ def test_both_deadline_triggers_sit_in_the_table_actions_wrapper(
         f"{cohort_course.url(action)}?registration={cohort_course.registration.pk}"
         for action in ("edit_cohort_deadlines", EXTEND_ACTION)
     ]
+    # Voice control finds a button by the label it shows (WCAG 2.5.3).
+    assert all(
+        " ".join(trigger.text_content().split()) in trigger.get("aria-label")
+        for trigger in triggers
+    )
 
 
 def test_the_deadlines_cell_is_empty_without_view_deadlines(

@@ -17,7 +17,7 @@ Builds, on the named site, in ``Your Brand``:
   - ``hassan.idris@yourbrand.test``: one topic completed;
   - ``naomi.becker@yourbrand.test``: the course completed.
 
-Every learner registered ``REGISTERED_DAYS_AGO`` days ago.
+The cohort, and so every learner, registered ``REGISTERED_DAYS_AGO`` days ago.
 
 Every run wipes these learners' records (with their pauses, extensions, deadline overrides
 and completions), form sittings, registrations and memberships, and the cohort's deadlines,
@@ -49,7 +49,7 @@ from freedom_ls.deadlines.overrides import set_learner_deadline_override
 from freedom_ls.deadlines.queries import canonical_beneath
 from freedom_ls.deadlines.resolver import DeadlineValue
 from freedom_ls.form_engine.models import FormProgress
-from freedom_ls.learner_management.models import Learner
+from freedom_ls.learner_management.models import CohortCourseRegistration, Learner
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.signals import recalculate_progress_percentage
 from freedom_ls.qa_helpers.management.commands.qa_create_deadlines_seed import (
@@ -176,10 +176,18 @@ def _ensure_course(site: Site) -> Course:
 
 
 def _seed_progress(
-    site: Site, course: Course, records: dict[Person, CourseProgress], actor: User
+    site: Site,
+    registration: CohortCourseRegistration,
+    records: dict[Person, CourseProgress],
+    actor: User,
 ) -> None:
+    course = registration.course
     items = list(course.viewable_collection_items())
     registered_at = timezone.now() - timedelta(days=REGISTERED_DAYS_AGO)
+    # auto_now_add overwrites registered_at on insert, so write the column directly.
+    CohortCourseRegistration._base_manager.filter(pk=registration.pk).update(
+        registered_at=registered_at
+    )
     for record in records.values():
         _set_created_at(record, registered_at)
     for person, count in TOPICS_COMPLETED.items():
@@ -261,7 +269,7 @@ def command(site_name: str) -> None:
             learner.is_active = True
             learner.save()
         records[person] = _join(site, learner, registration)
-    _seed_progress(site, course, records, superuser)
+    _seed_progress(site, registration, records, superuser)
 
     base = f"/educator/organisations/{organisation.slug}"
     click.secho("\n--- Manual deadline changes ---", fg="cyan", bold=True)

@@ -32,6 +32,7 @@ from freedom_ls.qa_helpers.management.commands.qa_create_manual_deadline_changes
     DANIEL,
     ITEM_DUE_DAYS,
     LEARNERS,
+    LINDIWE,
     MARCO,
     NAOMI,
     TIME_LIMIT_DAYS,
@@ -74,6 +75,8 @@ def test_seed_builds_course_deadlines_and_learners(qa_site):
         == 2
     )
     assert _record(NAOMI.email).completed_time is not None
+    registration = CohortCourseRegistration._base_manager.get(cohort__name=COHORT_NAME)
+    assert registration.registered_at == _record(LINDIWE.email).created_at
     assert LearnerDeadlineOverride._base_manager.get().course_progress == _record(
         MARCO.email
     )
