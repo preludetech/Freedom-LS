@@ -1,12 +1,14 @@
 {% load comms_tags %}
 {% comment %}
 One inbox row: a single link to the thread, so the whole row is the target.
-The open thread's row carries aria-current.
+The open thread's row carries aria-current. Without a conversation the row
+stands for a selected person not yet written to: it links to their empty
+thread, is current, and has no message line, time or unread mark.
 {% endcomment %}
 <li>
-    <a href="{% url 'conversations:thread' conversation.pk %}"
+    <a href="{% if conversation %}{% url 'conversations:thread' conversation.pk %}{% else %}{% url 'conversations:start' %}?recipient={{ other.pk }}{% endif %}"
        {% if conversation.is_unread %}data-unread{% endif %}
-       {% if conversation.pk == current_pk %}aria-current="true"{% endif %}
+       {% if not conversation or conversation.pk == current_pk %}aria-current="true"{% endif %}
        class="flex min-h-12 items-center gap-3 rounded-md px-4 py-3 text-on-surface no-underline hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)] aria-[current]:bg-surface-2 aria-[current]:shadow-[inset_2px_0_0_var(--color-primary)] {% if conversation.is_unread %}bg-primary/5{% endif %}">
         {% include "comms/partials/participant_avatar.html" %}
         <span class="min-w-0 flex-1">

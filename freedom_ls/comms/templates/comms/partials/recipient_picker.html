@@ -48,7 +48,7 @@ reloading the page, so the line under the field can say what happened.
                     <ul class="m-0 mt-1 list-none space-y-1 p-0">
                         {% for user in group.users %}
                             <li>
-                                <a href="{{ choose_url }}?recipient={{ user.pk }}"
+                                <a href="{{ choose_url }}?recipient={{ user.pk }}{% if term %}&amp;q={{ term|urlencode }}{% endif %}"
                                    class="-mx-2 block min-h-6 rounded-md px-2 py-2 text-on-surface no-underline hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)]">
                                     <c-panel-avatar-chip name="{{ user.display_name }}"
                                                          user_id="{{ user.pk }}"

@@ -15,6 +15,7 @@ from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadReque
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils.http import urlencode
 from django.views.decorators.http import require_http_methods, require_POST
 
 from freedom_ls.accounts.models import User
@@ -48,6 +49,7 @@ from freedom_ls.comms.messaging import (
     unread_conversation_count,
 )
 from freedom_ls.comms.messaging_loader import get_messaging_policy
+from freedom_ls.comms.messaging_policy import MessagingDecision
 from freedom_ls.comms.models import Conversation, Message
 from freedom_ls.comms.views import messaging_view
 from freedom_ls.site_aware_models.models import get_cached_site
@@ -124,14 +126,25 @@ def inbox_state(rows: list[InboxRow]) -> str:
 
 
 def _inbox_context(
-    request: HttpRequest, current: Conversation | None = None
+    rows: list[InboxRow],
+    *,
+    current_pk: UUID | None = None,
+    recipient: User | None = None,
 ) -> dict[str, object]:
-    rows = inbox_rows(cast("User", request.user))
+    """What the conversation list needs. ``recipient`` is the person selected
+    with no conversation yet, who gets a row of their own."""
+    if recipient is not None:
+        # They may have written first: their conversation then takes the place
+        # of the row that stood for them.
+        started = next((row for row in rows if row.other == recipient), None)
+        if started is not None:
+            current_pk, recipient = started.conversation.pk, None
     return {
         "inbox_rows": rows,
         "inbox_state": inbox_state(rows),
         "inbox_poll_seconds": config.MESSAGE_INBOX_POLL_SECONDS,
-        "current_pk": current.pk if current is not None else None,
+        "current_pk": current_pk,
+        "selected_recipient": recipient,
     }
 
 
@@ -268,6 +281,9 @@ def thread_context(
         "closed_refusal": closed_note_refusal(decision.reason, other),
         **page,
         "thread_cursor": encode_cursor(shown[-1]) if shown else "",
+        "poll_url": reverse(
+            "conversations:thread_poll", kwargs={"pk": conversation.pk}
+        ),
         "thread_poll_seconds": config.MESSAGE_THREAD_POLL_SECONDS,
         "composer": composer_context(client_key=uuid4(), conversation=conversation),
         "page_size": config.MESSAGE_PAGE_SIZE,
@@ -276,11 +292,18 @@ def thread_context(
 
 
 def _page_context(
-    request: HttpRequest, current: Conversation | None = None
+    request: HttpRequest,
+    current: Conversation | None = None,
+    *,
+    recipient: User | None = None,
 ) -> dict[str, object]:
     """What every render of the messages page needs beyond the thread itself."""
     return {
-        **_inbox_context(request, current),
+        **_inbox_context(
+            inbox_rows(cast("User", request.user)),
+            current_pk=current.pk if current is not None else None,
+            recipient=recipient,
+        ),
         "has_recipients": request_has_recipients(request),
     }
 
@@ -330,7 +353,8 @@ def inbox(request: HttpRequest) -> HttpResponse:
 
     A history-restore request needs the full page.
     """
-    context = _page_context(request)
+    # A search typed before coming back here, which "New message" reopens with.
+    context = {**_page_context(request), "term": request.GET.get("q", "").strip()}
     if _is_fragment_request(request):
         return render(
             request, "comms/partials/conversation_list.html#conversation-list", context
@@ -357,23 +381,22 @@ def request_has_recipients(request: HttpRequest) -> bool:
 def partial_inbox_poll(request: HttpRequest) -> HttpResponse:
     """The refreshed conversation list, or 204 when no row changed.
 
-    The page sends the state token of the list it shows (``state``) and the pk
-    of the open thread (``current``), which keeps ``aria-current`` on that row.
-    A missing or stale token re-renders the list.
+    The page sends the state token of the list it shows (``state``), the pk of
+    the open thread (``current``), which keeps ``aria-current`` on that row, and
+    the pk of a person selected with no conversation yet (``recipient``), which
+    keeps their row. A missing or stale token re-renders the list.
     """
     viewer = cast("User", request.user)
+    rows = inbox_rows(viewer)
+    if request.GET.get("state") == inbox_state(rows):
+        return HttpResponse(status=204)
     try:
         current_pk = UUID(request.GET.get("current", ""))
     except ValueError:
         current_pk = None
-    current = (
-        inbox_for(viewer).filter(pk=current_pk).first()
-        if current_pk is not None
-        else None
+    context = _inbox_context(
+        rows, current_pk=current_pk, recipient=_listed_recipient(request, rows)
     )
-    context = _inbox_context(request, current)
-    if request.GET.get("state") == context["inbox_state"]:
-        return HttpResponse(status=204)
     context["has_recipients"] = request_has_recipients(request)
     body = render_to_string(
         "comms/partials/conversation_list.html#conversation-list", context, request
@@ -382,6 +405,23 @@ def partial_inbox_poll(request: HttpRequest) -> HttpResponse:
         "comms/partials/inbox_state.html", {**context, "oob": True}, request
     )
     return HttpResponse(body)
+
+
+def _listed_recipient(request: HttpRequest, rows: list[InboxRow]) -> User | None:
+    """The person the list poll's ``recipient`` names, or None.
+
+    Someone in one of the viewer's own rows is named whether or not the viewer
+    may still start a conversation with them. Anyone else is named only when
+    the sender is offered them.
+    """
+    try:
+        pk = int(request.GET.get("recipient", ""))
+    except ValueError:
+        return None
+    for row in rows:
+        if row.other is not None and row.other.pk == pk:
+            return row.other
+    return _offered_recipients(request).filter(pk=pk).first()
 
 
 def _quick_view_box_response(
@@ -522,21 +562,24 @@ def _send_response(
         recipient if conversation is None else other_participant(conversation, viewer)
     )
     alert = result.body_error or refusal_alert_copy(result.refusal, other)
+    composer = composer_context(
+        client_key=client_key,
+        draft=draft,
+        alert=alert,
+        conversation=conversation,
+        recipient=recipient,
+    )
     context = {
         "conversation": conversation,
         "other": other,
         "recipient": recipient,
-        "composer": composer_context(
-            client_key=client_key,
-            draft=draft,
-            alert=alert,
-            conversation=conversation,
-            recipient=recipient,
-        ),
+        "composer": composer,
     }
     if not is_htmx:
         if conversation is None:
-            return render(request, "comms/start.html", context, status=422)
+            return _selected_recipient_page(
+                request, cast("User", recipient), composer, status=422
+            )
         return render(
             request,
             "comms/thread.html",
@@ -641,6 +684,39 @@ def _new_message_dialog(request: HttpRequest) -> HttpResponse:
     )
 
 
+def _inbox_url(term: str) -> str:
+    """The messages page, carrying a typed search to its "New message" button."""
+    url = reverse("conversations:inbox")
+    return f"{url}?{urlencode({'q': term})}" if term else url
+
+
+def _selected_recipient_page(
+    request: HttpRequest,
+    recipient: User,
+    composer: dict[str, object],
+    *,
+    status: int = 200,
+) -> HttpResponse:
+    """The messages page with a person selected who has no conversation yet:
+    an empty thread with them, which nothing stores until a message is sent."""
+    term = request.GET.get("q", "").strip()
+    context = {
+        **_page_context(request, recipient=recipient),
+        **_header_context(request, recipient),
+        "recipient": recipient,
+        "other": recipient,
+        "decision": MessagingDecision.allow(),
+        "composer": composer,
+        "poll_url": f"{reverse('conversations:start_poll')}?recipient={recipient.pk}",
+        "thread_poll_seconds": config.MESSAGE_THREAD_POLL_SECONDS,
+        # On a phone the list and its button are hidden, so the back link
+        # takes the typed search to them.
+        "back_url": _inbox_url(term),
+        "term": term,
+    }
+    return render(request, "comms/thread.html", context, status=status)
+
+
 def _start_get(request: HttpRequest) -> HttpResponse:
     raw = request.GET.get("recipient")
     if raw is None:
@@ -651,12 +727,11 @@ def _start_get(request: HttpRequest) -> HttpResponse:
     if existing is not None:
         # One conversation per pair: choosing the person again opens it.
         return _open_thread_response(request, existing)
-    context = {
-        "recipient": recipient,
-        "other": recipient,
-        "composer": composer_context(client_key=uuid4(), recipient=recipient),
-    }
-    return render(request, "comms/start.html", context)
+    return _selected_recipient_page(
+        request,
+        recipient,
+        composer_context(client_key=uuid4(), recipient=recipient),
+    )
 
 
 def _start_post(request: HttpRequest) -> HttpResponse:
@@ -686,7 +761,7 @@ def _start_post(request: HttpRequest) -> HttpResponse:
 @messaging_view
 @require_http_methods(["GET", "POST"])
 def start(request: HttpRequest) -> HttpResponse:
-    """A new message: the recipient search, or a chosen person's composer."""
+    """A new message: the recipient search, or a chosen person's empty thread."""
     if request.method == "POST":
         return _start_post(request)
     return _start_get(request)
@@ -844,8 +919,9 @@ def _appended_entries(
     return body, True
 
 
-@messaging_view
-def partial_thread_poll(request: HttpRequest, pk: UUID) -> HttpResponse:
+def _thread_poll_response(
+    request: HttpRequest, conversation: Conversation
+) -> HttpResponse:
     """What changed in the thread since the page's cursor, or 204 for nothing.
 
     The page sends its newest cursor, whether its composer is the form
@@ -856,7 +932,6 @@ def partial_thread_poll(request: HttpRequest, pk: UUID) -> HttpResponse:
     the composer on screen, the other one is swapped in, unless a draft sits in
     the form: replacing it would throw the text away.
     """
-    conversation = participant_conversation(request, pk)
     raw_cursor = request.GET.get("after", "")
     cursor = decode_cursor(raw_cursor)
     if raw_cursor and cursor is None:
@@ -903,3 +978,28 @@ def partial_thread_poll(request: HttpRequest, pk: UUID) -> HttpResponse:
     if announce:
         response["HX-Trigger"] = CONVERSATION_CHANGED
     return response
+
+
+@messaging_view
+def partial_thread_poll(request: HttpRequest, pk: UUID) -> HttpResponse:
+    """The poll of an open thread."""
+    return _thread_poll_response(request, participant_conversation(request, pk))
+
+
+@messaging_view
+def partial_start_poll(request: HttpRequest) -> HttpResponse:
+    """The thread poll of a page opened before the pair had a conversation.
+
+    204 until there is one, the same for every pk, so the answer never says
+    whether a person exists.
+    """
+    other = User.objects.filter(pk=recipient_pk(request.GET.get("recipient"))).first()
+    site = cast("Site", get_cached_site(request))
+    conversation = (
+        conversation_between(cast("User", request.user), other, site)
+        if other is not None
+        else None
+    )
+    if conversation is None:
+        return HttpResponse(status=204)
+    return _thread_poll_response(request, conversation)
