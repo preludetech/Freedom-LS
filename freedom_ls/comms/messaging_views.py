@@ -608,17 +608,21 @@ def _picker_context(
 
     ``in_pane`` makes each result load the composer into the messages page's
     thread pane instead of navigating.
+
+    Only a sender who is messaging staff may search by email and see addresses.
     """
     site = cast("Site", get_cached_site(request))
+    sender = cast("User", request.user)
+    include_email = get_messaging_policy().is_messaging_staff(user=sender, site=site)
     return {
         "search": search_recipients(
-            sender=cast("User", request.user),
+            sender=sender,
             site=site,
             term=term,
-            include_email=False,
+            include_email=include_email,
         ),
         "term": term.strip(),
-        "include_email": False,
+        "include_email": include_email,
         "search_url": reverse("conversations:recipient_search"),
         "choose_url": reverse("conversations:start"),
         "in_pane": in_pane,
