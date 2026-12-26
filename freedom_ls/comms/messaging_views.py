@@ -636,7 +636,7 @@ def _new_message_dialog(request: HttpRequest) -> HttpResponse:
         request,
         "comms/thread.html",
         # The framework's modal host draws this open, and the site header and
-        # footer become inert behind it.
+        # the page's columns become inert behind it.
         {**_page_context(request), "main": {"server_modal_html": dialog}},
     )
 
