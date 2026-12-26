@@ -217,7 +217,7 @@ class TestCrossOrganisationIsolation:
         assert response.status_code == 404
 
     @pytest.mark.parametrize("name", ["learner_import", "learner_import_template"])
-    def test_the_learner_import_upload_page_is_scoped_to_the_slugs_organisation(
+    def test_the_learner_import_upload_page_is_a_404_for_an_unknown_organisation(
         self, isolation: SimpleNamespace, name: str
     ) -> None:
         response = isolation.client.get(
