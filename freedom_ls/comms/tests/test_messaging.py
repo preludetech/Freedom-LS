@@ -10,6 +10,7 @@ from typing import cast
 import pytest
 
 from django.db import connection
+from django.db.models import Q
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
@@ -90,6 +91,19 @@ def stored(result: SendResult) -> Message:
 def stored_conversation(result: SendResult) -> Conversation:
     assert result.conversation is not None
     return result.conversation
+
+
+class CohortStubPolicy(MessagingPolicy):
+    """Offers the people in `offered_pks`; the word "spring" reaches `member_pks`."""
+
+    offered_pks: list[int] = []
+    member_pks: list[int] = []
+
+    def recipients_for(self, *, sender, site):
+        return User.objects.filter(pk__in=self.offered_pks)
+
+    def cohort_condition(self, *, sender, site, word):
+        return Q(pk__in=self.member_pks if word == "spring" else [])
 
 
 @pytest.fixture
@@ -939,6 +953,82 @@ class TestSearchRecipients:
         )
 
         assert result.count == 0
+
+
+@pytest.mark.django_db
+class TestSearchRecipientsByCohort:
+    @pytest.fixture
+    def sender(self, mock_site_context):
+        return UserFactory()
+
+    @pytest.fixture
+    def offer(self, settings, monkeypatch):
+        """Set who the stub policy offers and who is in the "spring" cohort."""
+        settings.MESSAGING_POLICY = f"{__name__}.CohortStubPolicy"
+
+        def set_people(*, offered: list[User], members: list[User]) -> None:
+            monkeypatch.setattr(
+                CohortStubPolicy, "offered_pks", [user.pk for user in offered]
+            )
+            monkeypatch.setattr(
+                CohortStubPolicy, "member_pks", [user.pk for user in members]
+            )
+
+        return set_people
+
+    def search(self, sender, site, term):
+        return search_recipients(
+            sender=sender, site=site, term=term, include_email=False
+        )
+
+    def found(self, result) -> list[User]:
+        return [user for group in result.groups for user in group.users]
+
+    def test_two_words_may_match_across_a_name_and_a_cohort(
+        self, sender, offer, mock_site_context
+    ) -> None:
+        lara = UserFactory(first_name="Lara")
+        other_lara = UserFactory(first_name="Lara")
+        classmate = UserFactory(first_name="Milo")
+        offer(offered=[lara, other_lara, classmate], members=[lara, classmate])
+
+        result = self.search(sender, mock_site_context, "spring lara")
+
+        assert self.found(result) == [lara]
+
+    def test_the_limit_never_drops_a_name_match_for_a_cohort_member(
+        self, sender, offer, mock_site_context
+    ) -> None:
+        members = UserFactory.create_batch(20, first_name="Aaron")
+        named = UserFactory(first_name="Zed", last_name="Spring")
+        offer(offered=[*members, named], members=members)
+
+        result = self.search(sender, mock_site_context, "spring")
+
+        assert result.truncated
+        assert result.count == 20
+        assert self.found(result)[0] == named
+
+    def test_a_cohort_member_the_policy_does_not_offer_never_appears(
+        self, sender, offer, mock_site_context
+    ) -> None:
+        offered = UserFactory()
+        refused = UserFactory()
+        offer(offered=[offered], members=[offered, refused])
+
+        result = self.search(sender, mock_site_context, "spring")
+
+        assert self.found(result) == [offered]
+
+    def test_a_one_character_term_still_needs_more(
+        self, sender, offer, mock_site_context
+    ) -> None:
+        member = UserFactory()
+        offer(offered=[member], members=[member])
+
+        result = self.search(sender, mock_site_context, "s")
+
+        assert result.needs_term
 
 
 @pytest.mark.django_db
