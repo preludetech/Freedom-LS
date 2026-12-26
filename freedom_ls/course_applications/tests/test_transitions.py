@@ -71,11 +71,11 @@ def _pair_id(pair: tuple[str, str]) -> str:
     return f"{pair[0].removesuffix('_application')}-from-{pair[1]}"
 
 
+# Each thread's own connection has to see the other's commit.
 @pytest.mark.django_db(transaction=True)
 def test_withdraw_racing_withdraws_succeed_exactly_once(
     mock_site_context: Site,
 ) -> None:
-    """transaction=True so each thread's own connection sees the other's commit."""
     application = CourseApplicationFactory()
 
     outcomes = run_in_parallel_threads(

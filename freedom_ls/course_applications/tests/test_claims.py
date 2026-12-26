@@ -664,6 +664,7 @@ def test_a_held_closed_application_never_blocks_or_loses_to_an_active_claim(
     assert CourseApplication.objects.filter(pk=held.pk).exists()
 
 
+# Each thread has its own connection, and the second has to see the first's commit.
 @pytest.mark.django_db(transaction=True)
 def test_two_claims_for_one_address_and_course_at_once_leave_one_application(
     mock_site_context,
@@ -672,10 +673,7 @@ def test_two_claims_for_one_address_and_course_at_once_leave_one_application(
     confirmed at the same moment. Each transaction locks its own applicant,
     so the account's row is the lock both wait on: the second claim then
     finds what the first attached instead of failing on the unique
-    (site, user, course).
-
-    transaction=True, because each thread needs its own connection and the
-    second has to see the first's commit."""
+    (site, user, course)."""
     site = mock_site_context
     user = UserFactory(email="twice@example.com")
     EmailAddressFactory(user=user)
