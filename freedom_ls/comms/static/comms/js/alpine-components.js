@@ -299,20 +299,25 @@ document.addEventListener("alpine:init", () => {
     }));
 
     // A dialog the server rendered open is not modal: Esc, focus and the backdrop
-    // work only once showModal() has run.
+    // work only once showModal() has run. Closing it first has the framework's
+    // appModal free the header and footer and drop data-server-open, which it does
+    // on "close" only while that attribute is there.
     Alpine.data("openServerDialog", () => ({
         init() {
             this.$nextTick(() => {
                 const dialog = this.$root.querySelector("dialog[data-server-open]");
                 if (!dialog) return;
-                document
-                    .querySelectorAll("header[inert], footer[inert], [data-server-inert]")
-                    .forEach((el) => el.removeAttribute("inert"));
-                dialog.removeAttribute("open");
-                dialog.removeAttribute("data-server-open");
-                // The browser gives focus back to this button when the dialog closes.
-                document.getElementById("new-message-button")?.focus();
-                dialog.showModal();
+                const reopen = () => {
+                    // The page's own content is not part of the framework's shell.
+                    document
+                        .querySelector("[data-server-inert]")
+                        ?.removeAttribute("inert");
+                    // The browser gives focus back to this button when the dialog closes.
+                    document.getElementById("new-message-button")?.focus();
+                    dialog.showModal();
+                };
+                dialog.addEventListener("close", reopen, { once: true });
+                dialog.close();
             });
         },
     }));
@@ -378,105 +383,119 @@ document.addEventListener("alpine:init", () => {
     // Entries appended by a send or a poll follow the reader only when they
     // were already at the bottom or the entry is their own send; otherwise a
     // "New messages" button counts what arrived below.
-    Alpine.data("conversationThread", () => ({
-        // The log's scroll position just before earlier messages are
-        // prepended, or null when no prepend is in flight.
-        beforePrepend: null,
-        // The log's last entry just before an append, or undefined when no
-        // append is in flight (null is an empty log).
-        beforeAppend: undefined,
-        atBottom: true,
-        newCount: 0,
-        reduceMotion: false,
-        init() {
-            this.reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-            this.scrollToLatest();
-            if ("justRead" in this.$el.dataset) {
-                this.$dispatch("conversationChanged");
-            }
-        },
-        get hasNew() {
-            return this.newCount > 0;
-        },
-        onScroll() {
-            const log = this.$refs.log;
-            this.atBottom = log.scrollHeight - log.scrollTop - log.clientHeight <= 48;
-            if (this.atBottom) {
-                this.newCount = 0;
-            }
-        },
-        showNew() {
-            this.scrollToLatest(true);
-            this.newCount = 0;
-        },
-        // Only a swap triggered from the load-earlier control prepends; sends
-        // and polls append and should not move the reader.
-        rememberScroll(event) {
-            const log = this.$refs.log;
-            if (event.detail.target !== log) {
-                return;
-            }
-            if (!event.detail.requestConfig.elt.closest("[data-thread-older]")) {
-                this.beforeAppend = log.lastElementChild;
-                return;
-            }
-            this.beforePrepend = {
-                height: log.scrollHeight,
-                top: log.scrollTop,
-                logTop: log.getBoundingClientRect().top,
-            };
-        },
-        // Entries after the one that ended the log before the swap are new.
-        // Follow them when the reader was at the bottom or sent one; else
-        // count the others from the sender as unseen.
-        followAppended() {
-            if (this.beforeAppend === undefined) {
-                return;
-            }
-            const log = this.$refs.log;
-            let entry = this.beforeAppend
-                ? this.beforeAppend.nextElementSibling
-                : log.firstElementChild;
-            this.beforeAppend = undefined;
-            let own = false;
-            let incoming = 0;
-            for (; entry; entry = entry.nextElementSibling) {
-                if (entry.hasAttribute("data-own")) {
-                    own = true;
-                } else {
-                    incoming += 1;
+    //
+    // A line appearing under the message box takes height from the log. A reader
+    // at the bottom is kept there; one who has scrolled up is not moved.
+    Alpine.data("conversationThread", () => {
+        // A closure, not reactive state: Alpine must not proxy the observer.
+        let resizeObserver = null;
+        return {
+            // The log's scroll position just before earlier messages are
+            // prepended, or null when no prepend is in flight.
+            beforePrepend: null,
+            // The log's last entry just before an append, or undefined when no
+            // append is in flight (null is an empty log).
+            beforeAppend: undefined,
+            atBottom: true,
+            newCount: 0,
+            reduceMotion: false,
+            init() {
+                this.reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                this.scrollToLatest();
+                resizeObserver = new ResizeObserver(() => {
+                    if (this.atBottom) this.scrollToLatest();
+                });
+                resizeObserver.observe(this.$refs.log);
+                if ("justRead" in this.$el.dataset) {
+                    this.$dispatch("conversationChanged");
                 }
-            }
-            if (this.atBottom || own) {
+            },
+            destroy() {
+                resizeObserver.disconnect();
+            },
+            get hasNew() {
+                return this.newCount > 0;
+            },
+            onScroll() {
+                const log = this.$refs.log;
+                this.atBottom = log.scrollHeight - log.scrollTop - log.clientHeight <= 48;
+                if (this.atBottom) {
+                    this.newCount = 0;
+                }
+            },
+            showNew() {
                 this.scrollToLatest(true);
-            } else {
-                this.newCount += incoming;
-            }
-        },
-        // Prepended entries push the reader's place down by their height, so
-        // the scroll offset grows by the same amount to keep it still. The
-        // log's own top edge can move too, when the load-earlier control above
-        // it disappears on the last page, and the offset follows that as well.
-        keepScrollAfterPrepend() {
-            this.followAppended();
-            if (this.beforePrepend === null) {
-                return;
-            }
-            const log = this.$refs.log;
-            log.scrollTop =
-                this.beforePrepend.top +
-                (log.scrollHeight - this.beforePrepend.height) +
-                (log.getBoundingClientRect().top - this.beforePrepend.logTop);
-            this.beforePrepend = null;
-        },
-        // The first scroll on load is instant; later ones glide unless the
-        // reader asked for reduced motion.
-        scrollToLatest(animate = false) {
-            const log = this.$refs.log;
-            log.scrollTo({
-                top: log.scrollHeight,
-                behavior: animate && !this.reduceMotion ? "smooth" : "auto",
-            });
-        },
-    }));
+                this.newCount = 0;
+            },
+            // Only a swap triggered from the load-earlier control prepends; sends
+            // and polls append and should not move the reader.
+            rememberScroll(event) {
+                const log = this.$refs.log;
+                if (event.detail.target !== log) {
+                    return;
+                }
+                if (!event.detail.requestConfig.elt.closest("[data-thread-older]")) {
+                    this.beforeAppend = log.lastElementChild;
+                    return;
+                }
+                this.beforePrepend = {
+                    height: log.scrollHeight,
+                    top: log.scrollTop,
+                    logTop: log.getBoundingClientRect().top,
+                };
+            },
+            // Entries after the one that ended the log before the swap are new.
+            // Follow them when the reader was at the bottom or sent one; else
+            // count the others from the sender as unseen.
+            followAppended() {
+                if (this.beforeAppend === undefined) {
+                    return;
+                }
+                const log = this.$refs.log;
+                let entry = this.beforeAppend
+                    ? this.beforeAppend.nextElementSibling
+                    : log.firstElementChild;
+                this.beforeAppend = undefined;
+                let own = false;
+                let incoming = 0;
+                for (; entry; entry = entry.nextElementSibling) {
+                    if (entry.hasAttribute("data-own")) {
+                        own = true;
+                    } else {
+                        incoming += 1;
+                    }
+                }
+                if (this.atBottom || own) {
+                    this.scrollToLatest(true);
+                } else {
+                    this.newCount += incoming;
+                }
+            },
+            // Prepended entries push the reader's place down by their height, so
+            // the scroll offset grows by the same amount to keep it still. The
+            // log's own top edge can move too, when the load-earlier control above
+            // it disappears on the last page, and the offset follows that as well.
+            keepScrollAfterPrepend() {
+                this.followAppended();
+                if (this.beforePrepend === null) {
+                    return;
+                }
+                const log = this.$refs.log;
+                log.scrollTop =
+                    this.beforePrepend.top +
+                    (log.scrollHeight - this.beforePrepend.height) +
+                    (log.getBoundingClientRect().top - this.beforePrepend.logTop);
+                this.beforePrepend = null;
+            },
+            // The first scroll on load is instant; later ones glide unless the
+            // reader asked for reduced motion.
+            scrollToLatest(animate = false) {
+                const log = this.$refs.log;
+                log.scrollTo({
+                    top: log.scrollHeight,
+                    behavior: animate && !this.reduceMotion ? "smooth" : "auto",
+                });
+            },
+        };
+    });
 });

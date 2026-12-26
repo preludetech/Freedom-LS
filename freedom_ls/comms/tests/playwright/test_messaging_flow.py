@@ -278,6 +278,17 @@ def _check_the_messages_panel_leads_to_the_open_dialog(
     expect(dialog, "Esc: dialog still open").to_be_hidden()
     expect(_new_message_button(page), "Esc: focus not on the button").to_be_focused()
 
+    # The header takes input again, and nothing else of the page stays inert.
+    expect(
+        page.locator("[data-shell-navigation][inert], [data-server-inert][inert]"),
+        "Esc: part of the page still inert",
+    ).to_have_count(0)
+    page.locator("#messages-button").click()
+    panel = page.locator("#messages-panel")
+    expect(panel, "Esc: header button does nothing").to_be_visible()
+    page.keyboard.press("Escape")
+    expect(panel, "Esc: messages panel still open").to_be_hidden()
+
 
 def _check_a_first_message_from_the_dialog_on_a_phone(page: Page) -> None:
     """The caller is on the messages page with the dialog closed."""
@@ -718,6 +729,51 @@ def _check_the_csrf_callout_keeps_the_log_at_the_bottom(
     page.get_by_role("textbox").fill("")
 
 
+def _check_a_failed_send_keeps_the_readers_place(page: Page) -> None:
+    """The line saying a send failed takes height from the thread log. A reader at
+    the end stays there, and one who has scrolled up is not moved.
+
+    The caller is on the long thread's page.
+    """
+    log = page.locator("#thread-log")
+    failure = page.get_by_role("alert").filter(has_text="Not sent")
+    log.evaluate("el => { el.scrollTop = el.scrollHeight; }")
+    height_before = log.evaluate("el => el.clientHeight")
+
+    page.route("**/messages/*/send/", lambda route: route.abort())
+    page.get_by_role("textbox").fill("Never arrives")
+    page.get_by_role("button", name="Send").click()
+    expect(failure, "failed send: no line").to_be_visible()
+    assert log.evaluate("el => el.clientHeight") < height_before, (
+        "failed send: the line took no height from the log"
+    )
+    page.wait_for_function(
+        "() => { const el = document.querySelector('#thread-log');"
+        " return el.scrollHeight - el.clientHeight - el.scrollTop < 2; }"
+    )
+
+    # The next request takes the line away, and its failure brings it back.
+    page.unroute("**/messages/*/send/")
+    held: list[Route] = []
+    page.route("**/messages/*/send/", lambda route: held.append(route))
+    with page.expect_request("**/messages/*/send/"):
+        page.get_by_role("button", name="Send").click()
+    expect(failure, "next send: line stayed").to_be_hidden()
+    log.evaluate("el => { el.scrollTop = 200; }")
+    held[0].abort()
+    expect(failure, "second failed send: no line").to_be_visible()
+    # Two frames: anything that follows the log's new height has run by then.
+    page.evaluate(
+        "() => new Promise(done =>"
+        " requestAnimationFrame(() => requestAnimationFrame(done)))"
+    )
+    assert log.evaluate("el => el.scrollTop") == 200, (
+        "failed send: moved a reader who had scrolled up"
+    )
+    page.unroute("**/messages/*/send/")
+    page.get_by_role("textbox").fill("")
+
+
 def _check_the_composer_stays_in_the_viewport(page: Page, thread_url: str) -> None:
     """The site footer and page spacing were once stacked on top of a
     viewport-tall pane, so the document scrolled and pushed the composer below
@@ -769,5 +825,6 @@ def test_a_long_thread_loads_earlier_messages_and_keeps_the_composer_in_view(
     page.goto(thread_url)
 
     _check_loading_earlier_messages_keeps_the_readers_place(page)
+    _check_a_failed_send_keeps_the_readers_place(page)
     _check_the_csrf_callout_keeps_the_log_at_the_bottom(page, thread_url)
     _check_the_composer_stays_in_the_viewport(page, thread_url)
