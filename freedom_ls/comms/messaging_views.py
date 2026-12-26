@@ -313,18 +313,25 @@ def thread(request: HttpRequest, pk: UUID) -> HttpResponse:
     return render(request, "comms/thread.html", context)
 
 
+def _is_fragment_request(request: HttpRequest) -> bool:
+    """Whether htmx wants a piece of the page rather than the whole of it.
+
+    A history-restore request comes from htmx and needs the full page.
+    """
+    return (
+        request.headers.get("HX-Request") == "true"
+        and request.headers.get("HX-History-Restore-Request") != "true"
+    )
+
+
 @messaging_view
 def inbox(request: HttpRequest) -> HttpResponse:
     """The messages page with no conversation selected, or the list alone for htmx.
 
     A history-restore request needs the full page.
     """
-    is_fragment = (
-        request.headers.get("HX-Request") == "true"
-        and request.headers.get("HX-History-Restore-Request") != "true"
-    )
     context = _page_context(request)
-    if is_fragment:
+    if _is_fragment_request(request):
         return render(
             request, "comms/partials/conversation_list.html#conversation-list", context
         )
@@ -438,17 +445,6 @@ def unreachable_recipient_response(request: HttpRequest) -> HttpResponse:
     response["HX-Retarget"] = "#composer-error"
     response["HX-Reswap"] = "outerHTML"
     return response
-
-
-THREAD_PANE_ID = "thread-pane"
-
-
-def _targets_thread_pane(request: HttpRequest) -> bool:
-    """Whether htmx asked on behalf of the messages page's thread pane."""
-    return (
-        request.headers.get("HX-Request") == "true"
-        and request.headers.get("HX-Target") == THREAD_PANE_ID
-    )
 
 
 def _open_thread_response(
@@ -601,13 +597,8 @@ def _offered_recipients(request: HttpRequest) -> QuerySet[User]:
     )
 
 
-def _picker_context(
-    request: HttpRequest, term: str, in_pane: bool = False
-) -> dict[str, object]:
+def _picker_context(request: HttpRequest, term: str) -> dict[str, object]:
     """What the picker partial needs: the search outcome and the URLs it links to.
-
-    ``in_pane`` makes each result load the composer into the messages page's
-    thread pane instead of navigating.
 
     Only a sender who is messaging staff may search by email and see addresses.
     """
@@ -625,23 +616,35 @@ def _picker_context(
         "include_email": include_email,
         "search_url": reverse("conversations:recipient_search"),
         "choose_url": reverse("conversations:start"),
-        "in_pane": in_pane,
     }
 
 
-def _start_get(request: HttpRequest) -> HttpResponse:
-    in_pane = _targets_thread_pane(request)
-    template = (
-        "comms/partials/new_conversation_pane.html" if in_pane else "comms/start.html"
+def _new_message_dialog(request: HttpRequest) -> HttpResponse:
+    """The recipient search: the dialog alone for htmx, otherwise the messages
+    page with the dialog already open."""
+    is_fragment = _is_fragment_request(request)
+    context = {
+        **_picker_context(request, request.GET.get("q", "")),
+        # Where the close controls lead when the server renders the dialog
+        # open. In the htmx fragment they are buttons.
+        "close_url": "" if is_fragment else reverse("conversations:inbox"),
+    }
+    if is_fragment:
+        return render(request, "comms/modal/new_message.html", context)
+    dialog = render_to_string("comms/modal/new_message.html", context, request)
+    return render(
+        request,
+        "comms/thread.html",
+        # The framework's modal host draws this open, and the site header and
+        # footer become inert behind it.
+        {**_page_context(request), "main": {"server_modal_html": dialog}},
     )
+
+
+def _start_get(request: HttpRequest) -> HttpResponse:
     raw = request.GET.get("recipient")
     if raw is None:
-        context = {
-            "recipient": None,
-            "in_pane": in_pane,
-            **_picker_context(request, request.GET.get("q", ""), in_pane=in_pane),
-        }
-        return render(request, template, context)
+        return _new_message_dialog(request)
     recipient = get_object_or_404(_offered_recipients(request), pk=recipient_pk(raw))
     site = cast("Site", get_cached_site(request))
     existing = conversation_between(cast("User", request.user), recipient, site)
@@ -651,10 +654,9 @@ def _start_get(request: HttpRequest) -> HttpResponse:
     context = {
         "recipient": recipient,
         "other": recipient,
-        "in_pane": in_pane,
         "composer": composer_context(client_key=uuid4(), recipient=recipient),
     }
-    return render(request, template, context)
+    return render(request, "comms/start.html", context)
 
 
 def _start_post(request: HttpRequest) -> HttpResponse:
@@ -684,7 +686,7 @@ def _start_post(request: HttpRequest) -> HttpResponse:
 @messaging_view
 @require_http_methods(["GET", "POST"])
 def start(request: HttpRequest) -> HttpResponse:
-    """The new-message page: a known recipient's composer, or the picker region."""
+    """A new message: the recipient search, or a chosen person's composer."""
     if request.method == "POST":
         return _start_post(request)
     return _start_get(request)
@@ -722,9 +724,7 @@ def partial_recipient_search(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "comms/partials/recipient_picker.html#results",
-        _picker_context(
-            request, request.GET.get("q", ""), in_pane=request.GET.get("in_pane") == "1"
-        ),
+        _picker_context(request, request.GET.get("q", "")),
     )
 
 

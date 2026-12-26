@@ -258,11 +258,10 @@ document.addEventListener("alpine:init", () => {
 
     // The messages page's #thread-pane (comms/thread.html).
     //
-    // Sets --thread-top to the site header's height, which the thread and the
-    // new-message pane subtract from the viewport so the page itself does not
-    // scroll. It sits on the wrapper because htmx swaps what is inside it.
-    // The header's height changes across breakpoints, so the measurement
-    // repeats on window resize (bound with x-on:resize.window on the wrapper).
+    // Sets --thread-top to the site header's height, which the thread subtracts
+    // from the viewport so the page itself does not scroll. The header's height
+    // changes across breakpoints, so the measurement repeats on window resize
+    // (bound with x-on:resize.window on the pane).
     Alpine.data("threadPane", () => ({
         init() {
             this.measure();
@@ -271,6 +270,50 @@ document.addEventListener("alpine:init", () => {
             const header = document.querySelector("header.header");
             const top = header ? header.getBoundingClientRect().height : 0;
             this.$el.style.setProperty("--thread-top", top + "px");
+        },
+    }));
+
+    // A dialog the server rendered open is not modal: Esc, focus and the backdrop
+    // work only once showModal() has run.
+    Alpine.data("openServerDialog", () => ({
+        init() {
+            this.$nextTick(() => {
+                const dialog = this.$root.querySelector("dialog[data-server-open]");
+                if (!dialog) return;
+                document
+                    .querySelectorAll("header[inert], footer[inert], [data-server-inert]")
+                    .forEach((el) => el.removeAttribute("inert"));
+                dialog.removeAttribute("open");
+                dialog.removeAttribute("data-server-open");
+                // The browser gives focus back to this button when the dialog closes.
+                document.getElementById("new-message-button")?.focus();
+                dialog.showModal();
+            });
+        },
+    }));
+
+    // Says why a request made inside the element failed, until the next one
+    // (comms/partials/request_error.html).
+    Alpine.data("failedRequest", () => ({
+        cause: "",
+        get noConnection() {
+            return this.cause === "connection";
+        },
+        get notFound() {
+            return this.cause === "missing";
+        },
+        get ourFault() {
+            return this.cause === "server";
+        },
+        onFailed(event) {
+            // A dropped connection and a timeout have no status.
+            const status = event.detail.xhr.status;
+            if (status === 0) this.cause = "connection";
+            else if (status === 403 || status === 404) this.cause = "missing";
+            else this.cause = "server";
+        },
+        onBeforeRequest() {
+            this.cause = "";
         },
     }));
 

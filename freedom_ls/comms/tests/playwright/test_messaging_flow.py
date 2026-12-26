@@ -7,11 +7,11 @@ composer's script, scroll position and the layout at each viewport.
 
 from __future__ import annotations
 
-import re
+from collections.abc import Callable
 from typing import cast
 
 import pytest
-from playwright.sync_api import Page, Route, expect
+from playwright.sync_api import Locator, Page, Route, expect
 from pytest_django.fixtures import SettingsWrapper
 from pytest_django.live_server_helper import LiveServer
 
@@ -244,105 +244,146 @@ def test_a_learner_reads_a_conversation_on_a_phone_and_receives_a_reply(
     _check_the_inbox_and_thread_fit_every_viewport(live_server, page)
 
 
-def _open_the_pane_picker(live_server: LiveServer, page: Page) -> None:
-    page.goto(reverse_url(live_server, "conversations:inbox"))
-    # A marker that survives only while the document is not reloaded.
-    page.evaluate("window.sameDocument = true")
-    page.get_by_label("Conversations").get_by_role("link", name="New message").and_(
-        page.locator(":visible")
-    ).click()
-    expect(
-        page.locator("#thread-pane #recipient-picker"),
-        "New message: no picker in the thread pane",
-    ).to_be_visible()
-    assert page.evaluate("window.sameDocument === true"), (
-        "New message link reloaded the document"
-    )
+def _new_message_dialog(page: Page) -> Locator:
+    return page.get_by_role("dialog", name="New message")
 
 
-def _check_a_new_message_from_the_start_page_on_a_phone(
+def _new_message_button(page: Page) -> Locator:
+    return page.get_by_label("Conversations").get_by_role("link", name="New message")
+
+
+def _check_the_messages_panel_leads_to_the_open_dialog(
     live_server: LiveServer, page: Page
 ) -> None:
     page.set_viewport_size(PHONE)
-    page.goto(reverse_url(live_server, "conversations:start"))
-    expect(
-        page.get_by_role("heading", name="New message"), "picker: no heading"
-    ).to_be_visible()
+    page.goto(reverse_url(live_server, "conversations:inbox"))
+    page.locator("#messages-button").click()
+    page.locator("#messages-panel").get_by_role("link", name="New message").click()
 
-    # Typing narrows the list to the matching person.
-    page.get_by_label("To").fill("kai")
+    dialog = _new_message_dialog(page)
+    expect(dialog, "panel link: dialog not open").to_be_visible()
+    expect(page).to_have_url(reverse_url(live_server, "conversations:start"))
+    field = dialog.get_by_label("To")
+    expect(field, "panel link: field not focused").to_be_focused()
+    # A bottom sheet: the full width, against the bottom edge.
+    page.wait_for_function(
+        "() => { const box = document.querySelector('#app-modal')"
+        ".getBoundingClientRect();"
+        " return Math.abs(box.bottom - window.innerHeight) < 1"
+        " && Math.abs(box.width - window.innerWidth) < 1; }"
+    )
+
+    page.keyboard.press("Escape")
+    expect(dialog, "Esc: dialog still open").to_be_hidden()
+    expect(_new_message_button(page), "Esc: focus not on the button").to_be_focused()
+
+
+def _check_a_first_message_from_the_dialog_on_a_phone(page: Page) -> None:
+    """The caller is on the messages page with the dialog closed."""
+    # The page behind the closed dialog takes input again.
+    _new_message_button(page).click()
+    dialog = _new_message_dialog(page)
+    expect(dialog.get_by_label("To"), "button: field not focused").to_be_focused()
+
+    dialog.get_by_label("To").fill("kai")
     expect(
-        page.get_by_role("link", name="Kai Ngata"), "search: Kai not listed"
-    ).to_be_visible()
-    expect(
-        page.get_by_role("link", name="Ana Smith"), "search: Ana still listed"
+        dialog.get_by_role("link", name="Ana Smith"), "search: Ana still listed"
     ).to_have_count(0)
+    dialog.get_by_role("link", name="Kai Ngata").click()
 
-    # Choosing a person shows the composer addressed to them.
-    page.get_by_role("link", name="Kai Ngata").click()
-    expect(
-        page.get_by_label("Message to Kai Ngata"), "picker: no composer for Kai"
-    ).to_be_visible()
-
-    # Sending lands in the new thread.
     page.get_by_label("Message to Kai Ngata").fill("Hello Kai")
     page.get_by_role("button", name="Send").click()
     expect(
         page.locator("#thread-log").get_by_text("Hello Kai"), "phone send: not shown"
     ).to_be_visible()
 
-    # Layout: the picker has no horizontal overflow at any viewport.
-    for viewport in QA_VIEWPORTS:
-        page.set_viewport_size(viewport)
-        page.goto(reverse_url(live_server, "conversations:start"))
-        assert_no_horizontal_overflow(page)
+
+def _check_closing_the_dialog_leaves_the_conversation(page: Page) -> None:
+    """The caller is on a conversation's page."""
+    page.set_viewport_size(DESKTOP)
+    url = page.url
+    button = _new_message_button(page)
+    dialog = _new_message_dialog(page)
+
+    button.click()
+    expect(dialog.get_by_label("To"), "dialog: field not focused").to_be_focused()
+    dialog.get_by_label("To").fill("ana")
+    page.keyboard.press("Escape")
+    expect(dialog, "Esc in a filled field: dialog still open").to_be_hidden()
+    expect(button, "Esc: focus not on the button").to_be_focused()
+    expect(page.locator("#thread-log").get_by_text("Hello Kai")).to_be_visible()
+    assert page.url == url, "the dialog changed the address"
+
+    button.click()
+    dialog.get_by_label("To").fill("ana")
+    page.mouse.click(10, DESKTOP["height"] - 10)
+    expect(dialog, "outside click: dialog still open").to_be_hidden()
 
 
-def _check_the_new_message_link_swaps_in_the_picker(
+def _check_failed_requests_say_why_in_place(
     live_server: LiveServer, page: Page
 ) -> None:
-    page.set_viewport_size(DESKTOP)
-    _open_the_pane_picker(live_server, page)
+    """The caller is on the messages page with the dialog closed."""
+    # A marker that survives only while the document is not reloaded.
+    page.evaluate("window.sameDocument = true")
+    button = _new_message_button(page)
+    dialog = _new_message_dialog(page)
+    search = "**/messages/new/search/**"
+    button.click()
+    field = dialog.get_by_label("To")
+    error = dialog.get_by_test_id("request-error").filter(visible=True)
 
-    page.locator("#recipient-results").get_by_role("link", name="Ana Smith").click()
+    failures: list[tuple[str, str, Callable[[Route], None]]] = [
+        ("ann", "server", lambda route: route.fulfill(status=500)),
+        ("anna", "missing", lambda route: route.fulfill(status=404)),
+        ("annab", "connection", lambda route: route.abort()),
+    ]
+    for term, variant, answer in failures:
+        page.route(search, answer)
+        field.fill(term)
+        expect(error, f"search {variant}: no line").to_have_attribute(
+            "data-variant", variant
+        )
+        page.unroute(search)
+
+    field.fill("ana")
+    expect(
+        dialog.get_by_role("link", name="Ana Smith"), "search: no results again"
+    ).to_be_visible()
+    expect(error, "search: line stayed").to_have_count(0)
+    page.keyboard.press("Escape")
+
+    start = reverse_url(live_server, "conversations:start")
+    page.route(start, lambda route: route.fulfill(status=404))
+    button.click()
+    expect(
+        page.get_by_label("Conversations")
+        .get_by_test_id("request-error")
+        .filter(visible=True),
+        "button: no line",
+    ).to_have_attribute("data-variant", "missing")
+    page.unroute(start)
+    assert page.evaluate("window.sameDocument === true"), "a failure reloaded the page"
+
+
+def _check_a_first_message_from_the_dialog_on_a_desktop(page: Page) -> None:
+    _new_message_button(page).click()
+    expect(
+        page.get_by_label("Conversations")
+        .get_by_test_id("request-error")
+        .filter(visible=True),
+        "button: line stayed",
+    ).to_have_count(0)
+    _new_message_dialog(page).get_by_role("link", name="Ana Smith").click()
     page.get_by_label("Message to Ana Smith").fill("Hello Ana")
     page.get_by_role("button", name="Send").click()
-
     expect(
         page.locator("#thread-log").get_by_text("Hello Ana"),
         "desktop send: not shown",
     ).to_be_visible()
-    assert "/messages/new" not in page.url, "send left the user on /messages/new"
 
 
-def _check_picking_in_the_pane_keeps_send_above_the_fold(
-    live_server: LiveServer, page: Page
-) -> None:
-    """Picking someone in the pane picker swaps the thread in without the page
-    setup a full load gives it, which once left the document one header taller
-    than the viewport and pushed the composer below the fold.
-    """
-    viewport = {"width": 1920, "height": 1080}
-    page.set_viewport_size(viewport)
-    _open_the_pane_picker(live_server, page)
-    page.locator("#recipient-results").get_by_role("link", name="Kai Ngata").click()
-
-    send = page.get_by_role("button", name="Send")
-    expect(send, "pane picker: no Send button").to_be_visible()
-    expect(page, "pane picker did not land on the thread URL").to_have_url(
-        re.compile(r"/messages/[0-9a-f-]{36}/$")
-    )
-    send_bottom = send.evaluate("el => el.getBoundingClientRect().bottom")
-    scroll_height = page.evaluate("document.documentElement.scrollHeight")
-    assert send_bottom <= viewport["height"], (
-        "Send below the fold after the pane picker"
-    )
-    assert scroll_height <= viewport["height"], (
-        "document taller than the viewport after the pane picker"
-    )
-
-
-def test_a_learner_starts_new_messages_from_the_picker(
+def test_a_learner_starts_new_messages_from_the_dialog(
     live_server: LiveServer,
     logged_in_page: Page,
     logged_in_user: User,
@@ -355,9 +396,16 @@ def test_a_learner_starts_new_messages_from_the_picker(
     UserFactory(first_name="Kai", last_name="Ngata")
     UserFactory(first_name="Ana", last_name="Smith")
 
-    _check_a_new_message_from_the_start_page_on_a_phone(live_server, page)
-    _check_the_new_message_link_swaps_in_the_picker(live_server, page)
-    _check_picking_in_the_pane_keeps_send_above_the_fold(live_server, page)
+    _check_the_messages_panel_leads_to_the_open_dialog(live_server, page)
+    _check_a_first_message_from_the_dialog_on_a_phone(page)
+    _check_closing_the_dialog_leaves_the_conversation(page)
+    _check_failed_requests_say_why_in_place(live_server, page)
+    _check_a_first_message_from_the_dialog_on_a_desktop(page)
+    for viewport in QA_VIEWPORTS:
+        page.set_viewport_size(viewport)
+        page.goto(reverse_url(live_server, "conversations:start"))
+        expect(_new_message_dialog(page)).to_be_visible()
+        assert_no_horizontal_overflow(page)
 
 
 def _open_thread(
