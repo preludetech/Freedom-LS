@@ -19,7 +19,6 @@ from freedom_ls.form_engine.models import (
     FormStrategy,
     QuestionOption,
     save_question_version,
-    version_options,
 )
 from freedom_ls.form_engine.served_paper import build_served_paper
 
@@ -62,14 +61,11 @@ class VersionedQuiz:
     paper: ServedPaper
 
 
-def versioned_quiz(
-    source_commit: str = "c1", from_migration: bool = False
-) -> VersionedQuiz:
+def versioned_quiz(source_commit: str = "c1") -> VersionedQuiz:
     """A quiz whose question reads "Original wording" with `right` as its correct
     option, saved as version 1, with the paper a sitting started now is served.
 
-    Version 1 records `source_commit`. With `from_migration` it is written as a
-    backfilled version, which the save function never produces."""
+    Version 1 records `source_commit`."""
     form: Form = FormFactory(strategy=FormStrategy.QUIZ, quiz_show_incorrect=True)
     page = FormPageFactory(form=form, order=0)
     question: FormQuestion = FormQuestionFactory(
@@ -85,24 +81,7 @@ def versioned_quiz(
         question=question, text="Original wrong", correct=False, order=1
     )
     options = list(question.options.all())
-    if from_migration:
-        FormQuestionVersion.objects.create(
-            site_id=question.site_id,
-            question=question,
-            number=1,
-            question_text=question.question,
-            type=question.type,
-            required=question.required,
-            min=question.min,
-            max=question.max,
-            decimal_places=question.decimal_places,
-            explanation=question.explanation,
-            options=version_options(options),
-            source_commit=source_commit,
-            from_migration=True,
-        )
-    else:
-        save_question_version(question, options, source_commit)
+    save_question_version(question, options, source_commit)
     paper = build_served_paper(Form.objects.get(pk=form.pk))
     return VersionedQuiz(form, question, right, wrong, paper)
 
