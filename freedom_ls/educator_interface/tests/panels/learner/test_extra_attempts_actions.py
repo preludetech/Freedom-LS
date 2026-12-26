@@ -216,9 +216,8 @@ def test_a_viewer_without_the_capability_gets_no_button_and_no_dialog(
     _grant(viewer, "mark_moderator", review.organisation)
     client = logged_in_client(viewer)
 
-    response = review.open(client)
-
-    assert response.status_code in (403, 404)
+    assert _gives(_page(client, review)) == []
+    assert review.open(client).status_code == 403
 
 
 def test_a_post_from_a_viewer_without_the_capability_writes_nothing(
@@ -230,7 +229,7 @@ def test_a_post_from_a_viewer_without_the_capability_writes_nothing(
 
     response = review.post(logged_in_client(viewer), reason="Power cut")
 
-    assert response.status_code in (403, 404)
+    assert response.status_code == 403
     assert ExtraAttemptEntry.objects.count() == 0
 
 
@@ -599,7 +598,7 @@ def test_a_course_page_viewer_without_the_capability_gets_a_403(
         HTTP_HX_REQUEST="true",
     )
 
-    assert response.status_code in (403, 404)
+    assert response.status_code == 403
     assert ExtraAttemptEntry.objects.count() == 0
 
 
@@ -748,7 +747,7 @@ def test_a_revoke_from_a_viewer_without_the_capability_gets_a_403(
 
     response = _revoke(logged_in_client(viewer), review, placement)
 
-    assert response.status_code in (403, 404)
+    assert response.status_code == 403
     assert (
         ExtraAttemptEntry.objects.filter(kind=ExtraAttemptEntry.Kind.REVOKED).count()
         == 0
@@ -941,33 +940,24 @@ def test_a_cohort_admin_of_the_learners_cohort_revokes_on_the_course_page() -> N
     )
 
 
-def test_a_cohort_admin_of_another_cohort_is_not_offered_the_action_on_the_review_page() -> (
+def _page_statuses(client: Client, review: Review) -> tuple[int, int]:
+    """The status of the review page, then of the learner's course page."""
+    course_page = _interface_url(
+        review.organisation.slug, f"learner-courses/{review.record.pk}"
+    )
+    return (
+        client.get(review.page_url).status_code,
+        client.get(course_page).status_code,
+    )
+
+
+def test_a_cohort_admin_of_another_cohort_can_open_neither_page_with_the_action() -> (
     None
 ):
     review = _review()
     client = _cohort_admin(review, of_learners_cohort=False)
 
-    response = client.get(review.page_url)
-
-    assert (
-        response.status_code in (403, 404)
-        or _gives(_get_document(client, review.page_url)) == []
-    )
-
-
-def test_a_cohort_admin_of_another_cohort_is_not_offered_the_action_on_the_course_page() -> (
-    None
-):
-    review = _review()
-    client = _cohort_admin(review, of_learners_cohort=False)
-
-    response = client.get(
-        _interface_url(review.organisation.slug, f"learner-courses/{review.record.pk}")
-    )
-
-    assert (
-        response.status_code in (403, 404) or _course_page_gives(client, review) == []
-    )
+    assert _page_statuses(client, review) == (404, 404)
 
 
 def _post_each(client: Client, review: Review, which: str) -> int:
@@ -986,7 +976,7 @@ def test_a_post_from_a_cohort_admin_of_another_cohort_is_refused(which: str) -> 
 
     status = _post_each(client, review, which)
 
-    assert status in (403, 404)
+    assert status == 404
     assert ExtraAttemptEntry.objects.count() == 1
 
 
@@ -1005,25 +995,13 @@ def _run_through_another_cohort(review: Review) -> Client:
     return client
 
 
-def test_a_cohort_admin_is_not_offered_the_action_on_a_run_registered_through_another_cohort() -> (
+def test_a_cohort_admin_can_open_neither_page_of_a_run_registered_through_another_cohort() -> (
     None
 ):
     review = _review()
     client = _run_through_another_cohort(review)
 
-    review_response = client.get(review.page_url)
-    course_response = client.get(
-        _interface_url(review.organisation.slug, f"learner-courses/{review.record.pk}")
-    )
-
-    assert (
-        review_response.status_code in (403, 404)
-        or _gives(_get_document(client, review.page_url)) == []
-    )
-    assert (
-        course_response.status_code in (403, 404)
-        or _course_page_gives(client, review) == []
-    )
+    assert _page_statuses(client, review) == (404, 404)
 
 
 @pytest.mark.parametrize("which", ["review", "course", "revoke"])
@@ -1036,7 +1014,7 @@ def test_a_post_on_a_run_registered_through_another_cohort_is_refused(
 
     status = _post_each(client, review, which)
 
-    assert status in (403, 404)
+    assert status == 404
     assert ExtraAttemptEntry.objects.count() == 1
 
 
@@ -1051,6 +1029,6 @@ def test_a_cohort_admin_is_refused_for_a_learner_of_another_organisation() -> No
     page = client.get(review.page_url)
     status = review.post(client, reason="Power cut").status_code
 
-    assert page.status_code in (403, 404)
-    assert status in (403, 404)
+    assert page.status_code == 404
+    assert status == 404
     assert ExtraAttemptEntry.objects.count() == 0

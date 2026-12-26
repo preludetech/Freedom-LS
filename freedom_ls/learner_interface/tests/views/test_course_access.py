@@ -563,25 +563,6 @@ def test_view_course_item_unregistered_redirects_to_course_detail(
 
 
 @pytest.mark.django_db
-def test_view_course_item_registered_renders_content(
-    mock_site_context, logged_in_client, course_with_topic
-):
-    """view_course_item for a registered learner renders the content (not a redirect)."""
-    course = course_with_topic(access_type="free")
-    user = UserFactory()
-    LearnerCourseRegistrationFactory(learner__user=user, course=course)
-    client = logged_in_client(user)
-
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": course.slug, "index": 1},
-    )
-    response = client.get(url)
-
-    assert response.status_code == 200
-
-
-@pytest.mark.django_db
 def test_view_course_item_removed_learner_redirects_to_course_detail(
     mock_site_context, logged_in_client, course_with_topic
 ):
@@ -820,6 +801,9 @@ def test_view_course_item_hidden_registered_renders_content(
 ):
     """A registered learner still views content of a hidden course."""
     course = course_with_topic(visibility=CourseVisibility.HIDDEN, slug="hidden-course")
+    topic = course.items.get().child
+    topic.content = "Only registered learners read this."
+    topic.save()
     user = UserFactory()
     LearnerCourseRegistrationFactory(learner__user=user, course=course, is_active=True)
     client = logged_in_client(user)
@@ -831,6 +815,7 @@ def test_view_course_item_hidden_registered_renders_content(
     response = client.get(url)
 
     assert response.status_code == 200
+    assert topic.content in response.content.decode()
 
 
 @pytest.mark.django_db
