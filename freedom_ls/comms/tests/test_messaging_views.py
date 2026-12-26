@@ -86,6 +86,17 @@ class OfferedButRefusedPolicy(AllowPolicy):
         return MessagingDecision.refuse(MessagingRefusal.CLOSED_BY_CONFIGURATION)
 
 
+class StaffSenderPolicy(AllowPolicy):
+    """Calls only a user whose first name is Staff messaging staff."""
+
+    def is_messaging_staff(self, *, user, site):
+        return user.first_name == "Staff"
+
+
+class StaffOnlyPolicy(StaffSenderPolicy, OnlyPolicy):
+    """A staff sender who may message the one chosen user."""
+
+
 class FourCohortStaffPolicy(AllowPolicy):
     """Calls everyone staff and puts them in four cohorts."""
 
@@ -1237,6 +1248,62 @@ class TestRecipientPicker:
         link = tree.xpath("//a[contains(normalize-space(.), 'Kai Ngata')]")[0]
         assert link.get("hx-get") == f"{start_url()}?recipient={kai.pk}"
         assert link.get("hx-target") == "#thread-pane"
+
+    def test_a_staff_sender_finds_a_person_by_part_of_their_email(
+        self, mock_site_context, logged_in_client, settings
+    ) -> None:
+        settings.MESSAGING_POLICY = f"{__name__}.StaffSenderPolicy"
+        kai = UserFactory(first_name="Kai", email="zq-private@example.com")
+        client = logged_in_client(UserFactory(first_name="Staff"))
+
+        response = client.get(search_url(), {"q": "zq-priv"})
+
+        tree = html.fromstring(response.content)
+        [link] = tree.cssselect("#recipient-results a")
+        assert link.get("href") == f"{start_url()}?recipient={kai.pk}"
+        assert "zq-private@example.com" in link.text_content()
+
+    @pytest.mark.parametrize("extra", [{}, {"include_email": "1"}])
+    def test_another_sender_finds_nobody_by_email(
+        self, mock_site_context, logged_in_client, settings, extra
+    ) -> None:
+        settings.MESSAGING_POLICY = f"{__name__}.StaffSenderPolicy"
+        UserFactory(first_name="Kai", email="zq-private@example.com")
+        client = logged_in_client(UserFactory(first_name="Other"))
+
+        response = client.get(search_url(), {"q": "zq-priv", **extra})
+
+        tree = html.fromstring(response.content)
+        assert tree.cssselect("[data-testid='recipient-search-empty']")
+        assert "zq-private@example.com" not in response.content.decode()
+
+    def test_another_sender_is_shown_no_email_for_a_name_match(
+        self, mock_site_context, logged_in_client
+    ) -> None:
+        UserFactory(first_name="Kai", email="zq-private@example.com")
+
+        response = logged_in_client(UserFactory()).get(
+            start_url(), {"q": "kai", "include_email": "1"}
+        )
+
+        tree = html.fromstring(response.content)
+        assert tree.cssselect("#recipient-results a")
+        assert "zq-private@example.com" not in response.content.decode()
+
+    def test_an_email_never_finds_someone_outside_the_recipients(
+        self, mock_site_context, logged_in_client, settings
+    ) -> None:
+        allowed = UserFactory(email="zq-allowed@example.com")
+        UserFactory(email="zq-refused@example.com")
+        StaffOnlyPolicy.only_pk = allowed.pk
+        settings.MESSAGING_POLICY = f"{__name__}.StaffOnlyPolicy"
+        client = logged_in_client(UserFactory(first_name="Staff"))
+
+        response = client.get(search_url(), {"q": "zq-"})
+
+        content = response.content.decode()
+        assert "zq-allowed@example.com" in content
+        assert "zq-refused@example.com" not in content
 
     def test_no_match_says_so_with_the_term(
         self, mock_site_context, logged_in_client
