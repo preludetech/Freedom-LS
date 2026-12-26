@@ -57,7 +57,7 @@ TLS terminates at the proxy or CDN edge. Database TLS defaults to *preferred* (p
 
 With object storage, files are private and every link is a time-limited signed URL (see [storage](./deployment.md#storage)). **This is storage-layer privacy, not per-request access control**: FLS checks the learner before rendering a link to a course file, not when the file is fetched, so a signed link works for anyone holding it until it expires. Cohort reports, applicant uploads and form answer files are instead served through permission-checked views. Without object storage, media is served from local disk unsigned, which is for development only.
 
-Profile pictures are re-encoded on upload, which drops location and other metadata (`freedom_ls/accounts/images.py`), live in private storage and load through signed links. Anyone on the site who sees the user's avatar sees the picture.
+Profile pictures are re-encoded on upload, which drops location and other metadata (`freedom_ls/accounts/images.py`), live in private storage and load through signed links. Anyone on the site who sees the user's avatar sees the picture, and so does an anonymous visitor to their [public profile](#personal-data) while it is on. A signed link issued before switch-off works until it expires.
 
 ## Cohort reports
 
@@ -130,9 +130,12 @@ The database holds:
 - in-app notifications, visible only to their user and recorded even while the bell is off;
 - course content comments, replies, and the notes written on resolving or reopening one, each with its author and date;
 - direct messages and queued email (below);
-- with the optional HR attributes app: job title, department, location and up to four related dates, entered by staff in the admin, neither collected from the learner nor synced from an HR system.
+- with the optional HR attributes app: job title, department, location and up to four related dates, entered by staff in the admin, neither collected from the learner nor synced from an HR system;
+- public profiles: what a person chooses to publish about themselves (`freedom_ls/public_profiles/models.py`), kept when the page is switched off.
 
 Outside the database: cohort report PDFs and profile pictures. FLS reads the browser's time zone from the `fls_time_zone` cookie and does not store it. It stores no payment or biometric data.
+
+A public profile that is on is readable at `/p/<handle>/` without sign-in. `PublicProfileQuerySet.public()` (`freedom_ls/public_profiles/models.py`) alone decides who is public, so any surface that lists or shows profiles to others must use it. On the public page, every case that is not public gets the same uncached 404. Deactivating a `Learner` does not take the page down, but deactivating the user account does.
 
 ## Encryption at rest
 
@@ -152,7 +155,7 @@ Sentry does nothing until an operator supplies a DSN. An error report can includ
 
 ## Analytics and advertising
 
-Providers load only once configured, and none loads on the email-confirmation, password-reset or application-claim pages, whose URLs carry a token (`analytics_enabled` in `freedom_ls/deployment/context_processors.py`). Activity goes straight from the browser to the provider; Google, Meta and TikTok hold it outside South Africa.
+Providers load only once configured. None loads on a page whose URL carries a token or a person's name, such as the public profile page, so add any such new page to `ANALYTICS_FREE_URL_NAMES` in `freedom_ls/deployment/context_processors.py`. Activity goes straight from the browser to the provider; Google, Meta and TikTok hold it outside South Africa.
 
 - **Google Analytics 4 and Google Ads**: a signed-in visitor is identified only by numeric account ID. No email, name, phone number or other personal data goes in any event parameter.
 - **Meta and TikTok pixels**: receive the course-funnel conversions and no visitor identifier; Meta's automatic event collection is off. Both also use the data for their own purposes. They load only for visitors known to be outside the EEA, UK and Switzerland, so not when the country is unknown, and never on educator pages (`ad_pixels_allowed` in `freedom_ls/base/analytics_events.py`). A new staff-facing URL namespace is pixel-free only once its app passes its `app_name` to `register_pixel_free_namespace` (same file) in `AppConfig.ready()`, as `educator_interface` does.
@@ -171,6 +174,8 @@ The referral link visit log describes no visitor (no IP, browser, referrer or qu
 ## Consent records
 
 Each acceptance of a legal document is one `LegalConsent` row (`freedom_ls/accounts/models.py`): user, document type and version, git blob hash of the exact text, time, client IP and method, which makes it tamper-evident. `save()` refuses updates and the admin is read-only, but a bulk queryset update bypasses `save()`.
+
+Switching a public profile on writes a `PublicProfileConsent` (`freedom_ls/public_profiles/models.py`) holding the exact text shown. `save()` and queryset `update` and `bulk_update` refuse changes, it is deleted with its profile, and no Django admin page shows it.
 
 ## Audit log
 
@@ -194,7 +199,7 @@ Messages are kept indefinitely. Force deleting a user leaves their sent messages
 
 Users and learners are never deleted by ordinary admin or educator actions. They are deactivated, which stops access and keeps progress, answers and audit entries, so an operator can meet record-keeping duties such as SACAA's five-year retention of training records. FLS does not itself enforce or time a retention period.
 
-Erasure is a superuser-only force delete in the Django admin (no permission grants it), needs a reason, is audited and cannot be undone. The superuser first sees what will go, including progress, answers, files and unclaimed anonymous applications under the same email on that site. Force deleting a **user** also removes consent records, signup attribution, touches, conversions, notifications, HR attributes and profile picture. Course content comments, replies and notes stay without their author's name; an operator removes the text by hand if an erasure request covers it. Force deleting a **learner** erases their records in that one organisation and keeps the user account. An unclaimed applicant is erased by deleting the anonymous applicant in the admin (application, answers and files go); a claimed one by force deleting the user.
+Erasure is a superuser-only force delete in the Django admin (no permission grants it), needs a reason, is audited and cannot be undone. The superuser first sees what will go, including progress, answers, files and unclaimed anonymous applications under the same email on that site. Force deleting a **user** also removes consent records, signup attribution, touches, conversions, notifications, HR attributes and profile picture. It also removes their public profile with everything under it, which frees its handles. Course content comments, replies and notes stay without their author's name; an operator removes the text by hand if an erasure request covers it. Force deleting a **learner** erases their records in that one organisation and keeps the user account. An unclaimed applicant is erased by deleting the anonymous applicant in the admin (application, answers and files go); a claimed one by force deleting the user.
 
 Housekeeping deletes the referral visit log, attribution touches that no conversion names (periods in `freedom_ls/referral_tracking/config.py`) and finished [email records](#queued-email).
 

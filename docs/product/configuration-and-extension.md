@@ -42,6 +42,7 @@ Two dev and staging switches, `OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE` and `OVERR
 
 - List a host app **before** the `freedom_ls.*` entries in `INSTALLED_APPS` for its templates, static files and management commands to override FLS's: Django takes the first match. The host's template directories are searched before any app's.
 - To add to the header, user menu, footer or page head, call `register_page_part` (`freedom_ls/base/page_parts.py`) from the host app's `AppConfig.ready()`; no template override is needed. The places are the `{% page_parts %}` tags in `freedom_ls/base/templates/_base.html` and `partials/`, so an override that drops a tag loses every app's parts there.
+- To add a section to the account area, call `contribute_section` (`freedom_ls/accounts/contributions.py`). To open a page to signed-in users who have not finished registering, call `exempt_from_registration_gate` (`freedom_ls/accounts/middleware.py`). Call both from `AppConfig.ready()`.
 - `register_page_link` (`freedom_ls/base/page_links.py`) and `register_notification_url` (`freedom_ls/comms/notification_urls.py`) keep the last registration, and `ready()` runs in `INSTALLED_APPS` order. To redirect a name FLS registers, register from an app listed after the FLS app that registers it, so a host app listed before `freedom_ls.*` cannot do it.
 - For a notification category, a `url_builder` set in `NOTIFICATION_CATEGORIES` wins over any registration. `url_builder=None` means "use the registered builder"; for no link, name a function that returns `None`.
 - `freedom_ls.base_roles` is a required app: it registers the base roles with `role_based_permissions`, and without it reading them raises `ImproperlyConfigured` (`freedom_ls/role_based_permissions/loader.py`).
@@ -50,6 +51,7 @@ Two dev and staging switches, `OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE` and `OVERR
 - A host adds content widgets through the markdown tag allowlist: see [custom content widgets](../how%20tos/custom-content-widgets.md).
 - The `blog` app is optional. Without it, article links render as plain text and article cards render nothing.
 - `hr_attributes` is optional. `registration_rules` is a second optional app that requires `hr_attributes` and `course_recommendations`.
+- `public_profiles` is optional. A host that installs it also includes `freedom_ls.public_profiles.urls`, and each site's public profiles stay off until its `SitePublicProfileConfig` enables them.
 - **The cohort report's at-risk rules are the exception.** They are the fixed list `AT_RISK_RULES` in `freedom_ls/reports/at_risk.py`, with no setting or database configuration, so a project that needs its own rule or inactivity threshold forks.
 
 ## Conformance suite
