@@ -128,6 +128,9 @@ Rule: `Skill(panel-framework:actions-and-bulk-actions)`.
   size, Min size) and an example of the image in context; Remove opens a confirm and saves on
   Confirm. The drop zone lives only in that dialog, and no Remove checkbox waits for a Save.
   `RemoveProfilePictureAction` (`accounts/panels/personal_details/actions.py`) is the confirm.
+- A panel footer button that opens a delete or remove confirm sets `variant = "error"`, as the brand
+  rule for a destructive action says. This overrides `secondary` in the framework's button table for
+  that place. `RemoveProfilePictureAction` is the example.
 - A response that carries the out-of-band toast from `partials/messages.html` gets no framework
   error message: the toast is the message. A host that shows a failed response some other way sets
   `event.detail.requestConfig.panelErrorShown = true` in its `htmx:beforeSwap` handler.
