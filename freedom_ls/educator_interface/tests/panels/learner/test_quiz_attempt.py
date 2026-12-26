@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, cast
@@ -52,6 +53,7 @@ from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
     QuizAttemptSummaryPanel,
     moderate_mark_action_url,
     openable_sitting_ids,
+    pass_mark_text,
     quiz_attempt_paper_context,
     verdict_text,
 )
@@ -1291,7 +1293,48 @@ def test_the_quick_view_of_a_quiz_with_no_pass_mark_says_so(
     document = lxml.html.fromstring(response.content.decode())
     (result,) = document.cssselect("[data-testid='quick-view-result']")
     assert result.get("data-result") == "no-pass-mark"
-    assert len(document.cssselect("[data-testid='no-pass-mark']")) == 1
+
+
+@pytest.mark.parametrize(
+    ("current", "recorded", "percentages"),
+    [
+        pytest.param(50, 50, ["50%"], id="recorded-equal"),
+        pytest.param(50, 70, ["50%", "70%"], id="recorded-different"),
+        pytest.param(50, None, ["50%"], id="nothing-recorded"),
+        pytest.param(None, 70, ["70%"], id="no-current-pass-mark"),
+    ],
+)
+def test_pass_mark_text_holds_the_recorded_mark_only_when_it_differs(
+    current: int | None, recorded: int | None, percentages: list[str]
+) -> None:
+    sitting = FormProgress(
+        form=Form(quiz_pass_percentage=current), quiz_pass_percentage=recorded
+    )
+
+    assert re.findall(r"\d+%", pass_mark_text(sitting)) == percentages
+
+
+def test_a_changed_pass_mark_shows_both_marks_in_the_summary_and_the_quick_view(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    organisation = OrganisationFactory()
+    sitting = _sitting(
+        LearnerFactory(organisation=organisation),
+        pass_percentage=50,
+        form_progress__quiz_pass_percentage=70,
+    )
+
+    rows = _summary_rows(organisation, logged_in_client, sitting)
+    response = _get_quick_view(
+        _admin_client(organisation, logged_in_client),
+        organisation,
+        f"quiz-attempts/{sitting.pk}",
+    )
+
+    assert re.findall(r"\d+%", str(rows["pass_mark"])) == ["50%", "70%"]
+    document = lxml.html.fromstring(response.content.decode())
+    (value,) = document.cssselect("[data-testid='quick-view-pass-mark'] dd")
+    assert re.findall(r"\d+%", value.text_content()) == ["50%", "70%"]
 
 
 def test_a_quick_view_request_that_is_not_htmx_redirects_to_the_page(
@@ -2157,6 +2200,7 @@ def test_the_next_attempt_time_in_a_status_cell_is_left_for_the_browser_to_conve
     """The Quiz results cell printed "Next attempt opens" in the server zone."""
     lines = AttemptStatusLines(
         first_line="1 of 3 used",
+        count="1 of 3",
         opens_at=datetime(2026, 12, 18, 17, 21, tzinfo=UTC),
     )
 

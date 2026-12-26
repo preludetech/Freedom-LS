@@ -22,8 +22,8 @@
     <c-panel-definition-row label="Percentage">
         {% if result.percentage is not None %}{{ result.percentage }}%{% else %}&mdash;{% endif %}
     </c-panel-definition-row>
-    <c-panel-definition-row label="Pass mark (current setting)">
-        {% if result.pass_percentage is not None %}{{ result.pass_percentage }}%{% else %}<span data-testid="no-pass-mark">No pass mark</span>{% endif %}
+    <c-panel-definition-row label="Pass mark" data-testid="quick-view-pass-mark">
+        {{ pass_mark_text }}
     </c-panel-definition-row>
     <c-panel-definition-row label="Started" data-testid="quick-view-started">
         {% local_time sitting.start_time %}

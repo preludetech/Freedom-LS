@@ -982,6 +982,11 @@ class FormProgress(SiteAwareModel):
         blank=True,
         help_text=_("The quiz time limit in force when this sitting completed"),
     )
+    quiz_pass_percentage = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text=_("The quiz pass mark in force when this sitting completed"),
+    )
     asked = models.JSONField(
         null=True,
         blank=True,
@@ -1251,6 +1256,7 @@ class FormProgress(SiteAwareModel):
             self.disturbance_kind = disturbance_kind
             self.disturbed_at = disturbed_at
             self.time_limit_minutes = self.form.time_limit_minutes
+            self.quiz_pass_percentage = self.form.quiz_pass_percentage
             if reason == CompletionReason.DISTURBED_FAIL:
                 # A deliberate 0, not a marking of the answers: they stay as given.
                 self.scores = {

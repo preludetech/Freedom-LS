@@ -289,6 +289,19 @@ def verdict_text(passed: bool | None, pass_percentage: int | None) -> str:
     return "Passed" if passed else "Failed"
 
 
+def pass_mark_text(sitting: FormProgress) -> str:
+    """The quiz's current pass mark, which the verdict is judged against, and the
+    one in force at completion when the two differ. A sitting with none recorded
+    is either older than the record or of a quiz that had no pass mark, and
+    nothing tells the two apart, so it says nothing about a change."""
+    current = sitting.form.quiz_pass_percentage
+    recorded = sitting.quiz_pass_percentage
+    text = "No pass mark" if current is None else f"{current}%"
+    if recorded is None or recorded == current:
+        return text
+    return f"{text}. It was {recorded}% when this attempt was completed."
+
+
 _DECISION_CACHE_ATTR = "_current_attempt_decision_cache"
 
 
@@ -319,10 +332,11 @@ def current_attempt_decision(sitting: FormProgress) -> AttemptDecision | None:
 
 class QuizAttemptSummaryPanel(InstanceDetailsPanel):
     """When the sitting started and finished, why it finished, the time limit it
-    ran under, and the pass mark it is judged against today. For an attempt-limited
-    quiz on the learner's current run it also shows the learner's standing now
-    (attempts used, and when the next attempt opens during a wait). The score and
-    verdict are in the page header."""
+    ran under, and the pass mark it is judged against today, with the one in force
+    at completion if that differs. For an attempt-limited quiz on the learner's
+    current run it also shows how many attempts the learner has used now, and when
+    the next attempt opens during a wait. The score and verdict are in the page
+    header."""
 
     model = FormProgress
     title = "Summary"
@@ -387,12 +401,7 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
         rows.append(
             {
                 "name": "pass_mark",
-                **self.detail_row(
-                    "Pass mark (current setting)",
-                    "No pass mark"
-                    if pass_percentage is None
-                    else f"{pass_percentage}%",
-                ),
+                **self.detail_row("Pass mark", pass_mark_text(sitting)),
             }
         )
         result = quiz_attempt_result(sitting)
@@ -419,9 +428,7 @@ class QuizAttemptSummaryPanel(InstanceDetailsPanel):
         rows: list[dict[str, object]] = [
             {
                 "name": "attempts_standing",
-                **self.detail_row(
-                    "Attempts (current standing)", attempt_status_text(lines)
-                ),
+                **self.detail_row("Attempts used", attempt_status_text(lines)),
             }
         ]
         if lines.opens_at is not None:
@@ -773,6 +780,7 @@ class QuizAttemptQuickView(QuickView):
         return {
             "sitting": sitting,
             "result": quiz_attempt_result(sitting),
+            "pass_mark_text": pass_mark_text(sitting),
             "moderated_badge": MODERATED_BADGE,
         }
 

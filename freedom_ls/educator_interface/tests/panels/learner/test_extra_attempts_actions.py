@@ -379,7 +379,7 @@ def test_a_give_writes_the_entry_refreshes_and_shows_in_the_page_and_history() -
         )
         for row in panel.cssselect("dl > div")
     }
-    assert standing["Attempts (current standing)"] == "2 of 4 used"
+    assert standing["Attempts used"] == "2 of 4"
     history = _get_document(
         client,
         _interface_url(review.organisation.slug, f"learners/{review.record.learner.pk}")

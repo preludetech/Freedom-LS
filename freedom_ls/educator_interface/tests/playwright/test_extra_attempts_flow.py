@@ -99,11 +99,11 @@ def _last_sitting_at_the_cap(organisation: Organisation) -> FormProgress:
 def _assert_give_from_the_review_raises_the_allowance(page: Page) -> None:
     modal = page.locator("#app-modal")
     summary = page.locator("section[data-panel='summary']")
-    standing = summary.locator("dt", has_text="Attempts (current standing)").locator(
+    standing = summary.locator("dt", has_text="Attempts used").locator(
         "xpath=following-sibling::dd"
     )
     expect(standing, "review: the learner does not start at the cap").to_have_text(
-        "2 of 2 used, no attempts left"
+        "2 of 2, no attempts left"
     )
 
     summary.get_by_role("link", name="Give extra attempts").click()
@@ -128,7 +128,7 @@ def _assert_give_from_the_review_raises_the_allowance(page: Page) -> None:
     modal.get_by_role("button", name="Give extra attempts").click()
     expect(modal, "review: dialog still open").to_be_hidden()
 
-    expect(standing, "review: the allowance did not rise").to_have_text("2 of 3 used")
+    expect(standing, "review: the allowance did not rise").to_have_text("2 of 3")
     assert ExtraAttemptEntry.objects.get().waives_wait_after == MAX_ATTEMPTS, (
         "review: the retry wait was not ended"
     )

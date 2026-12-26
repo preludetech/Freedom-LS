@@ -20,23 +20,23 @@ OPENS_AT = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
 @pytest.mark.parametrize(
     ("decision", "attempt_count", "expected"),
     [
-        pytest.param(None, 2, AttemptStatusLines("2"), id="no-decision"),
+        pytest.param(None, 2, AttemptStatusLines("2", "2"), id="no-decision"),
         pytest.param(
             AttemptDecision(used=2, max_attempts=3, left=1),
             2,
-            AttemptStatusLines("2 of 3 used"),
+            AttemptStatusLines("2 of 3 used", "2 of 3"),
             id="capped",
         ),
         pytest.param(
             AttemptDecision(used=2, max_attempts=0, left=None),
             2,
-            AttemptStatusLines("2"),
+            AttemptStatusLines("2", "2"),
             id="uncapped",
         ),
         pytest.param(
             AttemptDecision(used=1, max_attempts=3, left=2),
             4,
-            AttemptStatusLines("1 of 3 used"),
+            AttemptStatusLines("1 of 3 used", "1 of 3"),
             id="capped-shows-the-decisions-own-count",
         ),
         pytest.param(
@@ -44,7 +44,7 @@ OPENS_AT = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
                 used=1, max_attempts=3, left=2, refusal=AttemptRefusal.PASSED
             ),
             1,
-            AttemptStatusLines("1 of 3 used"),
+            AttemptStatusLines("1 of 3 used", "1 of 3"),
             id="passed-with-a-cap-has-no-left-line",
         ),
         pytest.param(
@@ -56,7 +56,7 @@ OPENS_AT = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
             ),
             3,
             AttemptStatusLines(
-                "3 of 3 used", badge=StatusBadge("error", "No attempts left")
+                "3 of 3 used", "3 of 3", badge=StatusBadge("error", "No attempts left")
             ),
             id="no-attempts-left-shows-the-badge-and-no-left-line",
         ),
@@ -69,7 +69,7 @@ OPENS_AT = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
                 refusal=AttemptRefusal.WAITING,
             ),
             1,
-            AttemptStatusLines("1 of 3 used", opens_at=OPENS_AT),
+            AttemptStatusLines("1 of 3 used", "1 of 3", opens_at=OPENS_AT),
             id="waiting-with-a-cap-shows-when-it-opens",
         ),
         pytest.param(
@@ -81,7 +81,7 @@ OPENS_AT = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
                 refusal=AttemptRefusal.WAITING,
             ),
             2,
-            AttemptStatusLines("2", opens_at=OPENS_AT),
+            AttemptStatusLines("2", "2", opens_at=OPENS_AT),
             id="waiting-without-a-cap-shows-the-count-and-when-it-opens",
         ),
         pytest.param(
@@ -89,7 +89,7 @@ OPENS_AT = datetime(2026, 3, 1, 12, 0, tzinfo=UTC)
                 used=2, max_attempts=0, left=None, refusal=AttemptRefusal.PASSED
             ),
             2,
-            AttemptStatusLines("2"),
+            AttemptStatusLines("2", "2"),
             id="passed-without-a-cap-shows-the-count",
         ),
     ],
@@ -106,16 +106,17 @@ def test_attempt_status_lines(
     ("lines", "expected"),
     [
         pytest.param(
-            AttemptStatusLines("2 of 3 used"),
-            "2 of 3 used",
+            AttemptStatusLines("2 of 3 used", "2 of 3"),
+            "2 of 3",
             id="capped",
         ),
         pytest.param(
             AttemptStatusLines(
                 "3 of 3 used",
+                "3 of 3",
                 badge=StatusBadge("error", "No attempts left"),
             ),
-            "3 of 3 used, no attempts left",
+            "3 of 3, no attempts left",
             id="spent",
         ),
     ],

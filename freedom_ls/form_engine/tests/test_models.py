@@ -1507,6 +1507,52 @@ def test_an_in_time_completion_records_learner_submitted_and_the_limit_in_force(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("reason", "disturbance_kind"),
+    [
+        pytest.param(CompletionReason.LEARNER_SUBMITTED, None, id="submitted"),
+        pytest.param(CompletionReason.TIME_EXPIRED, None, id="timed-out"),
+        pytest.param(
+            CompletionReason.DISTURBED_FAIL, DisturbanceKind.AUTO_EXIT, id="disturbed"
+        ),
+    ],
+)
+def test_complete_records_the_pass_mark_in_force(
+    mock_site_context, reason, disturbance_kind
+):
+    sitting = _timed_sitting()
+    Form.objects.filter(pk=sitting.form_id).update(quiz_pass_percentage=65)
+
+    with time_machine.travel(EXPIRY, tick=False):
+        sitting.complete(
+            reason,
+            disturbance_kind=disturbance_kind,
+            disturbed_at=START if disturbance_kind else None,
+        )
+
+    sitting.refresh_from_db()
+    assert sitting.quiz_pass_percentage == 65
+
+
+@pytest.mark.django_db
+def test_a_later_pass_mark_change_moves_the_verdict_not_the_recorded_mark(
+    mock_site_context,
+):
+    sitting = _timed_sitting(limit=None)
+    Form.objects.filter(pk=sitting.form_id).update(quiz_pass_percentage=70)
+    sitting.complete()
+    Form.objects.filter(pk=sitting.form_id).update(quiz_pass_percentage=40)
+    FormProgress.objects.filter(pk=sitting.pk).update(
+        scores={"score": 1, "max_score": 2}
+    )
+
+    sitting = FormProgress.objects.get(pk=sitting.pk)
+
+    assert sitting.quiz_pass_percentage == 70
+    assert sitting.passed() is True
+
+
+@pytest.mark.django_db
 def test_complete_records_no_limit_for_an_untimed_form(mock_site_context):
     sitting = _timed_sitting(limit=None)
 
