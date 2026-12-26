@@ -1,5 +1,5 @@
-"""Status badges: an `is_active` flag, a retired row, a learner's status and the
-version of a question a sitting answered."""
+"""Status badges: an `is_active` flag, a retired row, a learner's status and a
+question changed since a sitting answered it."""
 
 from __future__ import annotations
 
@@ -58,23 +58,21 @@ def learner_status_badge(learner: Learner) -> StatusBadge:
 
 def question_version_badge(
     question: FormQuestion, latest_number: int | None
-) -> StatusBadge:
-    """The badge for the version of `question` a sitting answered.
-    `latest_number` is the number of the question's newest version, or None
-    when it has no version.
+) -> StatusBadge | None:
+    """The badge for a question that has changed since a sitting answered it:
+    retired, or revised past the sitting's `pinned_version`. Anything else,
+    including a sitting with no pinned version, shows nothing.
 
-    Retired is checked first: a withdrawn question is withdrawn whichever
-    version was answered. Every tone is neutral or a warning, because none
-    of these states is a fault.
+    `latest_number` is the question's newest version number, or None when it has
+    no versions.
     """
-    version = question.pinned_version
-    name = "Version not recorded" if version is None else f"Version {version.number}"
     if question.is_retired:
-        return StatusBadge("muted", f"{name} · Retired")
-    if version is None:
-        return StatusBadge("muted", name)
-    if latest_number is not None and version.number < latest_number:
-        return StatusBadge(
-            "warning", f"{name} · Superseded (latest is {latest_number})"
-        )
-    return StatusBadge("success", f"{name} · Current")
+        return StatusBadge("muted", "Retired")
+    version = question.pinned_version
+    if (
+        version is not None
+        and latest_number is not None
+        and version.number < latest_number
+    ):
+        return StatusBadge("warning", "Changed since this attempt")
+    return None

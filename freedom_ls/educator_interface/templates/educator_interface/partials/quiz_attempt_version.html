@@ -1,17 +1,13 @@
-{% load fls_base_filters time_tags %}
+{% load fls_base_filters %}
 {% comment %}
-One question's version line, drawn above the question so the reader knows
-which wording the answer is read against. Reads: question and
-question_versions (a QuestionVersionLine per question id).
+Drawn above a question that is retired or has changed since the sitting, so the
+reader knows the wording is not the current one. Reads: question and
+question_version_badges (a StatusBadge per question id that has one).
 {% endcomment %}
-{% with line=question_versions|get_dict_item:question.id %}
-    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="question-version" data-version="{{ line.number|default_if_none:'' }}" data-retired="{{ line.retired|yesno:'true,false' }}">
-        <span class="flex-none whitespace-nowrap"><c-panel-status-badge :badge="line.badge" /></span>
-        {% if line.saved_at %}
-            <span class="text-muted">Saved {% local_time line.saved_at %}</span>
-        {% endif %}
-        {% if line.source_commit %}
-            <code class="font-mono text-xs text-muted" title="{{ line.source_commit }}">{{ line.source_commit|slice:":7" }}</code>
-        {% endif %}
-    </div>
+{% with badge=question_version_badges|get_dict_item:question.id %}
+    {% if badge %}
+        <div class="flex text-sm" data-testid="question-version">
+            <span class="flex-none whitespace-nowrap"><c-panel-status-badge :badge="badge" /></span>
+        </div>
+    {% endif %}
 {% endwith %}

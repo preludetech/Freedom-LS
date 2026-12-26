@@ -73,26 +73,27 @@ def test_retired_badge_for_a_live_row_is_none() -> None:
 
 
 @pytest.mark.parametrize(
-    ("pinned", "latest", "retired", "label", "tone"),
+    ("pinned", "latest", "retired", "tone"),
     [
-        (None, None, False, "Version not recorded", "muted"),
-        (None, None, True, "Version not recorded · Retired", "muted"),
-        (1, 2, True, "Version 1 · Retired", "muted"),
-        (1, 1, False, "Version 1 · Current", "success"),
-        (1, None, False, "Version 1 · Current", "success"),
-        (1, 2, False, "Version 1 · Superseded (latest is 2)", "warning"),
+        pytest.param(None, 2, False, None, id="no-pinned-version"),
+        pytest.param(1, 1, False, None, id="latest-version"),
+        pytest.param(1, 2, False, "warning", id="newer-version"),
+        pytest.param(1, 1, True, "muted", id="retired"),
+        pytest.param(1, 2, True, "muted", id="retired-with-a-newer-version"),
     ],
 )
-def test_question_version_badge_has_one_label_and_tone_per_state(
-    pinned: int | None, latest: int | None, retired: bool, label: str, tone: str
+def test_question_version_badge_is_drawn_only_for_a_retired_or_changed_question(
+    pinned: int | None, latest: int, retired: bool, tone: str | None
 ) -> None:
     question = cast(
         FormQuestion,
         FormQuestionFactory.build(retired_at=timezone.now() if retired else None),
     )
-    if pinned is not None:
-        question.pinned_version = FormQuestionVersion(number=pinned)
+    # A new instance has no pinned version until a paper sets one.
+    question.pinned_version = (
+        None if pinned is None else FormQuestionVersion(number=pinned)
+    )
 
     badge = question_version_badge(question, latest)
 
-    assert (badge.label, badge.tone) == (label, tone)
+    assert getattr(badge, "tone", None) == tone

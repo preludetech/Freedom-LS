@@ -53,7 +53,6 @@ from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
     MODERATED_BADGE,
     PaperCallout,
     PaperState,
-    QuestionVersionLine,
     QuizAttemptSummaryPanel,
     moderate_mark_action_url,
     openable_sitting_ids,
@@ -72,7 +71,6 @@ from freedom_ls.educator_interface.tests.helpers import (
     _quick_view_url,
     organisation_admin_viewer,
 )
-from freedom_ls.form_engine.conditions import ServedPaper
 from freedom_ls.form_engine.factories import (
     FormFactory,
     FormPageFactory,
@@ -1604,10 +1602,10 @@ def test_a_holders_first_render_holds_no_question_text_and_reads_as_a_non_holder
 
 
 def _sitting_on_version_one(
-    organisation: Organisation, *, source_commit: str = "c1"
+    organisation: Organisation,
 ) -> tuple[VersionedQuiz, FormProgress]:
     """A sitting that chose version 1's correct option, before any revision."""
-    quiz = versioned_quiz(source_commit)
+    quiz = versioned_quiz()
     sitting = _paper_sitting(
         organisation,
         quiz.form,
@@ -1626,50 +1624,29 @@ def _sitting_answered_on_version_one(organisation: Organisation) -> FormProgress
     return sitting
 
 
-def _version_rows(
-    region: lxml.html.HtmlElement,
-) -> list[tuple[str | None, str | None, str | None]]:
-    """Each version row's number, retired flag and badge tone."""
+def _version_rows(region: lxml.html.HtmlElement) -> list[str | None]:
+    """The badge tone of each question that carries a version badge."""
     return [
-        (
-            row.get("data-version"),
-            row.get("data-retired"),
-            row.cssselect("[data-tone]")[0].get("data-tone"),
-        )
+        row.cssselect("[data-tone]")[0].get("data-tone")
         for row in region.cssselect('[data-testid="question-version"]')
     ]
 
 
-CURRENT_ROW = ("1", "false", "success")
-SUPERSEDED_ROW = ("1", "false", "warning")
-RETIRED_ROW = ("1", "true", "muted")
-NOT_RECORDED_ROW = ("", "false", "muted")
-RETIRED_NOT_RECORDED_ROW = ("", "true", "muted")
-
-
-def test_a_sitting_on_the_latest_version_reads_current_with_its_date_and_commit(
+def test_a_sitting_on_the_latest_version_shows_no_version_badge(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
-    commit = "0123456789abcdef0123456789abcdef01234567"  # pragma: allowlist secret
-    quiz, sitting = _sitting_on_version_one(organisation, source_commit=commit)
-    saved_at = FormQuestionVersion.objects.get(question=quiz.question).saved_at
+    _, sitting = _sitting_on_version_one(organisation)
 
     region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == [CURRENT_ROW]
-    (row,) = region.cssselect('[data-testid="question-version"]')
-    (time_element,) = row.cssselect("time")
-    assert time_element.get("datetime") == saved_at.isoformat(timespec="seconds")
-    (code_element,) = row.cssselect("code")
-    assert code_element.text_content() == commit[:7]
-    assert code_element.get("title") == commit
+    assert _version_rows(region) == []
     assert len(_question_views()) == 1
 
 
-def test_a_sitting_on_a_revised_question_reads_superseded_and_is_marked_as_served(
+def test_a_sitting_on_a_revised_question_reads_changed_and_is_marked_as_served(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -1679,14 +1656,7 @@ def test_a_sitting_on_a_revised_question_reads_superseded_and_is_marked_as_serve
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == [SUPERSEDED_ROW]
-    # The badge names the newest version.
-    assert (
-        "2"
-        in region.cssselect('[data-testid="question-version"] [data-tone]')[
-            0
-        ].text_content()
-    )
+    assert _version_rows(region) == ["warning"]
     text = _text(region)
     assert "Original wording" in text
     assert "Original right" in text
@@ -1694,7 +1664,7 @@ def test_a_sitting_on_a_revised_question_reads_superseded_and_is_marked_as_serve
     assert _verdicts(region) == [("correct", "true")]
 
 
-def test_a_sitting_without_a_served_paper_lists_every_question_as_version_not_recorded(
+def test_a_sitting_without_a_served_paper_lists_every_question_with_no_version_badge(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -1711,25 +1681,8 @@ def test_a_sitting_without_a_served_paper_lists_every_question_as_version_not_re
     text = _text(region)
     assert "Question A" in text
     assert "Question B" in text
-    assert _version_rows(region) == [NOT_RECORDED_ROW] * 2
-    assert region.cssselect('[data-testid="question-version"] time') == []
-    assert region.cssselect('[data-testid="question-version"] code') == []
+    assert _version_rows(region) == []
     assert _callout_states(region) == ["predates_served_order"]
-
-
-def test_a_served_question_with_no_pinned_version_reads_version_not_recorded(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    quiz = versioned_quiz()
-    paper = cast(ServedPaper, {**quiz.paper, "versions": {}})
-    sitting = _paper_sitting(organisation, quiz.form, served_paper=paper)
-
-    region = _paper_region(
-        _holder_client(organisation, logged_in_client), organisation, sitting
-    )
-
-    assert _version_rows(region) == [NOT_RECORDED_ROW]
 
 
 def _sitting_without_paper_answered_on_version_one(
@@ -1758,32 +1711,15 @@ def test_a_sitting_without_a_served_paper_reads_the_version_its_answer_records(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == [SUPERSEDED_ROW]
+    assert _version_rows(region) == ["warning"]
     text = _text(region)
     assert "Original wording" in text
     assert "Revised wording" not in text
     assert "Original right" in text
     assert _verdicts(region) == [("correct", "true")]
-    (row,) = region.cssselect('[data-testid="question-version"]')
-    assert row.cssselect("time")
-    assert row.cssselect("code")[0].text_content() == "c1"
 
 
-def test_an_unanswered_question_on_a_sitting_without_a_served_paper_reads_version_not_recorded(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    quiz, sitting = _sitting_without_paper_answered_on_version_one(organisation)
-    _question(quiz.question.form_page, "Unanswered", 1, [("U one", True)])
-
-    region = _paper_region(
-        _holder_client(organisation, logged_in_client), organisation, sitting
-    )
-
-    assert _version_rows(region) == [CURRENT_ROW, NOT_RECORDED_ROW]
-
-
-def test_a_retired_question_on_a_sitting_without_a_served_paper_reads_its_answered_version(
+def test_a_retired_question_on_a_sitting_without_a_served_paper_reads_retired(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -1794,10 +1730,10 @@ def test_a_retired_question_on_a_sitting_without_a_served_paper_reads_its_answer
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == [RETIRED_ROW]
+    assert _version_rows(region) == ["muted"]
 
 
-def test_a_non_holder_sees_no_version_line(
+def test_a_non_holder_sees_no_version_badge(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -1808,7 +1744,6 @@ def test_a_non_holder_sees_no_version_line(
     )
 
     assert region.cssselect('[data-testid="question-version"]') == []
-    assert region.cssselect("[data-version]") == []
 
 
 def test_a_retired_question_with_a_newer_version_reads_retired_and_keeps_its_paper(
@@ -1823,14 +1758,14 @@ def test_a_retired_question_with_a_newer_version_reads_retired_and_keeps_its_pap
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == [RETIRED_ROW]
+    assert _version_rows(region) == ["muted"]
     text = _text(region)
     assert "Original wording" in text
     assert "Original right" in text
     assert _verdicts(region) == [("correct", "true")]
 
 
-def test_a_retired_question_with_no_served_paper_reads_version_not_recorded_retired(
+def test_an_unanswered_retired_question_with_no_served_paper_reads_retired(
     logged_in_client: Callable[[User], Client],
 ) -> None:
     organisation = OrganisationFactory()
@@ -1844,7 +1779,7 @@ def test_a_retired_question_with_no_served_paper_reads_version_not_recorded_reti
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert _version_rows(region) == [RETIRED_NOT_RECORDED_ROW]
+    assert _version_rows(region) == ["muted"]
 
 
 def test_a_non_holder_sees_no_retired_state_on_a_retired_question(
@@ -1859,7 +1794,6 @@ def test_a_non_holder_sees_no_retired_state_on_a_retired_question(
     )
 
     assert region.cssselect('[data-testid="question-version"]') == []
-    assert region.cssselect("[data-retired]") == []
 
 
 def test_the_latest_version_lookup_adds_exactly_one_query_to_the_paper(
@@ -2303,22 +2237,6 @@ def test_the_question_quick_view_offers_no_trigger_for_a_question_the_system_doe
     assert _moderate_triggers(view) == []
 
 
-def test_a_version_row_with_a_blank_commit_shows_the_date_and_no_commit(
-    logged_in_client: Callable[[User], Client],
-) -> None:
-    organisation = OrganisationFactory()
-    _, sitting = _sitting_on_version_one(organisation, source_commit="")
-
-    region = _paper_region(
-        _holder_client(organisation, logged_in_client), organisation, sitting
-    )
-
-    row = region.cssselect('[data-testid="question-version"]')[0]
-    assert _version_rows(region) == [CURRENT_ROW]
-    assert len(row.cssselect("time")) == 1
-    assert row.cssselect("code") == []
-
-
 def test_the_next_attempt_time_in_a_status_cell_is_left_for_the_browser_to_convert() -> (
     None
 ):
@@ -2337,27 +2255,3 @@ def test_the_next_attempt_time_in_a_status_cell_is_left_for_the_browser_to_conve
 
     (opens,) = cell.cssselect("time[x-data='localTime']")
     assert opens.get("datetime") == "2026-12-18T17:21:00+00:00"
-
-
-def test_the_saved_time_of_a_question_version_is_left_for_the_browser_to_convert() -> (
-    None
-):
-    """The paper printed a version's "Saved" time in the server zone."""
-    question = Mock(id=UUID(int=1))
-    line = QuestionVersionLine(
-        badge=StatusBadge("success", "Current"),
-        saved_at=datetime(2026, 12, 18, 17, 13, tzinfo=UTC),
-        source_commit="",
-        number=1,
-        retired=False,
-    )
-
-    row = lxml.html.fromstring(
-        render_to_string(
-            "educator_interface/partials/quiz_attempt_version.html",
-            {"question": question, "question_versions": {question.id: line}},
-        )
-    )
-
-    (saved,) = row.cssselect("time[x-data='localTime']")
-    assert saved.get("datetime") == "2026-12-18T17:13:00+00:00"

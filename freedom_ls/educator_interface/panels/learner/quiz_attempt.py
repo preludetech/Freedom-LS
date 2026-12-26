@@ -575,35 +575,6 @@ def sitting_marks(sitting: FormProgress) -> SittingMarks:
     )
 
 
-@dataclass(frozen=True)
-class QuestionVersionLine:
-    """What the paper says about the version of one question a sitting
-    answered. `saved_at` is None and `source_commit` is blank when the
-    question has no pinned version."""
-
-    badge: StatusBadge
-    saved_at: datetime | None
-    source_commit: str
-    number: int | None
-    retired: bool
-
-
-def _question_version_line(
-    question: FormQuestion, latest_number: int | None
-) -> QuestionVersionLine:
-    badge = question_version_badge(question, latest_number)
-    version = question.pinned_version
-    if version is None:
-        return QuestionVersionLine(badge, None, "", None, question.is_retired)
-    return QuestionVersionLine(
-        badge,
-        version.saved_at,
-        version.source_commit,
-        version.number,
-        question.is_retired,
-    )
-
-
 PaperState = Literal[
     "disturbed_fail",
     "score_outdated",
@@ -712,8 +683,11 @@ def quiz_attempt_paper_context(
         "existing_answers": answers,
         "show_answer_key": True,
         "question_marks": loaded.marks,
-        "question_versions": {
-            q.id: _question_version_line(q, latest.get(q.id)) for q in path.questions()
+        # Only the questions that have a badge.
+        "question_version_badges": {
+            q.id: badge
+            for q in path.questions()
+            if (badge := question_version_badge(q, latest.get(q.id)))
         },
         "can_moderate": can_moderate,
         "moderated_badge": MODERATED_BADGE,
