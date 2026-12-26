@@ -27,6 +27,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     organisation_admin_viewer,
     page_after_adding_rows,
     profile_picture_sources,
+    trigger_places,
 )
 from freedom_ls.learner_management.factories import (
     CohortFactory,
@@ -460,22 +461,15 @@ def test_the_staff_quick_view_is_a_404_for_someone_not_on_the_staff(
 
 @pytest.mark.django_db
 class TestMembersEmptyState:
-    def test_the_add_member_action_is_offered_to_an_admin_in_the_header_only(
+    def test_the_add_member_action_is_offered_to_an_admin_in_the_header_and_the_empty_table(
         self, staff_client: Client
     ) -> None:
         document = _staff_page(staff_client, OrganisationFactory())
 
-        assert (
-            len(
-                document.cssselect(
-                    "#main-content a[aria-haspopup='dialog'][hx-get*='/staff/__actions/add_staff_member']"
-                )
-            )
-            == 1
+        triggers = document.cssselect(
+            "#main-content a[aria-haspopup='dialog'][hx-get*='/staff/__actions/add_staff_member']"
         )
-        assert not document.cssselect(
-            "[data-table-region] table tbody td a[aria-haspopup='dialog']"
-        )
+        assert trigger_places(triggers) == {"header", "table"}
 
     def test_the_add_member_action_is_not_offered_to_a_cohort_viewer(
         self, mock_site_context: Site, logged_in_client

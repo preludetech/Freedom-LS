@@ -82,6 +82,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _unregister_url,
     assert_refusal_dialog,
     course_per_reach_row,
+    trigger_places,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -1320,13 +1321,15 @@ def _add_learners_url(organisation: Organisation, cohort: Cohort) -> str:
     )
 
 
-def _learner_tab_triggers(client: Client, cohort: Cohort) -> list[str]:
+def _learner_tab_triggers(
+    client: Client, cohort: Cohort
+) -> list[lxml.html.HtmlElement]:
     url = _cohort_url(cohort.organisation, cohort, "/__tabs/learners")
     document = lxml.html.fromstring(client.get(url).content.decode())
     return [
-        trigger_url(button)
+        button
         for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
-        if "add_existing_learners" in (trigger_url(button))
+        if "add_existing_learners" in trigger_url(button)
     ]
 
 
@@ -1340,7 +1343,7 @@ def test_a_cohort_admin_without_add_learner_sees_the_learner_picker_on_the_cohor
 
     triggers = _learner_tab_triggers(logged_in_client(educator), cohort)
 
-    assert len(triggers) == 1
+    assert trigger_places(triggers) == {"header", "table"}
 
 
 @pytest.mark.django_db

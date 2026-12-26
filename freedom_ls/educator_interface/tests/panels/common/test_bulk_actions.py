@@ -270,7 +270,7 @@ def test_bulk_confirmation_above_the_threshold_shows_only_the_total_and_runs_in_
     )
 
     wording = response.context["wording"]
-    assert re.findall(r"\d+", wording.sentence) == ["3"]
+    assert re.findall(r"\d+", response.context["title"]) == ["3"]
     assert wording.skip_lines == []
     assert response.context["runs_in_request"] is False
 

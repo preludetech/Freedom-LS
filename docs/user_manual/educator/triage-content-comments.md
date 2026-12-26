@@ -16,7 +16,6 @@ source_files:
   - freedom_ls/educator_interface/panels/common/content_comment_access.py
   - freedom_ls/educator_interface/panels/course/course_lists.py
   - freedom_ls/educator_interface/forms.py
-  - freedom_ls/educator_interface/templates/educator_interface/panels/content_comments_intro.html
   - freedom_ls/educator_interface/templates/educator_interface/quick_views/content_comment.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/content_comment_thread.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/content_comment_card.html

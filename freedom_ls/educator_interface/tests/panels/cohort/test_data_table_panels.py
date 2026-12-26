@@ -40,6 +40,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _interface_url,
     _region_text,
     _who_choice_labels,
+    trigger_places,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -173,13 +174,15 @@ def test_learners_page_param_leaves_course_registrations_on_page_one(
     assert "Course 1" in content
 
 
-def _register_triggers(document: lxml.html.HtmlElement, cohort: Cohort) -> list[str]:
+def _register_triggers(
+    document: lxml.html.HtmlElement, cohort: Cohort
+) -> list[lxml.html.HtmlElement]:
     url = _interface_url(
         cohort.organisation.slug,
         f"cohorts/{cohort.pk}/__tabs/courses/__actions/register",
     )
     return [
-        trigger_url(button)
+        button
         for button in document.cssselect("a[aria-haspopup='dialog'][hx-get]")
         if trigger_url(button) == url
     ]
@@ -199,7 +202,7 @@ def test_the_courses_tab_offers_register_to_a_cohort_admin(
         _interface_url(cohort.organisation.slug, f"cohorts/{cohort.pk}/__tabs/courses"),
     )
 
-    assert len(_register_triggers(document, cohort)) == 1
+    assert trigger_places(_register_triggers(document, cohort)) == {"header", "table"}
 
 
 @pytest.mark.django_db

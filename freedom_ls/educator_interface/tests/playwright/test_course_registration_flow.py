@@ -47,7 +47,10 @@ def _assert_registering_a_cohort_adds_it(page: Page) -> None:
     panel = page.locator("section[data-panel='cohorts']")
     row = panel.get_by_role("row").filter(has_text="Cohort A")
 
-    panel.get_by_role("link", name="Register", exact=True).click()
+    # The empty table offers the action too, under its message.
+    panel.locator("[data-table-region]").get_by_role(
+        "link", name="Register", exact=True
+    ).click()
     modal.get_by_label("Cohort").select_option(label="Cohort A")
     modal.get_by_role("button", name="Register", exact=True).click()
 
@@ -82,7 +85,7 @@ def _assert_registering_the_cohort_again_reuses_its_row(page: Page) -> None:
     panel = page.locator("section[data-panel='cohorts']")
     row = panel.get_by_role("row").filter(has_text="Cohort A")
 
-    panel.get_by_role("link", name="Register", exact=True).click()
+    panel.get_by_role("link", name="Register", exact=True).first.click()
     modal.get_by_label("Cohort").select_option(label="Cohort A")
     modal.get_by_role("button", name="Register", exact=True).click()
 
@@ -99,7 +102,7 @@ def _assert_registering_a_learner_adds_them(page: Page, name: str) -> None:
     panel = page.locator("section[data-panel='learners']")
     row = panel.get_by_role("row").filter(has_text=name)
 
-    panel.get_by_role("link", name="Register", exact=True).click()
+    panel.get_by_role("link", name="Register", exact=True).first.click()
     modal.get_by_label("Learner").select_option(label=name)
     modal.get_by_role("button", name="Register", exact=True).click()
 

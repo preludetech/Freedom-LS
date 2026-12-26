@@ -48,7 +48,7 @@ def _assert_registering_and_deactivating_from_the_cohort_tab(
     modal = page.locator("#app-modal")
     main = page.locator("#main-content")
 
-    main.get_by_role("link", name="Register for a course", exact=True).click()
+    main.get_by_role("link", name="Register for a course", exact=True).first.click()
     expect(modal.get_by_role("heading"), "cohort tab: wrong title").to_have_text(
         "Register Evening group for a course?"
     )
@@ -81,7 +81,7 @@ def _assert_registering_and_deactivating_from_the_cohort_tab(
         page.get_by_role("link", name="Courses 0", exact=True),
         "cohort tab deactivate: tab count not 0",
     ).to_be_visible()
-    main.get_by_role("link", name="Register for a course", exact=True).click()
+    main.get_by_role("link", name="Register for a course", exact=True).first.click()
     expect(
         modal.get_by_label("Course").locator("option", has_text="Algebra"),
         "cohort tab: deactivated course not offered again",

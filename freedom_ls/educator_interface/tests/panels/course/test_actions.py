@@ -46,6 +46,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _lines_by_testid,
     _post,
     assert_refusal_dialog,
+    trigger_places,
 )
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -361,10 +362,10 @@ def _register_url(organisation: Organisation, course: Course) -> str:
     )
 
 
-def _register_triggers(document: lxml.html.HtmlElement) -> int:
-    """How many Register triggers the Cohort registrations panel has."""
+def _register_triggers(document: lxml.html.HtmlElement) -> set[str]:
+    """Where the Cohort registrations panel has Register triggers."""
     (panel,) = document.cssselect("section[data-panel='cohorts']")
-    return len(_triggers_of(panel, "register_cohort"))
+    return trigger_places(_triggers_of(panel, "register_cohort"))
 
 
 def _options(response_content: bytes) -> list[str]:
@@ -383,7 +384,7 @@ def _title(response_content: bytes) -> str:
 
 
 @pytest.mark.django_db
-def test_both_footers_show_register_to_an_organisation_admin(
+def test_both_panels_show_register_to_an_organisation_admin(
     role_holder_client: RoleHolderClient,
 ) -> None:
     organisation = OrganisationFactory()
@@ -395,11 +396,11 @@ def test_both_footers_show_register_to_an_organisation_admin(
     assert (
         _register_triggers(document),
         _learner_register_triggers(document),
-    ) == (1, 1)
+    ) == ({"header", "table"}, {"header", "table"})
 
 
 @pytest.mark.django_db
-def test_both_footers_show_register_to_a_cohort_only_role(
+def test_both_panels_show_register_to_a_cohort_only_role(
     role_holder_client: RoleHolderClient,
 ) -> None:
     organisation = OrganisationFactory()
@@ -412,11 +413,11 @@ def test_both_footers_show_register_to_a_cohort_only_role(
     assert (
         _register_triggers(document),
         _learner_register_triggers(document),
-    ) == (1, 1)
+    ) == ({"header", "table"}, {"header", "table"})
 
 
 @pytest.mark.django_db
-def test_both_footers_hide_register_from_a_cohort_viewer(
+def test_both_panels_hide_register_from_a_cohort_viewer(
     role_holder_client: RoleHolderClient,
 ) -> None:
     organisation = OrganisationFactory()
@@ -429,7 +430,7 @@ def test_both_footers_hide_register_from_a_cohort_viewer(
     assert (
         _register_triggers(document),
         _learner_register_triggers(document),
-    ) == (0, 0)
+    ) == (set(), set())
 
 
 @pytest.mark.django_db
@@ -934,10 +935,10 @@ def _learner_options(response_content: bytes) -> list[str]:
     )
 
 
-def _learner_register_triggers(document: lxml.html.HtmlElement) -> int:
-    """How many Register triggers the Direct registrations panel has."""
+def _learner_register_triggers(document: lxml.html.HtmlElement) -> set[str]:
+    """Where the Direct registrations panel has Register triggers."""
     (panel,) = document.cssselect("section[data-panel='learners']")
-    return len(_triggers_of(panel, "register_learner"))
+    return trigger_places(_triggers_of(panel, "register_learner"))
 
 
 def _named_learner(

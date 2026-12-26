@@ -47,6 +47,7 @@ from freedom_ls.educator_interface.tests.helpers import (
     _state_url,
     _text,
     assert_refusal_dialog,
+    trigger_places,
 )
 from freedom_ls.learner_management.capabilities import can
 from freedom_ls.learner_management.factories import (
@@ -703,7 +704,7 @@ def test_a_cohort_admin_reaching_the_add_member_url_gets_404(
 
 
 @pytest.mark.django_db
-def test_a_site_admin_with_no_role_opens_an_empty_staff_page_with_one_add_trigger(
+def test_a_site_admin_with_no_role_opens_an_empty_staff_page_that_offers_add(
     mock_site_context, logged_in_client, organisation
 ):
     site_admin = UserFactory(staff=True)
@@ -718,11 +719,8 @@ def test_a_site_admin_with_no_role_opens_an_empty_staff_page_with_one_add_trigge
     assert response.status_code == 200
     document = lxml.html.fromstring(response.content.decode())
     add_trigger = "[hx-get*='/staff/__actions/add_staff_member']"
-    assert len(document.cssselect(f"#main-content {add_trigger}")) == 1
-    assert not document.cssselect(f"[data-table-region] tbody {add_trigger}")
-    # The page header holds the add action; the empty state does not repeat it.
-    (cell,) = document.cssselect("#main-content tbody td")
-    assert not cell.cssselect("button, a")
+    triggers = document.cssselect(f"#main-content {add_trigger}")
+    assert trigger_places(triggers) == {"header", "table"}
 
 
 @pytest.mark.django_db

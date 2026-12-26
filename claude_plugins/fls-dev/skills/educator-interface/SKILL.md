@@ -48,8 +48,8 @@ instance pages that puts each action here:
 | A cohort's Settings tab and a learner's Settings tab | A Messaging settings panel (the three flags as inherited-setting rows; Save messaging settings in the card footer, left off an inactive cohort or learner), contributed by `messaging_policy` |
 | A cohort's Courses panel | Messaging settings on each registration's row: that registration's own override |
 
-Two buttons are exceptions to the rule in `Skill(panel-framework:defining-a-panel)` that an empty
-state repeats no add button. Create cohort on the Dashboard and Register for a course on the cohort
+Two buttons are exceptions to the rule in `Skill(panel-framework:defining-a-panel)` that a panel's
+add button sits in its header. Create cohort on the Dashboard and Register for a course on the cohort
 Overview sit in the empty state only. The Dashboard's Create cohort dialog has no "Add and add
 another", which would leave the empty state showing behind it.
 

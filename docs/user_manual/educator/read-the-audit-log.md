@@ -14,7 +14,6 @@ source_files:
   - freedom_ls/educator_interface/panels/audit_log/filters.py
   - freedom_ls/educator_interface/panels/audit_log/targets.py
   - freedom_ls/educator_interface/panels/audit_log/scope.py
-  - freedom_ls/educator_interface/templates/educator_interface/panels/audit_log_intro.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/audit_row_detail.html
   - freedom_ls/educator_interface/templates/educator_interface/partials/audit_person.html
   - freedom_ls/educator_interface/templates/educator_interface/data-table-cells/audit_who.html

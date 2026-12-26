@@ -1268,3 +1268,13 @@ def _viewer(
     cohort = _cohort(organisation)
     CohortMembershipFactory(cohort=cohort, learner=learner)
     return logged_in_client(_cohort_admin_on(organisation, cohort))
+
+
+def trigger_places(triggers: Sequence[lxml.html.HtmlElement]) -> set[str]:
+    """Where an action's triggers sit: "table" for one inside a data table's
+    region, "header" for one outside it. An empty table offers its create action
+    twice, in its row and in its card list."""
+    return {
+        "table" if trigger.xpath("ancestor::*[@data-table-region]") else "header"
+        for trigger in triggers
+    }

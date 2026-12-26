@@ -102,6 +102,7 @@ def _filtered_empty_faults(table: type[DataTable]) -> list[str]:
             "has_filters": bool(table.get_filters()),
             "empty_no_results": table.empty_no_results,
             "empty_message": table.empty_message,
+            "noun": table.noun,
             "clear_changes": {},
             "clear_search_changes": {},
             "page_url": "/x/",
