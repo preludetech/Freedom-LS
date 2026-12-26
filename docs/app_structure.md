@@ -235,6 +235,7 @@ flowchart TB
     organisations --> base
     organisations --> site_aware_models
     public_profiles --> accounts
+    public_profiles --> base
     public_profiles --> learner_management
     public_profiles --> site_aware_models
     qa_helpers --> accounts
@@ -254,6 +255,7 @@ flowchart TB
     qa_helpers --> learner_progress
     qa_helpers --> messaging_policy
     qa_helpers --> organisations
+    qa_helpers --> public_profiles
     qa_helpers --> reports
     qa_helpers --> role_based_permissions
     qa_helpers --> site_aware_models
@@ -386,8 +388,8 @@ flowchart TB
 | messaging_policy | accounts, audit_log, base, comms, educator_interface, learner_management, organisations, role_based_permissions, site_aware_models | — |
 | meta_pixel | base | accounts, content_engine, learner_management |
 | organisations | base, site_aware_models | accounts, role_based_permissions |
-| public_profiles | accounts, learner_management, site_aware_models | — |
-| qa_helpers | accounts, audit_log, base, comms, content_base, content_comments, content_engine, course_applications, course_recommendations, deadlines, dev_tools, form_engine, learner_interface, learner_management, learner_progress, messaging_policy, organisations, reports, role_based_permissions, site_aware_models, webhooks | educator_interface |
+| public_profiles | accounts, base, learner_management, site_aware_models | — |
+| qa_helpers | accounts, audit_log, base, comms, content_base, content_comments, content_engine, course_applications, course_recommendations, deadlines, dev_tools, form_engine, learner_interface, learner_management, learner_progress, messaging_policy, organisations, public_profiles, reports, role_based_permissions, site_aware_models, webhooks | educator_interface |
 | referral_tracking | accounts, api, base, site_aware_models | audit_log |
 | registration_rules | accounts, audit_log, base, content_engine, course_recommendations, hr_attributes, learner_management, learner_progress, organisations, site_aware_models | comms, webhooks |
 | reports | accounts, audit_log, base, content_engine, form_engine, learner_management, learner_progress, organisations, site_aware_models | role_based_permissions |
