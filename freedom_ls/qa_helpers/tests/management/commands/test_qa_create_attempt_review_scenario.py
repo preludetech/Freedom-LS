@@ -4,6 +4,7 @@ question before its first sitting and makes nothing twice on a re-run."""
 from __future__ import annotations
 
 import re
+from typing import cast
 
 import pytest
 
@@ -17,6 +18,10 @@ if "freedom_ls.qa_helpers" not in settings.INSTALLED_APPS:  # pragma: no cover
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.models import Course
+from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
+    PaperCallout,
+    quiz_attempt_paper_context,
+)
 from freedom_ls.form_engine.models import (
     Form,
     FormProgress,
@@ -41,6 +46,10 @@ from freedom_ls.qa_helpers.management.commands.qa_create_attempt_review_scenario
     L1,
     L2,
     L3,
+    L4,
+    QUIZ_E,
+    QUIZ_F,
+    QUIZ_G,
     SOURCE_COMMIT,
 )
 from freedom_ls.qa_helpers.tests.seed_identity import (
@@ -55,7 +64,7 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.dev_tooling]
 NORTHWIND_LOGISTICS_SLUG = "northwind-logistics"
 SCENARIO_WORDS = re.compile(r"legacy|revised|removed|\\bquiz [a-d]\\b", re.IGNORECASE)
 COMMAND = "qa_create_attempt_review_scenario"
-EMAILS = [person.email for person in (L1, L2, L3, C1_LEARNER, EDUCATOR)]
+EMAILS = [person.email for person in (L1, L2, L3, L4, C1_LEARNER, EDUCATOR)]
 
 
 @pytest.fixture
@@ -163,6 +172,27 @@ def test_the_seed_builds_its_learners_and_sittings_once(seeded: Site) -> None:
     )
     titles = [course.title, course.description] + [form.title for form in forms]
     assert [t for t in titles if SCENARIO_WORDS.search(t)] == []
+
+    sittings = {
+        sitting.form.slug: sitting
+        for sitting in FormProgress.objects.filter(user__email=L4.email).select_related(
+            "form"
+        )
+    }
+    assert set(sittings) == {QUIZ_E.slug, QUIZ_F.slug, QUIZ_G.slug}
+    disturbed = cast(
+        PaperCallout,
+        quiz_attempt_paper_context(sittings[QUIZ_E.slug])["paper_callout"],
+    )
+    assert (disturbed.lead.state, len(disturbed.details)) == ("disturbed_fail", 1)
+    outdated = cast(
+        PaperCallout,
+        quiz_attempt_paper_context(sittings[QUIZ_F.slug])["paper_callout"],
+    )
+    assert (outdated.lead.state, len(outdated.details)) == ("score_outdated", 2)
+    changed_mark = sittings[QUIZ_G.slug]
+    assert changed_mark.quiz_pass_percentage == 70
+    assert changed_mark.form.quiz_pass_percentage == 50
 
     before = _row_counts()
     call_command(COMMAND)

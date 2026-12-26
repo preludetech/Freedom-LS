@@ -12,6 +12,11 @@ Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
    3. Radio Procedures (quiz C) - QUIZ, pass mark 50.
    4. Airspace and Charts (quiz D) - QUIZ, pass mark 50, its third question optional.
    5. A survey - UNSCORED.
+   6. Emergency Planning (quiz E) - QUIZ, pass mark 50, its page holding a
+      content block.
+   7. Navigation Basics (quiz F) - QUIZ, pass mark 50, its third question
+      optional.
+   8. Fuel Planning (quiz G) - QUIZ, pass mark 70 when built.
 
 2. The admin (demodev@email.com) as organisation admin of Your Brand
    and of Northwind Logistics.
@@ -21,13 +26,18 @@ Creates, idempotently, on one site (default: FORCE_SITE_NAME, else DemoDev):
    page, question and option order differs from the authored order; a legacy
    Quiz B sitting (``served_paper`` and ``asked`` nulled); a Quiz C sitting
    after which the correct option of one question moved; a Quiz D sitting
-   after which its unanswered served question was deleted; a completed survey.
+   after which its unanswered served question was retired; a completed survey.
 4. Learner L2 in Northwind Logistics, registered individually, with one
    completed Quiz A sitting.
 5. Cohorts C1 and C2 in Your Brand, both registered on the
    course; a learner in each (the C2 one is L3) with one completed Quiz A
    sitting; L1 is a member of C1; educator E holding ``cohort_viewer`` on C1
    only.
+6. Learner L4 in Your Brand, a member of cohort C1, with: a Quiz E sitting
+   failed for a disturbance, after which the content block it was served was
+   deleted; a Quiz F sitting with one question unanswered, its ``served_paper``,
+   ``asked`` and pass mark nulled and one correct option then moved; a Quiz G
+   sitting scoring 50%, after which the quiz's pass mark dropped from 70 to 50.
 
 Every sitting goes through ``get_or_create_incomplete`` (so it has its
 CourseFormAttempt), ``build_served_paper`` (the product's own shuffler) and
@@ -62,6 +72,7 @@ from freedom_ls.content_engine.factories import (
 from freedom_ls.content_engine.models import Course
 from freedom_ls.dev_tools.demo_organisations import ensure_northwind_logistics
 from freedom_ls.form_engine.conditions import ServedPaper
+from freedom_ls.form_engine.enums import CompletionReason, DisturbanceKind
 from freedom_ls.form_engine.factories import (
     FormContentFactory,
     FormFactory,
@@ -386,6 +397,126 @@ SURVEY = FormSpec(
     ),
 )
 
+QUIZ_E = FormSpec(
+    title="Emergency Planning",
+    slug="aviation-safety-emergency-planning",
+    strategy=FormStrategy.QUIZ,
+    quiz_pass_percentage=50,
+    pages=(
+        PageSpec(
+            title="Emergencies",
+            content="Think about what you would do first in each case.",
+            questions=(
+                QuestionSpec(
+                    "e1",
+                    "Which call is used for a life-threatening emergency?",
+                    QuestionType.MULTIPLE_CHOICE,
+                    (
+                        OptionSpec("Mayday", True),
+                        OptionSpec("Pan-pan"),
+                        OptionSpec("Securite"),
+                    ),
+                ),
+                QuestionSpec(
+                    "e2",
+                    "After an engine failure, what do you do first?",
+                    QuestionType.MULTIPLE_CHOICE,
+                    (
+                        OptionSpec("Set the best glide speed", True),
+                        OptionSpec("Call the passengers' families"),
+                        OptionSpec("Raise the nose to climb"),
+                    ),
+                ),
+            ),
+        ),
+    ),
+)
+
+QUIZ_F = FormSpec(
+    title="Navigation Basics",
+    slug="aviation-safety-navigation-basics",
+    strategy=FormStrategy.QUIZ,
+    quiz_pass_percentage=50,
+    pages=(
+        PageSpec(
+            title="Finding your way",
+            questions=(
+                QuestionSpec(
+                    "f1",
+                    "What is one nautical mile close to?",
+                    QuestionType.MULTIPLE_CHOICE,
+                    (
+                        OptionSpec("1,852 metres", True),
+                        OptionSpec("1,609 metres"),
+                        OptionSpec("1,000 metres"),
+                    ),
+                ),
+                QuestionSpec(
+                    "f2",
+                    "Which north does a magnetic compass point to?",
+                    QuestionType.MULTIPLE_CHOICE,
+                    (
+                        OptionSpec("Magnetic north", True),
+                        OptionSpec("True north"),
+                        OptionSpec("Grid north"),
+                    ),
+                ),
+                QuestionSpec(
+                    "f3",
+                    "Which line on a chart joins places of equal magnetic variation?",
+                    QuestionType.MULTIPLE_CHOICE,
+                    (
+                        OptionSpec("Isogonal", True),
+                        OptionSpec("Isobar"),
+                        OptionSpec("Contour"),
+                    ),
+                    required=False,
+                ),
+            ),
+        ),
+    ),
+)
+# After L4's Quiz F sitting, f2's correct option moves from magnetic to true north.
+QUIZ_F_CHANGED_SLOT = "f2"
+QUIZ_F_OLD_CORRECT = "Magnetic north"
+QUIZ_F_NEW_CORRECT = "True north"
+
+QUIZ_G = FormSpec(
+    title="Fuel Planning",
+    slug="aviation-safety-fuel-planning",
+    strategy=FormStrategy.QUIZ,
+    quiz_pass_percentage=70,
+    pages=(
+        PageSpec(
+            title="Fuel",
+            questions=(
+                QuestionSpec(
+                    "g1",
+                    "When should you check the fuel for water?",
+                    QuestionType.MULTIPLE_CHOICE,
+                    (
+                        OptionSpec("Before the first flight of the day", True),
+                        OptionSpec("Once a year"),
+                        OptionSpec("Only after rain"),
+                    ),
+                ),
+                QuestionSpec(
+                    "g2",
+                    "What is the final reserve fuel for?",
+                    QuestionType.MULTIPLE_CHOICE,
+                    (
+                        OptionSpec("Landing safely after delays", True),
+                        OptionSpec("Taxiing to the runway"),
+                        OptionSpec("Warming the engine"),
+                    ),
+                ),
+            ),
+        ),
+    ),
+)
+# After L4's Quiz G sitting, the pass mark drops to this.
+QUIZ_G_NEW_PASS_MARK = 50
+
 BRIEFING = "Point out the exits, the seat belt and where the fire extinguisher is."
 
 QUIZ_A_FAIL: AnswerPlan = {
@@ -409,6 +540,15 @@ QUIZ_A_IN_PROGRESS: AnswerPlan = {"mc": ("Heading indicator",)}
 QUIZ_B_ANSWERS: AnswerPlan = {"b1": ("Cumulonimbus",), "b2": ("Fuel prices",)}
 QUIZ_C_ANSWERS: AnswerPlan = {"c1": ("Roger",), "c2": ("7600",)}
 QUIZ_D_ANSWERS: AnswerPlan = {"d1": ("Class G",), "d2": ("Control zone",)}
+QUIZ_E_ANSWERS: AnswerPlan = {
+    "e1": ("Mayday",),
+    "e2": ("Raise the nose to climb",),
+}
+QUIZ_F_ANSWERS: AnswerPlan = {"f1": ("1,852 metres",), "f2": ("Magnetic north",)}
+QUIZ_G_ANSWERS: AnswerPlan = {
+    "g1": ("Before the first flight of the day",),
+    "g2": ("Taxiing to the runway",),
+}
 SURVEY_ANSWERS: AnswerPlan = {
     "s1": ("Somewhat useful",),
     "s2": "More practice questions, please.",
@@ -417,6 +557,7 @@ SURVEY_ANSWERS: AnswerPlan = {
 L1 = PersonSpec("L1", "lerato.mokoena@yourbrand.test", "Lerato", "Mokoena")
 L2 = PersonSpec("L2", "liam.naidoo@yourbrand.test", "Liam", "Naidoo")
 L3 = PersonSpec("L3", "lungi.dube@yourbrand.test", "Lungi", "Dube")
+L4 = PersonSpec("L4", "lindiwe.khumalo@yourbrand.test", "Lindiwe", "Khumalo")
 C1_LEARNER = PersonSpec("C1 learner", "carla.botha@yourbrand.test", "Carla", "Botha")
 EDUCATOR = PersonSpec("E", "esi.mensah@yourbrand.test", "Esi", "Mensah")
 C1_NAME = "Aviation Safety Spring Intake"
@@ -664,6 +805,7 @@ def _sit(
     started_days_ago: float,
     complete: bool = True,
     differs: bool = False,
+    disturbance_kind: DisturbanceKind | None = None,
 ) -> FormProgress:
     """One sitting of `built` in the learner's course record, through the
     product's own attempt, serving and completion code, then backdated."""
@@ -683,11 +825,20 @@ def _sit(
         )
         sitting.refresh_from_db()
         return sitting
-    sitting.complete()
+    if disturbance_kind is None:
+        sitting.complete()
+    else:
+        sitting.complete(
+            CompletionReason.DISTURBED_FAIL,
+            disturbance_kind=disturbance_kind,
+            disturbed_at=timezone.now(),
+        )
     sitting.refresh_from_db()
+    completed = started + timedelta(minutes=12)
     FormProgress.objects.filter(pk=sitting.pk).update(
         start_time=started,
-        completed_time=started + timedelta(minutes=12),
+        completed_time=completed,
+        disturbed_at=None if disturbance_kind is None else completed,
         furthest_page_id=_page_id(sitting, built.form, last=True),
     )
     sitting.refresh_from_db()
@@ -751,6 +902,38 @@ def _seed_l1(
     _sit(user, course, forms["S"], SURVEY_ANSWERS, site, started_days_ago=2)
 
 
+def _seed_l4(
+    user: User, course: Course, forms: dict[str, BuiltForm], site: Site
+) -> None:
+    _sit(
+        user,
+        course,
+        forms["E"],
+        QUIZ_E_ANSWERS,
+        site,
+        started_days_ago=3,
+        disturbance_kind=DisturbanceKind.AWAY,
+    )
+    # A content block, not a question: an answered question is PROTECTed, and a
+    # retired one still shows on the paper.
+    FormContent.objects.filter(form_page__form=forms["E"].form).delete()
+
+    unrecorded = _sit(
+        user, course, forms["F"], QUIZ_F_ANSWERS, site, started_days_ago=2
+    )
+    FormProgress.objects.filter(pk=unrecorded.pk).update(
+        served_paper=None, asked=None, quiz_pass_percentage=None
+    )
+    changed = forms["F"].questions[QUIZ_F_CHANGED_SLOT]
+    changed.options.filter(text=QUIZ_F_OLD_CORRECT).update(correct=False)
+    changed.options.filter(text=QUIZ_F_NEW_CORRECT).update(correct=True)
+
+    _sit(user, course, forms["G"], QUIZ_G_ANSWERS, site, started_days_ago=1)
+    Form.objects.filter(pk=forms["G"].form.pk).update(
+        quiz_pass_percentage=QUIZ_G_NEW_PASS_MARK
+    )
+
+
 @click.command()
 @seed_site_name_option(help="Site name to create the data on.")
 def command(site_name: str) -> None:
@@ -777,6 +960,9 @@ def _build_forms_before_the_sittings(site: Site) -> dict[str, BuiltForm]:
             "C": _build_form(QUIZ_C, site, SOURCE_COMMIT),
             "D": _build_form(QUIZ_D, site, SOURCE_COMMIT),
             "S": _build_form(SURVEY, site, SOURCE_COMMIT),
+            "E": _build_form(QUIZ_E, site, SOURCE_COMMIT),
+            "F": _build_form(QUIZ_F, site, SOURCE_COMMIT),
+            "G": _build_form(QUIZ_G, site, SOURCE_COMMIT),
         }
 
 
@@ -793,7 +979,7 @@ def _seed_and_report(site: Site) -> None:
     course = Course.objects.get(pk=course.pk)
 
     users: dict[str, User] = {}
-    for spec in (L1, L2, L3, C1_LEARNER, EDUCATOR):
+    for spec in (L1, L2, L3, L4, C1_LEARNER, EDUCATOR):
         users[spec.label], _created = _get_or_create_user(
             site, spec.email, spec.first_name, spec.last_name
         )
@@ -805,10 +991,13 @@ def _seed_and_report(site: Site) -> None:
         _register_cohort(cohort, course, site)
         _add_member(users[spec.label], cohort, site)
     _add_member(users[L1.label], c1, site)
+    _add_member(users[L4.label], c1, site)
     assign_object_role(users[EDUCATOR.label], c1, "cohort_viewer", assigned_by=admin)
 
     if not _has_sittings(users[L1.label], course):
         _seed_l1(users[L1.label], course, forms, site)
+    if not _has_sittings(users[L4.label], course):
+        _seed_l4(users[L4.label], course, forms, site)
     for spec in (L2, L3, C1_LEARNER):
         if not _has_sittings(users[spec.label], course):
             _sit(
