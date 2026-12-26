@@ -4,7 +4,10 @@ The educator's own conversation with the learner. A conversation shows as
 the thread pane, sized to fit the card and embedded: the panel's Messages
 title is its heading, so the pane draws no header of its own. Before the first message the panel says so above the composer that
 starts the conversation.
+data-htmx-no-reload: a refused send must not reload the page, which would lose
+the message being typed. The composer says why instead.
 {% endcomment %}
+{% block panel_attrs %}data-htmx-no-reload{% endblock panel_attrs %}
 {% block panel_body %}
     {% if conversation %}
         {% include "comms/partials/thread.html" with pane_height="h-[65dvh]" embedded=True %}
