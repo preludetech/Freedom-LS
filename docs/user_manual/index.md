@@ -140,6 +140,11 @@ explanations the task pages rely on.
 - [How to pause a learner's course](educator/pause-a-learners-course.md): Stop the clock on a learner's course while they are away, then resume it with their deadlines moved later.
 - [How to set deadlines for a cohort](educator/set-deadlines-for-a-cohort.md): Give a cohort its own due dates on a course, or give all or some of its learners more time.
 
+## Public profile
+
+- [How to turn on public profiles](admin/turn-on-public-profiles.md): Let learners on your site publish a page about themselves, and choose what your site calls it.
+- [How to publish a public profile](learner/publish-a-public-profile.md): Make a page about yourself for employers, switch it on and share its link, then change the link or switch the page off.
+
 ## By role
 
 - [Learner](learner/index.md)

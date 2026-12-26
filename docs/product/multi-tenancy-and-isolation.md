@@ -16,7 +16,7 @@ Naming a tenant without a request is different. `get_cached_site` raises `SiteRe
 
 `FORCE_SITE_NAME` pins FLS's own pages, and tests, to one site instead of resolving by host. Outside development, the admin and the sign-in, sign-up and password-reset pages still resolve by host, so the pinned site's domain must match the host served. Development settings make every page follow the pin (`ForcedSiteHostMiddleware`, which a system check refuses with `DEBUG` off), so manual testing under a pin cannot find host-based isolation bugs.
 
-Signup policy, webhook endpoints and secrets, and the time zone for due dates (`SiteTimeZoneConfig`) are per site.
+Signup policy, webhook endpoints and secrets, the time zone for due dates (`SiteTimeZoneConfig`), and whether public profiles are on and what they are called (`SitePublicProfileConfig`) are per site.
 
 Django groups are not site-scoped here: a site-aware equivalent is commented out in `freedom_ls/accounts/models.py`, and permissions are granted per user.
 

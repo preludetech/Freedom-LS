@@ -1,0 +1,12 @@
+{
+  "source": "GeoNames",
+  "url": "https://download.geonames.org/export/dump/",
+  "files": [
+    "countryInfo.txt",
+    "admin1CodesASCII.txt",
+    "cities500.txt"
+  ],
+  "date": "2026-12-25",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0/"
+}

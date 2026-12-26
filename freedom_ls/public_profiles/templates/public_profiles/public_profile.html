@@ -1,0 +1,87 @@
+{% extends "_base.html" %}
+
+{% comment %}
+A link preview carries the name and the site's name for the feature, and
+nothing else the person wrote or uploaded.
+{% endcomment %}
+
+{% block head_title %}{% firstof profile.public_name display_name %}{% endblock head_title %}
+{% block meta_description %}{{ display_name }}{% endblock meta_description %}
+{% block meta_robots %}noindex{% endblock meta_robots %}
+{% block og_title %}{{ profile.public_name }}{% endblock og_title %}
+{% block og_description %}{{ display_name }}{% endblock og_description %}
+
+{% block content %}
+    <c-page width="narrow">
+        <div class="space-y-6">
+            {% if back_url %}
+                <c-back-link href="{{ back_url }}">Back to {{ display_name }}</c-back-link>
+                <c-callout tone="info" title="Preview of your page" data-testid="preview-note">
+                    {% if profile.public_name %}
+                        <p>This is what visitors see when your page is on. Only you can see this preview.</p>
+                    {% else %}
+                        <p>Only you can see this preview. Your page has no name yet. Add it in <a href="{{ personal_details_url }}">Personal details</a> before you switch your page on.</p>
+                    {% endif %}
+                </c-callout>
+            {% endif %}
+            {% if profile.public_name or profile.user.profile_picture %}
+                <div class="flex flex-col items-start gap-6 sm:flex-row sm:items-center">
+                    <div data-testid="public-profile-picture">
+                        <c-panel-avatar-chip :name="profile.public_name" name_hidden="true" size="xl" :picture_url="profile.user.profile_picture_url" />
+                    </div>
+                    {% if profile.public_name %}
+                        <h1 class="min-w-0 wrap-break-word"
+                            data-testid="public-profile-name">{{ profile.public_name }}</h1>
+                    {% endif %}
+                </div>
+            {% endif %}
+            {% if profile.open_to_work %}
+                <div data-testid="public-profile-open-to-work">
+                    <c-chip>Open to work</c-chip>
+                </div>
+            {% endif %}
+            {% if place or profile.willing_to_move %}
+                <div class="wrap-break-word" data-testid="public-profile-place">
+                    {% if place %}<span data-testid="public-profile-place-line">{{ place }}</span>{% endif %}
+                    {% if place and profile.willing_to_move %}<span aria-hidden="true">&middot;</span>{% endif %}
+                    {% if profile.willing_to_move %}
+                        <span data-testid="public-profile-willing-to-move">Willing to move</span>
+                    {% endif %}
+                </div>
+            {% endif %}
+            {% if profile.blurb %}
+                <div class="wrap-break-word"
+                     data-testid="public-profile-blurb">{{ profile.blurb|linebreaks }}</div>
+            {% endif %}
+            {% if work_experience %}
+                <div data-testid="public-profile-work-experience">
+                    <h2>Work experience</h2>
+                    <ul class="ml-0 list-none space-y-5">
+                        {% for entry in work_experience %}
+                            <li class="wrap-break-word">
+                                <div class="font-semibold">{{ entry.job_title }}</div>
+                                <div>{{ entry.organisation_label }}</div>
+                                <div class="text-muted">{{ entry.period }}</div>
+                                {% if entry.description %}<div class="mt-1">{{ entry.description|linebreaks }}</div>{% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+            {% if links %}
+                <div data-testid="public-profile-links">
+                    <h2>Links</h2>
+                    <ul class="ml-0 flex list-none flex-wrap gap-x-6 space-y-0">
+                        {% for label, url in links %}
+                            <li class="min-w-0 wrap-break-word">
+                                <a href="{{ url }}"
+                                   rel="ugc nofollow noopener"
+                                   class="font-semibold text-primary no-underline hover:text-primary-hover">{{ label }}</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+        </div>
+    </c-page>
+{% endblock content %}

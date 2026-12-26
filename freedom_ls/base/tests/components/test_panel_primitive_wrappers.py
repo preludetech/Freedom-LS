@@ -104,11 +104,6 @@ DROPDOWN_PAIRS = {
 
 
 REMAINING_PAIRS = {
-    "callout-warning": _pair(
-        "callout", 'tone="warning" title="Heading" data-testid="x"'
-    ),
-    "callout-caller-margin": _pair("callout", 'class="mt-2"'),
-    "callout-defaults": _pair("callout"),
     "back-link-href-and-htmx": _pair(
         "back-link", 'href="/x/" hx-get="/x/" hx-target="#main"'
     ),

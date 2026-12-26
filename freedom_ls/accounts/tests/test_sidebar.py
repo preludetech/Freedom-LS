@@ -16,13 +16,15 @@ from freedom_ls.accounts.sidebar import (
 )
 
 
-def _request_on(rf: RequestFactory, view_name: str) -> HttpRequest:
+def _request_on(
+    rf: RequestFactory, view_name: str, path_string: str = ""
+) -> HttpRequest:
     request = rf.get("/")
     *namespaces, url_name = view_name.split(":")
     request.resolver_match = ResolverMatch(
         lambda request: None,
         (),
-        {},
+        {"path_string": path_string},
         url_name=url_name,
         app_names=namespaces,
         namespaces=namespaces,
@@ -31,13 +33,17 @@ def _request_on(rf: RequestFactory, view_name: str) -> HttpRequest:
 
 
 def test_personal_details_is_the_only_required_entry_and_current_on_its_page(rf):
-    entries = sidebar_entries(_request_on(rf, "accounts:account_profile"))
+    entries = sidebar_entries(
+        _request_on(rf, "accounts:account_profile", "personal-details")
+    )
 
     # Email and Password are panels on Personal details, not entries; the rest
     # are allauth's optional pages, absent unless their apps are installed.
-    assert [e.url for e in entries] == [reverse("accounts:account_profile")]
+    assert [e.url for e in entries] == [
+        reverse("accounts:account_profile", kwargs={"path_string": "personal-details"})
+    ]
     assert [e.url for e in entries if e.is_current] == [
-        reverse("accounts:account_profile")
+        reverse("accounts:account_profile", kwargs={"path_string": "personal-details"})
     ]
 
 

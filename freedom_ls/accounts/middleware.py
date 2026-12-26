@@ -5,7 +5,8 @@ Match strategy for the exempt list is **explicit** — either the request path
 starts with one of the prefixes returned by `_exempt_path_prefixes()` (derived
 from `STATIC_URL` / `MEDIA_URL`), or the resolved view name (from
 `resolve(request.path).view_name`, which includes any `app_name:` namespace)
-is in `EXEMPT_URL_NAMES`. No substring or `in` matching.
+is in `EXEMPT_URL_NAMES` or was added with `exempt_from_registration_gate`. No
+substring or `in` matching.
 
 Completion status is cached in `request.session[CACHE_SESSION_KEY]` and keyed
 on a hash of the configured `additional_registration_forms` list — a site
@@ -53,6 +54,15 @@ EXEMPT_URL_NAMES: frozenset[str] = frozenset(
         "accounts:csrf_token",
     }
 )
+
+#: View names that apps higher than this one have exempted.
+CONTRIBUTED_EXEMPT_URL_NAMES: set[str] = set()
+
+
+def exempt_from_registration_gate(url_name: str) -> None:
+    """Let a signed-in user with incomplete registration forms open the view
+    named `url_name` (with its namespace). Call it from AppConfig.ready()."""
+    CONTRIBUTED_EXEMPT_URL_NAMES.add(url_name)
 
 
 def _exempt_path_prefixes() -> tuple[str, ...]:
@@ -179,7 +189,9 @@ class RegistrationCompletionMiddleware:
         except Resolver404:
             return False
         view_name = match.view_name or ""
-        return view_name in EXEMPT_URL_NAMES
+        return (
+            view_name in EXEMPT_URL_NAMES or view_name in CONTRIBUTED_EXEMPT_URL_NAMES
+        )
 
     def _is_complete_cached(self, request: HttpRequest, expected_hash: str) -> bool:
         session = getattr(request, "session", None)

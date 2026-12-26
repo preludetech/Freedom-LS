@@ -18,7 +18,6 @@ from freedom_ls.form_engine.phone_numbers import (
     INVALID_INTERNATIONAL,
     LIKE_EXAMPLE,
     WRONG_CALLING_CODE,
-    browser_country,
     country_choices,
     display_phone,
     e164_phone_answer,
@@ -289,27 +288,3 @@ def test_every_country_example_is_an_accepted_answer() -> None:
     }
 
     assert {country: error for country, error in errors.items() if error} == {}
-
-
-@pytest.mark.parametrize(
-    ("header", "expected"),
-    [
-        ("en-ZA", "ZA"),
-        ("en-GB,en;q=0.9", "GB"),
-        ("en, fr-FR;q=0.8", "FR"),
-        ("fr-FR;q=0.5, de-DE;q=0.9", "DE"),
-        ("en-ZA;q=0, fr-FR;q=0.5", "FR"),
-        ("zh-Hant-TW", "TW"),
-        ("es-419", None),
-        ("en", None),
-        ("*", None),
-        ("", None),
-        ("en-001", None),
-        (";;;,=", None),
-        ("en-ZA;q=banana", None),
-    ],
-)
-def test_browser_country_reads_the_country_an_accept_language_header_prefers(
-    header: str, expected: str | None
-) -> None:
-    assert browser_country(header) == expected

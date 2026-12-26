@@ -12,8 +12,8 @@ from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
 from django.db.models.functions import Lower
 from django.urls import Resolver404, resolve, reverse
-from django.utils.text import slugify
 
+from freedom_ls.base.site_names import own_names
 from freedom_ls.referral_tracking.config import config
 
 if TYPE_CHECKING:
@@ -54,8 +54,7 @@ def validate_code_text(code: str, site: Site) -> None:
     lowered = code.lower()
     if lowered in RESERVED_REFERRAL_CODES:
         raise ValidationError(f"{code!r} is reserved. Choose a different code.")
-    brand = slugify(site.name) if site.name else ""
-    if brand and lowered in {brand, brand.replace("-", "")}:
+    if lowered in own_names(site.name):
         raise ValidationError(
             "The site's own name is reserved. Choose a different code."
         )

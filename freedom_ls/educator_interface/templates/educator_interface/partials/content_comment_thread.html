@@ -48,7 +48,7 @@ that was already sent.
               aria-label="Reply or resolve"
               class="flex flex-col gap-2">
             <input type="hidden" name="comment" value="{{ comment.pk }}">
-            {% if conflict %}<c-panel-callout tone="warning" data-testid="content-comment-conflict">{{ conflict }}</c-panel-callout>{% endif %}
+            {% if conflict %}<c-panel-callout-form tone="warning" data-testid="content-comment-conflict">{{ conflict }}</c-panel-callout-form>{% endif %}
             {% include "panel_framework/partials/request_error.html" only %}
             <label for="{{ box.body.id_for_label }}" class="sr-only">{{ box_label }}</label>
             {{ box.body }}

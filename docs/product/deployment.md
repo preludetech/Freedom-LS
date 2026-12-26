@@ -62,8 +62,9 @@ Before deploying, run the [conformance suite](./configuration-and-extension.md#c
 1. At image build, run `npm run tailwind_build` with `FLS_THEME` set. Cohort reports take their colours from the built stylesheet and fail to generate without it.
 2. `manage.py collectstatic`.
 3. `manage.py migrate`.
-4. `manage.py createcachetable`. Production's cache is a database table that no migration creates; login and signup rate limits live in it, so they hold across restarts and processes.
-5. `manage.py check --deploy`, which catches a missed cache table and misplaced storage aliases.
-6. Restart the web process and `fls_run_worker`, with `fls_run_housekeeping` scheduled.
+4. `manage.py load_cities`, on every deploy of a host with the optional `freedom_ls.public_profiles` app. It loads the city list bundled with FLS and is safe to repeat (`load_cities` in `freedom_ls/public_profiles/cities.py`). No system check reports a missed run, which leaves learners with no province or city to pick.
+5. `manage.py createcachetable`. Production's cache is a database table that no migration creates; login and signup rate limits live in it, so they hold across restarts and processes.
+6. `manage.py check --deploy`, which catches a missed cache table and misplaced storage aliases.
+7. Restart the web process and `fls_run_worker`, with `fls_run_housekeeping` scheduled.
 
 **First run only, by hand:** `manage.py setup_initial_prod_data <admin-email> --site-name "<Display Name>"` creates the site, the administrator and its verified email. It prints a generated password once and stores it nowhere, so run it from a terminal that keeps no log, never from the automated deploy. A rerun leaves an existing administrator's password alone. It refuses an address held by an ordinary account. `--site-name` names the installation in email subjects, reports and the navigation bar; `HEADER_TITLE` overrides it.

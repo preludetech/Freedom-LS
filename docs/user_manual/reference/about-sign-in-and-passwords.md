@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/accounts/templates/account/signup.html
   - freedom_ls/accounts/templates/account/login.html
   - freedom_ls/base/templates/partials/password_rules.html
-captured: 66b3c1e3c
+captured: ee3289c73
 ---
 
 # About sign-in and passwords

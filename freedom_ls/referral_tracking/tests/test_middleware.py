@@ -19,6 +19,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.base import personal_addresses
 from freedom_ls.referral_tracking import capture
 from freedom_ls.referral_tracking.capture import (
     CookieTouch,
@@ -286,6 +287,23 @@ def signed_in_client(mock_site_context) -> Client:
     client = Client()
     client.force_login(UserFactory())
     return client
+
+
+@pytest.mark.django_db
+def test_a_landing_on_a_personal_address_is_recorded_without_its_path(
+    signed_in_client, monkeypatch
+) -> None:
+    monkeypatch.setattr(personal_addresses, "PERSONAL_ADDRESS_URL_NAMES", set())
+    personal_addresses.register_personal_address("robots_txt")
+    anonymous_client = Client()
+
+    signed_in_client.get(ROBOTS_TXT, {"ref": "A"})
+    anonymous_client.get(ROBOTS_TXT, {"ref": "A"})
+
+    touch = AttributionTouch._base_manager.get()
+    first_touch = _first_touch_in(anonymous_client)
+    assert (touch.referral_code, touch.landing_path) == ("A", "")
+    assert (first_touch["referral_code"], first_touch["landing_path"]) == ("A", "")
 
 
 @pytest.mark.django_db

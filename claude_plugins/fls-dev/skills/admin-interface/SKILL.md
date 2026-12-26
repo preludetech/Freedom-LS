@@ -13,7 +13,7 @@ Full patterns and examples: `${CLAUDE_PLUGIN_ROOT}/resources/admin_interface.md`
 ## FLS key rules
 
 - **One home.** Anything scoped to an organisation, cohort, learner or registration lives only in the educator interface, never also in the admin. A model of that kind gets no admin page; a page for one that exists is a bug to move, not copy. The admin is for what has no organisation to scope it:
-  - site-wide settings (one row per site, such as `SiteSignupPolicy`, `SiteDeadlineConfig`, `SiteMessagingConfig`, `SiteTimeZoneConfig`);
+  - site-wide settings (one row per site, such as `SiteSignupPolicy`, `SiteDeadlineConfig`, `SiteMessagingConfig`, `SiteTimeZoneConfig`, `SitePublicProfileConfig`);
   - platform operations (API keys, webhooks, outbound mail, login lockouts, background tasks, referral tracking);
   - superuser-only tools no educator role may hold (user accounts and their flags, force delete, erasing an anonymous applicant).
 

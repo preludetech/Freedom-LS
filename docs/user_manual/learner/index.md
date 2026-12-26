@@ -14,6 +14,7 @@ Pages for people taking courses: finding their courses, working through content,
 - [How to stay active on a timed page](stay-active-on-a-timed-page.md): Keep working on a page that needs your activity, and know what happens if you step away.
 - [How to start a conversation](start-a-conversation.md): Send a message to one of your educators, or to another learner when your cohort allows it.
 - [How to reply to a message](reply-to-a-message.md): Read a new message from an educator and send your reply.
+- [How to publish a public profile](publish-a-public-profile.md): Make a page about yourself for employers, switch it on and share its link, then change the link or switch the page off.
 
 ## Reference
 

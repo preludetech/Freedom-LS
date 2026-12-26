@@ -1,0 +1,12 @@
+{% extends "panel_framework/panels/_instance_details_base.html" %}
+
+{% block panel_body %}
+    <div class="space-y-3">
+        <p>You choose what to show here. It is separate from any location your organisation holds.</p>
+        <c-panel-definition-list>
+            {% for row in rows %}
+                <c-panel-definition-row label="{{ row.label }}">{% include "panel_framework/panels/_details_value.html" with row=row only %}</c-panel-definition-row>
+            {% endfor %}
+        </c-panel-definition-list>
+    </div>
+{% endblock panel_body %}

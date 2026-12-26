@@ -223,8 +223,20 @@ What a higher app registers with a lower one, which cannot name it.
 
 | Term | Defined at | Means |
 | --- | --- | --- |
-| **account area** (coined) | `accounts/sidebar.py` | The signed-in user's own settings pages, which share the account shell and its sidebar: Personal details (name, profile picture, email addresses and password panels), plus allauth's optional management pages when their apps are installed. It applies to every signed-in user, learner, educator or admin. |
-| **Personal details** | `accounts/panels/personal_details/` | The private page in the account area where users edit their own details. Not the public profile: "profile" is kept for the coming public profile, so don't call this page "Profile". |
+| **account area** (coined) | `accounts/sidebar.py` | The signed-in user's own settings pages, which share the account shell and its sidebar. Its sections: **Personal details** (name, profile picture, email addresses and password panels); the public profile section, which `public_profiles` adds through `accounts/contributions.py`, under the site's name for the feature, only for those `may_use_section` (`public_profiles/access.py`) admits; and allauth's optional management pages when their apps are installed. The area itself applies to every signed-in user, learner, educator or admin. |
+| **Personal details** | `accounts/panels/personal_details/` | The private page in the account area where users edit their own details. Not the public profile, so don't call this page "Profile", though its URL name is `accounts:account_profile`. |
+
+## Public profiles — `freedom_ls/public_profiles/`
+
+| Term | Defined at | Means |
+| --- | --- | --- |
+| **public profile** (coined) | `models.py` `PublicProfile` | What one `User` publishes about themselves on one site, and the page that shows it. "Profile" is kept for this. It hangs off the `User`, not a `Learner`. **On** (`is_on`) is the owner's switch; **public** (`PublicProfile.objects.public()`) is what anyone may open, which takes more than being on. Words a person reads use the site's name for the feature (`site_config.display_name`), never a hard-coded "Public profile". |
+| **handle** (coined) | `models.py` `ProfileHandle` | The name a learner picks for the end of their public profile's address, such as `jane-smith`. Not a slug, which content rows hold. |
+| **held handle** (coined) | `ProfileHandle` with `is_current=False` | A handle that is no longer current and stays reserved for the learner who used it. |
+| **place** (coined) | `PublicProfile.country`, `region`, `city` | The country, province and city a learner chooses to show. Not `hr_attributes.Location`, and not a **placement**. |
+| **province** | `PublicProfile.region`, `City.region` | The part of a country between it and a city, states included. People read "Province"; the identifier is `region`, after GeoNames. |
+| **other link** (coined) | `models.py` `ProfileLink` | A link on a public profile with a label and address the learner makes up. The fixed social and website links (`social_links.py`) are not other links. |
+| **work experience entry** (coined) | `models.py` `WorkExperience` | One job, internship or volunteer role on a public profile. Always in full: a bare "entry" means an `AuditLogEntry`. |
 
 ## Messaging: `freedom_ls/messaging_policy/`, `freedom_ls/learner_management/queries.py`
 
@@ -315,7 +327,7 @@ Do not give these a second meaning.
 | **staff member** | What the educator interface calls a user who holds an organisation or cohort role in an organisation: the Staff section at `/<org>/staff`, "Add staff member", "Staff member deactivated". The row is a `StaffMember` (`learner_management/models.py`), the audit noun is `staff_member` (`staff_member.deactivated`), and the Python names say staff too (`StaffDataTable`, `AddStaffMemberAction`, `STAFF_ROLES`, `staff_of`). One word in the GUI and in the code. | staff, staff member. Not member, `OrganisationMember`, `member.*`: those were the old names and are retired. |
 | **grant** | A *role or object permission* — `learner_management/queries.py` ("per-cohort guardian grant", `granted_cohorts`, `assign_object_role`), `context_processors.py`. | For course access: **registration**. (The verb is fine: "the registration that granted access".) |
 | **item** | Ambiguous already — `Course.items` are `ContentCollectionItem` rows, `viewable_items()` are children, `content_item` is the resolved `Topic`/`Form`. | **collection item** for the row, **child** for the object. |
-| **link** | An `<a href>` in ~280 template and view usages. | Fine as a verb ("links a collection to a child"); not as a noun for a model or field. A **page link** is neither: say it in full. |
+| **link** | An `<a href>` in ~280 template and view usages. | Fine as a verb ("links a collection to a child"); not as a noun for a new model or field. A **page link** and an **other link** (`ProfileLink`) are neither: say each in full. |
 | **part** | A `CoursePart` (**part placement**, part total). | **page part**, in full, for a template in the page shell. |
 | **slot** | `Course.accent_slot`, palette slots, cotton template slots. | Something else. |
 | **course item** | Positional content in a course — `view_course_item`. Today it means the resolved `Topic`/`Form`. | Only reuse it deliberately, and say so. |
@@ -333,7 +345,7 @@ Do not give these a second meaning.
 | **role**, bare **title** | Reserved, not in use. `role` is a permission role (`assign_object_role`), and a bare `title` is a content title. | `JobTitle` / `job_title` for what a learner does at work. |
 | **start date** | `organisation_start_date` is the hire date: when the learner started at the organisation, not at a course. | For a course, `started_at` on `CourseProgress`. |
 | **suspend** | Retired. Pausing a learner's course is a `CoursePause`; the verbs are `paused` and `resumed`. | pause, `CoursePause` |
-| **callout** | `<c-callout>` (`freedom_ls/base/templates/cotton/callout.html`): a static, toned status box in an app page, panel or dialog. Framework templates call `<c-panel-callout>`, which FLS overrides with a thin wrapper around `<c-callout>`. | **admonition** for the box in authored course content (`<c-admonition>`); **toast** for the dismissible, fixed-position message, from Django's messages framework or raised in the browser by a `show-toast` window event (a **persistent toast** has no auto-dismiss); **notification** for a `Notification` row. "Alert" is only the ARIA role (`role="alert"`), never a component name. |
+| **callout** | `<c-callout>` (`freedom_ls/base/templates/cotton/callout.html`): a static, toned status box on a page outside the panel framework. In a panel or dialog it is the framework's `<c-panel-callout>` family, toned text with no box, which FLS does not override. | **admonition** for the box in authored course content (`<c-admonition>`); **toast** for the dismissible, fixed-position message, from Django's messages framework or raised in the browser by a `show-toast` window event (a **persistent toast** has no auto-dismiss); **notification** for a `Notification` row. "Alert" is only the ARIA role (`role="alert"`), never a component name. |
 | **moderation** (bare) | Message moderation (`user-communication-6-moderation`). | **mark moderation** for a `MarkModeration`; **mark moderator** for the role. Never bare "moderation" or "moderator" for marks. |
 | **record** (audit noun) | Narrowed in an audit action code only (`record.changed`): a row of any model edited or exported through the Django admin that no more specific code names. Bare "record" elsewhere keeps its meanings: `CourseProgress`, "form progress record", the `record_*` writer functions. | A specific noun (`cohort`, `learner`, `registration`) whenever one exists. |
 | **report** (audit noun) | A `GeneratedReport` (`reports/models.py`), the cohort report PDF: `report.created`, `report.exported`. | Not a table or export of rows; that is `record.exported`. |

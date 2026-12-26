@@ -77,6 +77,7 @@ urlpatterns = [
         else []
     ),
     path("content/", include("freedom_ls.content_engine.urls")),
+    path("", include("freedom_ls.public_profiles.urls")),
     path("", include("freedom_ls.learner_interface.urls")),
     path("notifications/", include("freedom_ls.comms.urls")),
     path("messages/", include("freedom_ls.comms.messaging_urls")),

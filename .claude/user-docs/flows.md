@@ -766,3 +766,32 @@ with `TASKS` on the database backend so that **Running** shows. Use an empty dat
   - oliver | navigate-to-educator-interface
 - Concepts:
   - reference/about-educator-roles.md | educator roles | Users and roles
+
+## public-profile-settings
+
+- Topic: Public profile
+- Focus: Turn public profiles on for a site and name them, then change either setting later; not how a learner fills in or shares a page.
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_fresh_course_learners DemoDev --email refilwe.maseko@yourbrand.test --course-slug warehouse-induction; uv run python manage.py shell -c "from freedom_ls.public_profiles.models import SitePublicProfileConfig; SitePublicProfileConfig.objects.filter(site__name='DemoDev').delete()"
+- Start: /admin/freedom_ls_public_profiles/sitepublicprofileconfig/
+- Personas:
+  - ada | admin | demodev@email.com | demodev@email.com | Amara Okafor  # pragma: allowlist secret
+  - refilwe | learner | refilwe.maseko@yourbrand.test | manual-pass-2026 | Refilwe Maseko  # pragma: allowlist secret
+- Actors:
+  1. ada -> admin/turn-on-public-profiles.md
+  2. refilwe -> none
+- Uses:
+  - ada | open-the-admin-panel
+
+The run leaves the site's public profiles on under the example name. The seed of
+`publish-a-public-profile` puts the default name back.
+
+## publish-a-public-profile
+
+- Topic: Public profile
+- Focus: Fill in your public profile, preview the page, switch it on and copy its link, then change the link or switch the page off; not adding a name or profile picture in Personal details.
+- Seed: uv run python manage.py qa_create_seeded_courses; uv run python manage.py qa_create_fresh_course_learners DemoDev --email refilwe.maseko@yourbrand.test --course-slug warehouse-induction; uv run python manage.py qa_create_manual_public_profile DemoDev --email refilwe.maseko@yourbrand.test
+- Start: /accounts/profile/public-profile
+- Personas:
+  - refilwe | learner | refilwe.maseko@yourbrand.test | manual-pass-2026 | Refilwe Maseko  # pragma: allowlist secret
+- Actors:
+  1. refilwe -> learner/publish-a-public-profile.md

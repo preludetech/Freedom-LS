@@ -29,6 +29,8 @@ source_files:
   - freedom_ls/educator_interface/panels/audit_log/scope.py
   - freedom_ls/site_aware_models/admin.py
   - freedom_ls/form_engine/models.py
+  - freedom_ls/public_profiles/models.py
+  - freedom_ls/public_profiles/handles.py
 captured: 5186adb90
 ---
 
@@ -65,12 +67,17 @@ learner record in every organisation, with its cohort memberships, course regist
 course progress. It also covers topic progress, quiz attempts with their answers and mark
 moderations, extra attempts staff gave them, uploaded files, email addresses and legal consents.
 
+If the person has a public profile, it goes too. That is their public page, with their work
+experience, links and record of agreeing to publish it. The page's address stops working, and
+someone else can then choose it.
+
 It also erases records that match only the person's email address. An application someone made
 before they had an account is one. The confirmation page lists these under **Also erased, found
 by email address**.
 
 A learner force delete erases that one learner record and its progress, quiz attempts,
 answers, mark moderations and extra attempts in that organisation. A quiz answered outside any course stays with the account.
+So does the person's public profile, and a page that is on stays on.
 
 ### What stays
 

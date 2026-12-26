@@ -1,0 +1,32 @@
+{% extends "panel_framework/panels/_panel_base.html" %}
+{% load panel_tags %}
+
+{% block panel_body %}
+    <div class="space-y-3">
+        <div data-testid="publication-state">
+            <c-panel-status-badge :badge="badge" />
+        </div>
+        {% if link %}
+            <div x-data="panelCopyValue" class="flex flex-wrap items-center gap-2">
+                <span class="min-w-0 font-mono wrap-anywhere select-all" data-testid="public-link">{{ link }}</span>
+                <input type="hidden" x-ref="value" value="{{ link }}" />
+                <c-panel-button-footer type="button" x-on:click="copy">Copy link</c-panel-button-footer>
+                <span role="status" aria-live="polite" aria-atomic="true" class="text-sm text-muted" x-text="announcement"></span>
+            </div>
+        {% endif %}
+        {% if is_hidden %}
+            <c-panel-callout-text tone="warning" data-testid="page-hidden">Your page is hidden until you add your name in <a href="{{ personal_details_url }}" class="panel-text-link no-underline font-semibold">Personal details</a>.</c-panel-callout-text>
+        {% endif %}
+    </div>
+{% endblock panel_body %}
+
+{% block panel_actions %}
+    {% if preview_url %}
+        <c-panel-button-footer href="{{ preview_url }}">Preview</c-panel-button-footer>
+    {% endif %}
+    {% if needs_name %}
+        <c-panel-callout-text id="{{ region_id }}-needs-name">Add your name in <a href="{{ personal_details_url }}" class="panel-text-link no-underline font-semibold">Personal details</a> first.</c-panel-callout-text>
+        <c-panel-button-footer type="button" variant="primary" disabled="disabled" aria_describedby="{{ region_id }}-needs-name">Switch on</c-panel-button-footer>
+    {% endif %}
+    {% for action in actions %}{% render_action action panel.ctx %}{% endfor %}
+{% endblock panel_actions %}

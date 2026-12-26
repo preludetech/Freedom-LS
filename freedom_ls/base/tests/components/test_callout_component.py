@@ -55,9 +55,8 @@ def test_callout_renders_as_info_for_an_unknown_or_missing_tone(attrs: str) -> N
     assert box.get("role") is None
 
 
-@pytest.mark.parametrize("component", ["c-callout", "c-panel-callout"])
-def test_a_passed_role_replaces_the_role_of_the_tone(component: str) -> None:
-    html = _render(f'<{component} tone="error" role="status">Body</{component}>')
+def test_a_passed_role_replaces_the_role_of_the_tone() -> None:
+    html = _render('<c-callout tone="error" role="status">Body</c-callout>')
 
     assert html.count("role=") == 1
     assert 'role="status"' in html
