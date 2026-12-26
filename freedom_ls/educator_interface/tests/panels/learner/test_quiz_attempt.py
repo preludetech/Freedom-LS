@@ -1733,6 +1733,30 @@ def test_a_retired_question_on_a_sitting_without_a_served_paper_reads_retired(
     assert _version_rows(region) == ["muted"]
 
 
+def test_a_version_badge_is_grouped_with_its_question_apart_from_any_verdict(
+    logged_in_client: Callable[[User], Client],
+) -> None:
+    """The badge used to sit as far from its own question as from the marks of
+    the question before, so it could belong to either."""
+    organisation = OrganisationFactory()
+    form = _quiz()
+    page = _form_page(form=form, order=1)
+    _question(page, "Question A", 1, [("A one", True)])
+    retired, _ = _question(page, "Question B", 2, [("B one", True)])
+    sitting = _paper_sitting(organisation, form)
+    retire(retired)
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    (badge,) = region.cssselect('[data-testid="question-version"]')
+    group = badge.getparent()
+    (question_text,) = group.cssselect('[data-testid="question-text"]')
+    assert "Question B" in _text(question_text)
+    assert group.cssselect('[data-testid="question-verdict"]') == []
+
+
 def test_a_non_holder_sees_no_version_badge(
     logged_in_client: Callable[[User], Client],
 ) -> None:
