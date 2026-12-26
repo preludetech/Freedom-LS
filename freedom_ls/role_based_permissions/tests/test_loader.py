@@ -47,30 +47,16 @@ class TestGetRoleConfig:
     @pytest.mark.django_db
     def test_returns_site_specific_config(self, settings, mock_site_context) -> None:
         """Returns site-specific config when site name is in modules dict."""
-        custom_config = SiteRolesConfig(
-            {
-                "custom_role": Role(
-                    display_name="Custom",
-                    permissions=frozenset(),
-                    assignment_scope=SCOPE_SITE,
-                ),
-            }
-        )
-
-        fake_module = ModuleType("fake_site_roles")
-        fake_module.ROLES = custom_config
-
-        settings.FREEDOMLS_PERMISSIONS_MODULES = {
-            "TestSite": "fake_site_roles",
-        }
+        site_module = _site_module()
+        settings.FREEDOMLS_PERMISSIONS_MODULES = {"TestSite": site_module.__name__}
 
         with patch(
             "freedom_ls.role_based_permissions.loader.import_module",
-            return_value=fake_module,
+            return_value=site_module,
         ):
             result = get_role_config(site_name="TestSite")
 
-        assert result is custom_config
+        assert result is site_module.ROLES
 
     @pytest.mark.django_db
     def test_falls_back_to_base_roles_attribute(
@@ -94,22 +80,42 @@ class TestGetRoleConfig:
 
     @pytest.mark.django_db
     def test_uses_current_site_when_site_name_is_none(
-        self, mock_site_context, mocker, role_definitions
+        self, settings, mock_site_context
     ) -> None:
         """Falls back to current site name when site_name=None."""
-        mocker.patch(
-            "freedom_ls.role_based_permissions.loader.Site.objects.get_current",
-            return_value=mock_site_context,
-        )
-        result = get_role_config(site_name=None)
-        assert result is role_definitions.roles
+        site_module = _site_module()
+        settings.FREEDOMLS_PERMISSIONS_MODULES = {
+            mock_site_context.name: site_module.__name__
+        }
+
+        with patch(
+            "freedom_ls.role_based_permissions.loader.import_module",
+            return_value=site_module,
+        ):
+            result = get_role_config(site_name=None)
+
+        assert result is site_module.ROLES
 
     @pytest.mark.django_db
-    def test_cache_returns_same_object(self, mock_site_context) -> None:
-        """Calling get_role_config twice returns the same object (identity check)."""
-        result1 = get_role_config(site_name="TestSite")
-        result2 = get_role_config(site_name="TestSite")
-        assert result1 is result2
+    def test_a_sites_module_is_loaded_once(self, settings, mock_site_context) -> None:
+        site_module = _site_module()
+        settings.FREEDOMLS_PERMISSIONS_MODULES = {"TestSite": site_module.__name__}
+
+        with patch(
+            "freedom_ls.role_based_permissions.loader.import_module",
+            return_value=site_module,
+        ) as import_module:
+            get_role_config(site_name="TestSite")
+            get_role_config(site_name="TestSite")
+
+        import_module.assert_called_once_with(site_module.__name__)
+
+
+def _site_module() -> ModuleType:
+    """A per-site permissions module with a role config of its own."""
+    module = ModuleType("fake_site_roles")
+    module.ROLES = _definitions("custom_role").roles
+    return module
 
 
 def _definitions(role_name: str) -> RoleDefinitions:
