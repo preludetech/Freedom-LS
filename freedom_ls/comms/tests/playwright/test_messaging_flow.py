@@ -291,6 +291,11 @@ def _check_a_first_message_from_the_dialog_on_a_phone(page: Page) -> None:
     ).to_have_count(0)
     dialog.get_by_role("link", name="Kai Ngata").click()
 
+    expect(dialog, "selection: dialog still open").to_be_hidden()
+    expect(
+        page.get_by_label("Conversations"), "selection on a phone: list shown"
+    ).to_be_hidden()
+    expect(page.get_by_test_id("thread-no-messages")).to_be_visible()
     page.get_by_label("Message to Kai Ngata").fill("Hello Kai")
     page.get_by_role("button", name="Send").click()
     expect(
@@ -366,7 +371,8 @@ def _check_failed_requests_say_why_in_place(
     assert page.evaluate("window.sameDocument === true"), "a failure reloaded the page"
 
 
-def _check_a_first_message_from_the_dialog_on_a_desktop(page: Page) -> None:
+def _check_selecting_a_person_opens_an_empty_conversation(page: Page) -> None:
+    """The caller is on the messages page with the dialog closed."""
     _new_message_button(page).click()
     expect(
         page.get_by_label("Conversations")
@@ -374,13 +380,55 @@ def _check_a_first_message_from_the_dialog_on_a_desktop(page: Page) -> None:
         .filter(visible=True),
         "button: line stayed",
     ).to_have_count(0)
-    _new_message_dialog(page).get_by_role("link", name="Ana Smith").click()
-    page.get_by_label("Message to Ana Smith").fill("Hello Ana")
-    page.get_by_role("button", name="Send").click()
+    dialog = _new_message_dialog(page)
+    dialog.get_by_label("To").fill("ana")
+    # The results carry the term once the search has answered.
     expect(
-        page.locator("#thread-log").get_by_text("Hello Ana"),
-        "desktop send: not shown",
+        dialog.get_by_role("link", name="Kai Ngata"), "search: Kai still listed"
+    ).to_have_count(0)
+    dialog.get_by_role("link", name="Ana Smith").click()
+
+    row = page.get_by_label("Conversations").get_by_role("link", name="Ana Smith")
+    expect(row, "selection: row not selected").to_have_attribute("aria-current", "true")
+    send = page.get_by_role("button", name="Send")
+    expect(send, "selection: composer not shown").to_be_visible()
+    send_bottom = send.evaluate("el => el.getBoundingClientRect().bottom")
+    assert send_bottom <= DESKTOP["height"], "selection: composer below the fold"
+
+    # "New message" reopens the search as it was typed.
+    _new_message_button(page).click()
+    expect(dialog.get_by_label("To"), "reopened: term lost").to_have_value("ana")
+    dialog.get_by_role("link", name="Ana Smith").click()
+
+
+def _check_their_first_message_lands_beside_the_draft(
+    page: Page, user: User, other: User
+) -> None:
+    """The caller is on the page of a person with no conversation yet."""
+    box = page.get_by_label("Message to Ana Smith")
+    box.click()
+    box.press_sequentially("Hello Ana")
+
+    conversation = ConversationFactory(between=(user, other))
+    MessageFactory(conversation=conversation, sender=other, body="Are you there?")
+
+    log = page.locator("#thread-log")
+    expect(
+        log.get_by_text("Are you there?"), "first message: not shown"
     ).to_be_visible()
+    expect(page.get_by_test_id("thread-no-messages")).to_be_hidden()
+    expect(box, "first message: draft lost").to_have_value("Hello Ana")
+    expect(box, "first message: focus lost").to_be_focused()
+    row = page.get_by_label("Conversations").get_by_role("link", name="Ana Smith")
+    expect(row, "first message: row shown twice or not at all").to_have_count(1)
+    expect(row, "first message: row not selected").to_have_attribute(
+        "aria-current", "true"
+    )
+
+    page.get_by_role("button", name="Send").click()
+    page.wait_for_url(f"**/messages/{conversation.pk}/")
+    expect(log.get_by_text("Are you there?"), "sent: theirs missing").to_be_visible()
+    expect(log.get_by_text("Hello Ana"), "sent: own missing").to_be_visible()
 
 
 def test_a_learner_starts_new_messages_from_the_dialog(
@@ -392,19 +440,26 @@ def test_a_learner_starts_new_messages_from_the_dialog(
 ) -> None:
     settings.MESSAGING_ENABLED = True
     settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
+    settings.MESSAGE_THREAD_POLL_SECONDS = 1
     page = logged_in_page
     UserFactory(first_name="Kai", last_name="Ngata")
-    UserFactory(first_name="Ana", last_name="Smith")
+    ana = UserFactory(first_name="Ana", last_name="Smith")
+    bo = UserFactory(first_name="Bo", last_name="Reed")
 
     _check_the_messages_panel_leads_to_the_open_dialog(live_server, page)
     _check_a_first_message_from_the_dialog_on_a_phone(page)
     _check_closing_the_dialog_leaves_the_conversation(page)
     _check_failed_requests_say_why_in_place(live_server, page)
-    _check_a_first_message_from_the_dialog_on_a_desktop(page)
+    _check_selecting_a_person_opens_an_empty_conversation(page)
+    _check_their_first_message_lands_beside_the_draft(page, logged_in_user, ana)
+    start = reverse_url(live_server, "conversations:start")
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
-        page.goto(reverse_url(live_server, "conversations:start"))
+        page.goto(start)
         expect(_new_message_dialog(page)).to_be_visible()
+        assert_no_horizontal_overflow(page)
+        page.goto(f"{start}?recipient={bo.pk}")
+        expect(page.get_by_test_id("thread-no-messages")).to_be_visible()
         assert_no_horizontal_overflow(page)
 
 
@@ -510,6 +565,24 @@ def test_thread_composer_flow(
     assert page.locator("#composer input[name=client_key]").input_value() != key, (
         "client key was not rotated after the retry"
     )
+
+    # A 404 for a send leaves the page as it is: a reload would lose the
+    # typed message. The send after it shows the document is still the same.
+    page.evaluate("window.sameDocument = true")
+    page.route("**/messages/*/send/", lambda route: route.fulfill(status=404))
+    box.fill("Kept through a 404")
+    with page.expect_response("**/messages/*/send/"):
+        send.click()
+    expect(send).to_be_enabled()
+    expect(box, "404 send: typed message lost").to_have_value("Kept through a 404")
+    page.unroute("**/messages/*/send/")
+    send.click()
+    expect(page.locator("#thread-log").get_by_text("Kept through a 404")).to_have_count(
+        1
+    )
+    assert page.evaluate("window.sameDocument === true"), "404 send reloaded the page"
+    sent.append("Kept through a 404")
+    assert _sent_bodies(conversation) == sent, "send after a 404 did not post once"
 
     # An out-of-date token is fixed by one retry with a fresh one, and the
     # message is sent once.

@@ -1,9 +1,9 @@
 <c-button id="new-message-button"
-          href="{% url 'conversations:start' %}"
+          href="{% url 'conversations:start' %}{% if term %}?q={{ term|urlencode }}{% endif %}"
           variant="primary"
           icon_left="message"
           aria-haspopup="dialog"
-          hx-get="{% url 'conversations:start' %}"
+          hx-get="{% url 'conversations:start' %}{% if term %}?q={{ term|urlencode }}{% endif %}"
           hx-target="#app-modal-body"
           hx-swap="innerHTML"
           hx-disabled-elt="this">New message</c-button>

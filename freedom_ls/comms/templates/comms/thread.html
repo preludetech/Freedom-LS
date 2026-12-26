@@ -11,7 +11,7 @@
     <c-page width="wide" class="py-0!">
         <div class="flex border-x border-border"{% if main.server_modal_html %} inert data-server-inert{% endif %}>
             <aside aria-label="Conversations"
-                   class="{% if conversation %}hidden {% endif %}w-full shrink-0 overflow-y-auto border-r border-border bg-surface md:block md:w-80">
+                   class="{% if conversation or recipient %}hidden {% endif %}w-full shrink-0 overflow-y-auto border-r border-border bg-surface md:block md:w-80">
                 <div x-data="failedRequest"
                      x-on:htmx:response-error="onFailed"
                      x-on:htmx:send-error="onFailed"
@@ -19,7 +19,7 @@
                      x-on:htmx:before-request="onBeforeRequest"
                      class="border-b border-border">
                     <div class="flex items-center justify-between gap-3 px-4 py-3">
-                        {% if conversation %}<h2 class="m-0 text-lg font-semibold">Messages</h2>{% else %}<h1 class="m-0 text-lg font-semibold">Messages</h1>{% endif %}
+                        {% if conversation or recipient %}<h2 class="m-0 text-lg font-semibold">Messages</h2>{% else %}<h1 class="m-0 text-lg font-semibold">Messages</h1>{% endif %}
                         {% if has_recipients %}{% include "comms/partials/new_message_button.html" %}{% endif %}
                     </div>
                     {% include "comms/partials/request_error.html" with line_class="px-4 pb-3" %}
@@ -30,8 +30,8 @@
             data-htmx-owns-errors: a refused send or a failed load must not reload
             the page, which would lose a message being typed.
             {% endcomment %}
-            <div id="thread-pane" data-htmx-owns-errors x-data="threadPane" x-on:resize.window="measure" class="{% if not conversation %}hidden md:block {% endif %}min-w-0 flex-1">
-                {% if conversation %}
+            <div id="thread-pane" data-htmx-owns-errors x-data="threadPane" x-on:resize.window="measure" class="{% if not conversation and not recipient %}hidden md:block {% endif %}min-w-0 flex-1">
+                {% if conversation or recipient %}
                     {% include "comms/partials/thread.html" %}
                 {% else %}
                     {% include "comms/partials/thread_placeholder.html" %}
