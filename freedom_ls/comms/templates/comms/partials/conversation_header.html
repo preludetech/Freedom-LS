@@ -1,0 +1,50 @@
+{% comment %}
+The header of a conversation: who it is with, and their chips. The name keeps
+the first claim on the line, so the chips wrap under it as one block.
+{% endcomment %}
+<header class="flex items-center gap-3 border-b border-border px-4 py-3">
+    {% if back_url and not read_only %}
+        <a href="{{ back_url }}"
+           class="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 md:hidden"
+           aria-label="Back to messages">
+            <c-icon name="previous" class="size-5" />
+        </a>
+    {% endif %}
+    {% include "comms/partials/participant_avatar.html" %}
+    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+        <h1 class="m-0 max-w-full truncate text-lg font-semibold">
+            {% if other %}{{ other.display_name }}{% else %}<span data-testid="thread-deleted-participant">Deleted user</span>{% endif %}
+        </h1>
+        {% if other_is_staff or header_cohorts %}
+            <div x-data="moreCohorts" class="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+                {% if other_is_staff %}
+                    <c-chip variant="muted" size="xs" class="max-w-full whitespace-normal wrap-anywhere" data-testid="staff-chip">Staff</c-chip>
+                {% endif %}
+                {% for cohort_name in header_cohorts %}
+                    <c-chip variant="muted" size="xs" class="max-w-full whitespace-normal wrap-anywhere" data-testid="cohort-chip">{{ cohort_name }}</c-chip>
+                {% endfor %}
+                {% if more_cohorts %}
+                    <button type="button"
+                            class="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+                            aria-label="Show {{ more_cohorts|length }} more cohort{{ more_cohorts|length|pluralize }}"
+                            data-more-count="{{ more_cohorts|length }}"
+                            x-show="collapsed"
+                            x-on:click="showAll">
+                        <c-chip variant="muted" size="xs">+{{ more_cohorts|length }}</c-chip>
+                    </button>
+                    {% for cohort_name in more_cohorts %}
+                        {% comment %}
+                        The first one takes focus from the button. A transition would delay
+                        its display until after the focus call, so it has none.
+                        {% endcomment %}
+                        {% if forloop.first %}
+                            <c-chip variant="muted" size="xs" class="max-w-full whitespace-normal wrap-anywhere" data-testid="cohort-chip" x-show="shown" x-cloak x-ref="firstMore" tabindex="-1">{{ cohort_name }}</c-chip>
+                        {% else %}
+                            <c-chip variant="muted" size="xs" class="max-w-full whitespace-normal wrap-anywhere" data-testid="cohort-chip" x-show="shown" x-cloak x-transition>{{ cohort_name }}</c-chip>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</header>

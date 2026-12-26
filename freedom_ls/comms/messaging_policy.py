@@ -123,3 +123,15 @@ class MessagingPolicy:
         with no heading.
         """
         return [RecipientGroup(label="", users=list(recipients))]
+
+    def is_messaging_staff(self, *, user: User, site: Site) -> bool:
+        """Whether messaging marks the user as staff. The base policy knows no
+        roles, so nobody is."""
+        return False
+
+    def visible_cohort_names(
+        self, *, viewer: User, other: User, site: Site
+    ) -> list[str]:
+        """The names of the cohorts `other` belongs to that `viewer` may see, in
+        name order. The base policy knows no cohorts."""
+        return []

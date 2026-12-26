@@ -61,6 +61,23 @@ class OpenPolicy(MessagingPolicy):
         return User.objects.filter(site=site).exclude(pk=sender.pk)
 
 
+class ChippedPolicy(OpenPolicy):
+    """Everyone is staff, in four cohorts, one with a long name."""
+
+    def is_messaging_staff(self, *, user: User, site: Site) -> bool:
+        return True
+
+    def visible_cohort_names(
+        self, *, viewer: User, other: User, site: Site
+    ) -> list[str]:
+        return [
+            "Health and Safety Representatives, Northern Depots and Warehouses",
+            "Intake B",
+            "Intake C",
+            "Intake D",
+        ]
+
+
 class ClosedPolicy(OpenPolicy):
     """Refuses every reply."""
 
@@ -168,6 +185,23 @@ def _check_a_polled_reply_is_appended_beside_the_draft(
     box.fill("")
 
 
+def _check_the_keyboard_shows_the_other_cohorts(page: Page) -> None:
+    """The caller is on a thread page under ChippedPolicy."""
+    button = page.locator("button[data-more-count='2']")
+    hidden = page.get_by_test_id("cohort-chip").filter(has_text="Intake C")
+    expect(hidden, "header: third cohort shown at once").to_be_hidden()
+
+    button.focus()
+    page.keyboard.press("Enter")
+
+    expect(hidden, "header: third cohort not shown").to_be_visible()
+    expect(hidden, "header: focus not on the first new chip").to_be_focused()
+    expect(
+        page.get_by_test_id("cohort-chip").filter(has_text="Intake D")
+    ).to_be_visible()
+    expect(button, "header: button still shown").to_be_hidden()
+
+
 def _check_the_inbox_and_thread_fit_every_viewport(
     live_server: LiveServer, page: Page
 ) -> None:
@@ -192,7 +226,7 @@ def test_a_learner_reads_a_conversation_on_a_phone_and_receives_a_reply(
     settings: SettingsWrapper,
 ) -> None:
     settings.MESSAGING_ENABLED = True
-    settings.MESSAGING_POLICY = f"{__name__}.OpenPolicy"
+    settings.MESSAGING_POLICY = f"{__name__}.ChippedPolicy"
     settings.MESSAGE_THREAD_POLL_SECONDS = 1
     page = logged_in_page
     page.set_viewport_size(PHONE)
@@ -206,6 +240,7 @@ def test_a_learner_reads_a_conversation_on_a_phone_and_receives_a_reply(
         live_server, page, conversation, logged_in_user
     )
     _check_a_polled_reply_is_appended_beside_the_draft(page, conversation, kai)
+    _check_the_keyboard_shows_the_other_cohorts(page)
     _check_the_inbox_and_thread_fit_every_viewport(live_server, page)
 
 

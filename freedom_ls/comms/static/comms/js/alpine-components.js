@@ -282,6 +282,19 @@ document.addEventListener("alpine:init", () => {
     // Entries appended by a send or a poll follow the reader only when they
     // were already at the bottom or the entry is their own send; otherwise a
     // "New messages" button counts what arrived below.
+    // The conversation header's "+N" button: it gives way to the other cohort
+    // chips, and focus moves to the first of them.
+    Alpine.data("moreCohorts", () => ({
+        shown: false,
+        get collapsed() {
+            return !this.shown;
+        },
+        showAll() {
+            this.shown = true;
+            this.$nextTick(() => this.$refs.firstMore.focus());
+        },
+    }));
+
     Alpine.data("conversationThread", () => ({
         // The log's scroll position just before earlier messages are
         // prepended, or null when no prepend is in flight.

@@ -27,19 +27,7 @@ band keeps both. It is 16px, 24px from sm up, to match a panel.
          x-on:htmx:after-settle="keepScrollAfterPrepend"
          class="flex {% firstof pane_height 'h-[calc(100dvh-var(--thread-top,0px))]' %} min-h-0 flex-col bg-surface{% if embedded %} overflow-hidden rounded-b-lg [&_#composer]:border-t-0 [&_#composer]:px-4 sm:[&_#composer]:px-6 [&_[data-inset]]:px-4 sm:[&_[data-inset]]:px-6{% endif %}">
     {% if not embedded %}
-    <header class="flex items-center gap-3 border-b border-border px-4 py-3">
-        {% if back_url and not read_only %}
-            <a href="{{ back_url }}"
-               class="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-2 md:hidden"
-               aria-label="Back to messages">
-                <c-icon name="previous" class="size-5" />
-            </a>
-        {% endif %}
-        {% include "comms/partials/participant_avatar.html" %}
-        <h1 class="m-0 min-w-0 truncate text-lg font-semibold">
-            {% if other %}{{ other.display_name }}{% else %}<span data-testid="thread-deleted-participant">Deleted user</span>{% endif %}
-        </h1>
-    </header>
+    {% include "comms/partials/conversation_header.html" %}
     {% endif %}
     {% include "comms/partials/thread_older.html" %}
     <div class="relative flex min-h-0 flex-1 flex-col">

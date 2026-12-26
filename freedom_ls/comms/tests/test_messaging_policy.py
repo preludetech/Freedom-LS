@@ -80,3 +80,18 @@ def test_the_base_group_recipients_returns_one_unlabelled_group(
     )
 
     assert groups == [RecipientGroup(label="", users=[first, second])]
+
+
+@pytest.mark.django_db
+def test_a_policy_without_the_header_methods_knows_no_staff_and_no_cohorts(
+    mock_site_context,
+) -> None:
+    user = cast(User, UserFactory())
+    other = cast(User, UserFactory())
+    policy = MessagingPolicy()
+
+    assert policy.is_messaging_staff(user=other, site=mock_site_context) is False
+    assert (
+        policy.visible_cohort_names(viewer=user, other=other, site=mock_site_context)
+        == []
+    )

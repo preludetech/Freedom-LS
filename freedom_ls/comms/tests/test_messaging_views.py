@@ -86,6 +86,21 @@ class OfferedButRefusedPolicy(AllowPolicy):
         return MessagingDecision.refuse(MessagingRefusal.CLOSED_BY_CONFIGURATION)
 
 
+class FourCohortStaffPolicy(AllowPolicy):
+    """Calls everyone staff and puts them in four cohorts."""
+
+    def is_messaging_staff(self, *, user, site):
+        return True
+
+    def visible_cohort_names(self, *, viewer, other, site):
+        return ["Alpha", "Bravo", "Charlie", "Delta"]
+
+
+class TwoCohortPolicy(AllowPolicy):
+    def visible_cohort_names(self, *, viewer, other, site):
+        return ["Alpha", "Bravo"]
+
+
 @pytest.fixture
 def allow_policy(settings) -> None:
     settings.MESSAGING_POLICY = f"{__name__}.AllowPolicy"
@@ -218,7 +233,7 @@ class TestThreadPage:
         # Only a pane marked embedded drops its header and takes its container's
         # padding; a thread on its own page does neither.
         (pane,) = tree.xpath("//section[@x-data='conversationThread']")
-        assert pane.xpath("./header/h1")
+        assert pane.xpath("./header//h1")
         assert "data-inset" not in log.attrib
         assert "data-inset" not in tree.get_element_by_id("composer").attrib
 
@@ -1440,6 +1455,70 @@ class TestDeletedParticipantViews:
         assert row.cssselect("[data-testid='conversation-deleted-participant']")
         assert row.cssselect("a[data-unread]")
         assert row.cssselect("[data-testid='conversation-read-only']")
+
+
+HEADER_CHIPS = "[data-testid='staff-chip'], [data-testid='cohort-chip']"
+
+
+@pytest.mark.django_db
+class TestHeaderChips:
+    def test_the_staff_chip_leads_two_cohorts_and_the_rest_wait_behind_a_button(
+        self, pair, logged_in_client, settings
+    ) -> None:
+        settings.MESSAGING_POLICY = f"{__name__}.FourCohortStaffPolicy"
+        user, _, conversation = pair
+
+        response = logged_in_client(user).get(thread_url(conversation))
+
+        tree = html.fromstring(response.content)
+        chips = tree.cssselect(HEADER_CHIPS)
+        shown = [
+            chip.get("data-testid") for chip in chips if "x-cloak" not in chip.attrib
+        ]
+        assert shown == ["staff-chip", "cohort-chip", "cohort-chip"]
+        assert len(chips) == 5
+        [button] = tree.cssselect("button[data-more-count]")
+        assert button.get("data-more-count") == "2"
+        assert button.get("type") == "button"
+        assert button.get("aria-label")
+
+    def test_two_cohorts_need_no_button(self, pair, logged_in_client, settings) -> None:
+        settings.MESSAGING_POLICY = f"{__name__}.TwoCohortPolicy"
+        user, _, conversation = pair
+
+        response = logged_in_client(user).get(thread_url(conversation))
+
+        tree = html.fromstring(response.content)
+        assert len(tree.cssselect("[data-testid='cohort-chip']")) == 2
+        assert not tree.cssselect("[data-testid='staff-chip']")
+        assert not tree.cssselect("button[data-more-count]")
+
+    def test_a_deleted_user_has_no_chips(
+        self, pair, logged_in_client, settings
+    ) -> None:
+        settings.MESSAGING_POLICY = f"{__name__}.FourCohortStaffPolicy"
+        user, other, conversation = pair
+        other.delete()
+
+        response = logged_in_client(user).get(thread_url(conversation))
+
+        tree = html.fromstring(response.content)
+        assert tree.cssselect("[data-testid='thread-deleted-participant']")
+        assert not tree.cssselect(HEADER_CHIPS)
+
+    def test_a_refused_send_without_htmx_keeps_the_chips(
+        self, pair, logged_in_client, settings
+    ) -> None:
+        settings.MESSAGING_POLICY = f"{__name__}.FourCohortStaffPolicy"
+        user, _, conversation = pair
+
+        response = logged_in_client(user).post(
+            send_url(conversation), {"body": " ", "client_key": str(uuid.uuid4())}
+        )
+
+        assert response.status_code == 422
+        tree = html.fromstring(response.content)
+        assert tree.cssselect("[data-testid='staff-chip']")
 
 
 def older_url(conversation, cursor: str) -> str:
