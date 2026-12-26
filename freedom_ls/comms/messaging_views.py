@@ -29,6 +29,7 @@ from freedom_ls.comms.messaging import (
     entry_for_message,
     has_recipients,
     inbox_for,
+    last_message_body_subquery,
     latest_messages,
     latest_page,
     mark_conversation_read,
@@ -90,7 +91,9 @@ class InboxRow:
 
 
 def inbox_rows(user: User) -> list[InboxRow]:
-    conversations = list(inbox_for(user))
+    conversations = list(
+        inbox_for(user).annotate(last_message_body=last_message_body_subquery())
+    )
     decisions = reply_decisions(viewer=user, conversations=conversations)
     return [
         InboxRow(

@@ -17,19 +17,17 @@ the open row keeps aria-current.
              hx-target="this"
              hx-swap="outerHTML">
             {% if inbox_rows %}
-                <ul class="m-0 list-none divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface p-0">
+                <ul class="m-0 list-none space-y-2 p-2">
                     {% for row in inbox_rows %}
                         {% include "comms/partials/conversation_row.html" with conversation=row.conversation other=row.other can_reply=row.can_reply %}
                     {% endfor %}
                 </ul>
             {% else %}
-                <div class="rounded-lg border border-border bg-surface">
-                    {% if has_recipients %}
-                        <c-panel-empty-state icon="message" message="No conversations yet." data-testid="messages-inbox-empty" data-variant="can-start" />
-                    {% else %}
-                        <c-panel-empty-state icon="message" message="Your educators can message you, and you can reply." data-testid="messages-inbox-empty" data-variant="reply-only" />
-                    {% endif %}
-                </div>
+                {% if has_recipients %}
+                    <c-panel-empty-state icon="message" message="No conversations yet." data-testid="messages-inbox-empty" data-variant="can-start" />
+                {% else %}
+                    <c-panel-empty-state icon="message" message="Your educators can message you, and you can reply." data-testid="messages-inbox-empty" data-variant="reply-only" />
+                {% endif %}
             {% endif %}
         </div>
     {% endpartialdef %}

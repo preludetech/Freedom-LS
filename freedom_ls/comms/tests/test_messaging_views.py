@@ -538,6 +538,30 @@ class TestInbox:
 
         assert not read.cssselect("#conversation-list a[data-unread]")
 
+    def test_a_row_holds_the_start_of_the_newest_message(
+        self, mock_site_context, logged_in_client
+    ) -> None:
+        user, other = UserFactory(), UserFactory()
+        conversation = ConversationFactory(between=(user, other))
+        MessageFactory(conversation=conversation, body="older words")
+        MessageFactory(conversation=conversation, body="newest words")
+        silent = ConversationFactory(between=(user, UserFactory()))
+
+        response = logged_in_client(user).get(inbox_url())
+
+        tree = html.fromstring(response.content)
+        excerpts = {
+            link.get("href"): [
+                line.text_content().strip()
+                for line in link.cssselect("[data-testid='last-message']")
+            ]
+            for link in tree.cssselect("#conversation-list a")
+        }
+        assert excerpts == {
+            thread_url(conversation): ["newest words"],
+            thread_url(silent): [],
+        }
+
     def test_the_placeholder_follows_whether_there_are_conversations(
         self, mock_site_context, logged_in_client, allow_policy
     ) -> None:
