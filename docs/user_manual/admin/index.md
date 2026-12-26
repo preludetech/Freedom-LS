@@ -7,6 +7,7 @@ Pages for people who set up and look after the learning system: sites, users, co
 - [How to give and remove the Content maintainer role](give-the-content-maintainer-role.md): Make a person the content maintainer for every course on the site, and take the role away again.
 - [How to choose who learners can message](choose-who-learners-can-message.md): Set who learners across the site can start a conversation with, and which educators they are offered.
 - [How to set a deadline policy](set-a-deadline-policy.md): Decide what a missed deadline leads to, for a site, organisation, course, cohort or registration, and how much time learners get first.
+- [How to turn on public profiles](turn-on-public-profiles.md): Let learners on your site publish a page about themselves, and choose what your site calls it.
 - [How to force delete a user](force-delete-a-user.md): Erase a person's account and every record that hangs off it, with a reason the audit log keeps.
 
 ## Reference

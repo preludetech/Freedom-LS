@@ -42,8 +42,9 @@ the page of Refilwe Maseko, who is looking for warehouse work.
 
 ## Who this is for
 
-Learner. Your site has to turn public profiles on, and it can give them another name. If your
-**Account** pages have no such section, ask the people who run your site.
+Learner. An administrator has to [turn public profiles on](../admin/turn-on-public-profiles.md) for
+your site, and can give them another name. If your **Account** pages have no such section, ask the
+people who run your site.
 
 ## What your page shows
 

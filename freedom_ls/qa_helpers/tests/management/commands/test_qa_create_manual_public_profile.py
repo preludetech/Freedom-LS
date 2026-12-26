@@ -23,6 +23,7 @@ from freedom_ls.public_profiles.factories import (
     ProfileLinkFactory,
     PublicProfileConsentFactory,
     PublicProfileFactory,
+    SitePublicProfileConfigFactory,
     WorkExperienceFactory,
 )
 from freedom_ls.public_profiles.models import (
@@ -73,6 +74,20 @@ def test_the_learners_profile_goes_and_another_learners_stays(site: Site) -> Non
     assert list(PublicProfile._base_manager.all()) == [kept]
     for model in PROFILE_ROWS:
         assert [row.profile_id for row in model._base_manager.all()] == [kept.pk]
+
+
+def test_a_renamed_site_that_is_off_goes_back_on_under_the_default_name(
+    site: Site,
+) -> None:
+    UserFactory(site=site, email=EMAIL)
+    SitePublicProfileConfigFactory(
+        site=site, enabled=False, display_name="Career profile"
+    )
+
+    _run()
+
+    assert site_config.is_enabled(site)
+    assert site_config.display_name(site) == SitePublicProfileConfig().display_name
 
 
 def test_a_second_run_adds_no_rows(site: Site) -> None:

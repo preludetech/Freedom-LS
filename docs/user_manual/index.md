@@ -142,6 +142,7 @@ explanations the task pages rely on.
 
 ## Public profile
 
+- [How to turn on public profiles](admin/turn-on-public-profiles.md): Let learners on your site publish a page about themselves, and choose what your site calls it.
 - [How to publish a public profile](learner/publish-a-public-profile.md): Make a page about yourself for employers, switch it on and share its link, then change the link or switch the page off.
 
 ## By role
