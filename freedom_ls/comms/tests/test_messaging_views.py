@@ -2123,7 +2123,7 @@ class TestReadOnlyThread:
                 render_to_string(
                     "comms/partials/thread.html", context, request=rf.get("/")
                 )
-            ).xpath("//div[@id='read-only-thread-older']//button")
+            ).xpath(f"//div[@id='read-only-thread-{conversation.pk}-older']//button")
 
         (button,) = control("/oversight/older")
         assert button.get("hx-get").startswith("/oversight/older?before=")
