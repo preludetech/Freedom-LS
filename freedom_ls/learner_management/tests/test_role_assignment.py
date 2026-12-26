@@ -801,7 +801,7 @@ class TestAddStaffMember:
         assign_object_role(admin, organisation, "organisation_admin")
         return admin
 
-    def test_an_organisation_admin_adds_a_staff_member_with_one_entry(
+    def test_adding_a_staff_member_creates_an_active_row_and_one_entry(
         self, mock_site_context: Site
     ) -> None:
         organisation = OrganisationFactory()
