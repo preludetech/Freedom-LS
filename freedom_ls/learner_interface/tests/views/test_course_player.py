@@ -2572,6 +2572,47 @@ def test_finish_page_completes_a_course_once_the_quiz_is_passed(
 
 
 @pytest.mark.django_db
+def test_finish_page_shows_no_retry_for_a_quiz_with_no_attempts_left(
+    mock_site_context, client
+):
+    """A quiz with its attempts used up used to offer a retry that led nowhere.
+
+    A quiz only waiting out its retry wait still has one to offer.
+    """
+    course: Course = CourseFactory(title="Spent", slug="finish-spent")
+    spent = _quiz("Spent quiz", "finish-spent-quiz")
+    waiting = _quiz("Waiting quiz", "finish-waiting-quiz")
+    spent.max_attempts = 2
+    spent.save(update_fields=["max_attempts"])
+    waiting.max_attempts = 2
+    waiting.retry_wait_minutes = [60]
+    waiting.save(update_fields=["max_attempts", "retry_wait_minutes"])
+    course.items.create(child=spent, order=0)
+    course.items.create(child=waiting, order=1)
+    user: User = UserFactory()
+    LearnerCourseRegistrationFactory(learner__user=user, course=course)
+    for quiz, sittings in ((spent, 2), (waiting, 1)):
+        for _ in range(sittings):
+            form_attempt(
+                course,
+                user,
+                quiz,
+                completed_time=timezone.now(),
+                scores={"score": 0, "max_score": 1},
+            )
+
+    response = _finish(client, user, course)
+
+    spent_row, waiting_row = lxml.html.fromstring(response.content).cssselect(
+        '[data-testid="outstanding-items"] li'
+    )
+    assert spent_row.cssselect('[data-testid="attempt-no-attempts-left"]')
+    assert not spent_row.cssselect('[data-testid="outstanding-action"]')
+    assert waiting_row.cssselect('[data-action="retry"]')
+    assert not waiting_row.cssselect('[data-testid="attempt-no-attempts-left"]')
+
+
+@pytest.mark.django_db
 def test_a_never_sat_quiz_withholds_the_completion_and_is_offered_without_being_sat(
     mock_site_context, client, course_with_scored_quiz
 ):

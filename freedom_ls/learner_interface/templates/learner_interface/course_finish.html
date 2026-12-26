@@ -60,7 +60,11 @@
                             anything to retry; everything else is still to be started.{% endcomment %}
                             {% comment %}One width for every button, so the column lines up
                             whatever the label.{% endcomment %}
-                            {% if item.is_retry %}
+                            {% if item.out_of_attempts %}
+                                <div class="flex justify-center sm:w-40">
+                                    <c-panel-status-badge tone="error" label="No attempts left" data-testid="attempt-no-attempts-left" />
+                                </div>
+                            {% elif item.is_retry %}
                                 <c-button href="{{ item.url }}" icon_left="retry" class="sm:w-40 justify-center" data-testid="outstanding-action" data-action="retry">
                                     Retry quiz
                                 </c-button>

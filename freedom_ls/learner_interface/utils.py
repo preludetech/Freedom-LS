@@ -268,6 +268,7 @@ class OutstandingItem:
     content: Topic | Form
     url: str
     is_retry: bool  # a quiz sat and failed, as against one not finished at all
+    out_of_attempts: bool = False  # failed and capped: there is no retry to offer
 
     @property
     def is_form(self) -> bool:
@@ -319,12 +320,31 @@ def outstanding_items(
 
     # A sitting that finished but did not pass is the one case the page can offer
     # as a retry; everything else is still to be started.
-    sat_item_ids = set(
+    attempts = list(
         CourseFormAttempt.objects.filter(
             course_progress=course_progress,
             collection_item_id__in=[item.id for _index, item in outstanding],
-            form_progress__completed_time__isnull=False,
-        ).values_list("collection_item_id", flat=True)
+        ).select_related("form_progress__form")
+    )
+    sat_item_ids = {
+        attempt.collection_item_id
+        for attempt in attempts
+        if attempt.form_progress.completed_time is not None
+    }
+    # A sitting still open can be carried on with, whatever the limit says.
+    open_item_ids = {
+        attempt.collection_item_id
+        for attempt in attempts
+        if attempt.form_progress.completed_time is None
+    }
+    spent_item_ids = _out_of_attempts_item_ids(
+        course_progress,
+        [
+            attempt
+            for attempt in attempts
+            if attempt.collection_item_id in sat_item_ids - open_item_ids
+        ],
+        timezone.now(),
     )
 
     return [
@@ -345,6 +365,7 @@ def outstanding_items(
                 kwargs={"course_slug": course.slug, "index": index},
             ),
             is_retry=item.id in sat_item_ids,
+            out_of_attempts=item.id in spent_item_ids,
         )
         for index, item in outstanding
     ]
