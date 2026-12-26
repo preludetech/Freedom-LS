@@ -117,6 +117,7 @@ educator has exchanged messages with this learner.
 ## Related pages
 
 - [How to message a learner](message-a-learner.md)
+- [How to start a conversation from the Messages page](start-a-conversation-from-the-messages-page.md)
 - [About educator roles](../reference/about-educator-roles.md)
 - [How to choose who learners can message](../admin/choose-who-learners-can-message.md)
 - [Educator pages](index.md)

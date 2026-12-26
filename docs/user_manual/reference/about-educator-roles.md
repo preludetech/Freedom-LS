@@ -208,6 +208,7 @@ walks through each one.
 - [How to fix a learner's email](../educator/fix-a-learners-email.md)
 - [How to change a learner's or cohort's name](../educator/change-a-learners-or-cohorts-name.md)
 - [How to message a learner](../educator/message-a-learner.md)
+- [How to start a conversation from the Messages page](../educator/start-a-conversation-from-the-messages-page.md)
 - [How to read a learner's conversations](../educator/read-a-learners-conversations.md)
 - [How to give a staff role](../educator/give-a-staff-role.md)
 - [How to give and remove the Content maintainer role](../admin/give-the-content-maintainer-role.md)
