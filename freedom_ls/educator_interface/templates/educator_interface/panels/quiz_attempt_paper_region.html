@@ -12,17 +12,16 @@ paper when it may not render), otherwise quiz_attempt_paper_context().
         <p>{{ question_detail_note }}</p>
     {% else %}
         <div class="flex flex-col gap-8">
-            {% if disturbed_fail %}
-                <c-panel-callout tone="info" data-testid="disturbed-fail-note">Failed because of a disturbance. These marks are not counted.</c-panel-callout>
-            {% endif %}
-            {% if score_outdated %}
-                <c-panel-callout tone="warning" data-testid="paper-changed-note">This quiz has changed since the attempt was marked. The score is the one recorded at submission; the marks below use the current answers.</c-panel-callout>
-            {% endif %}
-            {% if has_missing_served_items %}
-                <c-panel-callout tone="warning" data-testid="paper-deleted-items-note">Some items served in this attempt have since been deleted from the quiz and are not shown.</c-panel-callout>
-            {% endif %}
-            {% if predates_served_order %}
-                <c-panel-callout tone="info" data-testid="paper-predates-note">This attempt predates the record of the served order. Pages, questions and options are shown in the quiz's current order, limited to the questions recorded as asked where that was recorded. Answered questions show the version they were answered on; others show the current version.</c-panel-callout>
+            {% if paper_callout %}
+                <c-panel-callout tone="{{ paper_callout.lead.tone }}" data-testid="paper-callout" data-state="{{ paper_callout.lead.state }}">
+                    <p>{{ paper_callout.lead.text }}</p>
+                    {% if paper_callout.details %}
+                        <details class="group space-y-2" data-testid="paper-callout-details">
+                            <summary class="inline-flex cursor-pointer items-center gap-1 font-medium">Details <c-icon name="dropdown" class="size-4 group-open:rotate-180" /></summary>
+                            {% for detail in paper_callout.details %}<p>{{ detail }}</p>{% endfor %}
+                        </details>
+                    {% endif %}
+                </c-panel-callout>
             {% endif %}
             {% for entry in paper_pages %}
                 <section class="flex flex-col gap-4">

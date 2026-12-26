@@ -48,11 +48,16 @@ from freedom_ls.educator_interface.panels.learner.quick_view import (
     visible_registrations_with_progress,
 )
 from freedom_ls.educator_interface.panels.learner.quiz_attempt import (
+    _PAPER_MESSAGES,
+    _UNRECORDED_ORDER_DETAIL,
     MODERATED_BADGE,
+    PaperCallout,
+    PaperState,
     QuestionVersionLine,
     QuizAttemptSummaryPanel,
     moderate_mark_action_url,
     openable_sitting_ids,
+    paper_callout,
     pass_mark_text,
     quiz_attempt_paper_context,
     verdict_text,
@@ -848,6 +853,14 @@ def _paper_text(
     return _text(_paper_region(client, organisation, sitting))
 
 
+def _callout_states(region: lxml.html.HtmlElement) -> list[str | None]:
+    """The state each callout in the paper leads with."""
+    return [
+        callout.get("data-state")
+        for callout in region.cssselect("[data-testid='paper-callout']")
+    ]
+
+
 def _question_views() -> list[AuditLogEntry]:
     return list(AuditLogEntry.unscoped.filter(action="question.viewed"))
 
@@ -871,6 +884,7 @@ def test_the_paper_follows_the_served_order_and_leaves_out_what_was_not_served(
             [(second, [q_c]), (first, [q_a])],
             {q_c: [c_1], q_a: [a_2, a_1]},
         ),
+        scores={"score": 1, "max_score": 2},
     )
     _answer(sitting, q_a, a_1)
 
@@ -888,7 +902,7 @@ def test_the_paper_follows_the_served_order_and_leaves_out_what_was_not_served(
     assert str(q_a.id) not in text
     assert region.cssselect(f"#question-{q_a.id}")
     assert not region.cssselect(f"#question-{q_b.id}")
-    assert region.cssselect("[data-testid='paper-predates-note']") == []
+    assert _callout_states(region) == []
 
 
 def test_a_sitting_with_only_its_asked_record_says_it_predates_the_served_paper(
@@ -903,6 +917,7 @@ def test_a_sitting_with_only_its_asked_record_says_it_predates_the_served_paper(
         organisation,
         form,
         asked={"pages": [str(page.id)], "questions": [str(q_a.id)], "content": []},
+        scores={"score": 0, "max_score": 2},
     )
 
     region = _paper_region(
@@ -910,7 +925,7 @@ def test_a_sitting_with_only_its_asked_record_says_it_predates_the_served_paper(
     )
     text = _text(region)
 
-    assert len(region.cssselect("[data-testid='paper-predates-note']")) == 1
+    assert _callout_states(region) == ["predates_served_order"]
     assert "Question A" in text
     assert "Question B" not in text
 
@@ -934,8 +949,8 @@ def test_a_served_item_deleted_since_shows_the_missing_note_and_no_stale_score_n
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert len(region.cssselect("[data-testid='paper-deleted-items-note']")) == 1
-    assert region.cssselect("[data-testid='paper-changed-note']") == []
+    assert _callout_states(region) == ["has_missing_served_items"]
+    assert region.cssselect("[data-testid='paper-callout-details']") == []
 
 
 def _verdicts(region: lxml.html.HtmlElement) -> list[tuple[str | None, str | None]]:
@@ -1081,8 +1096,7 @@ def test_an_auto_failed_sitting_shows_the_marks_are_not_counted_note(
         organisation, logged_in_client, CompletionReason.DISTURBED_FAIL
     )
 
-    assert len(region.cssselect("[data-testid='disturbed-fail-note']")) == 1
-    assert region.cssselect("[data-testid='paper-changed-note']") == []
+    assert _callout_states(region) == ["disturbed_fail"]
 
 
 def test_a_disturbed_but_marked_sitting_shows_no_not_counted_note(
@@ -1094,7 +1108,7 @@ def test_a_disturbed_but_marked_sitting_shows_no_not_counted_note(
         organisation, logged_in_client, CompletionReason.DISTURBED_MARK
     )
 
-    assert region.cssselect("[data-testid='disturbed-fail-note']") == []
+    assert _callout_states(region) == []
 
 
 def test_a_correct_option_changed_after_submission_shows_the_stale_score_note(
@@ -1122,7 +1136,7 @@ def test_a_correct_option_changed_after_submission_shows_the_stale_score_note(
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert len(region.cssselect("[data-testid='paper-changed-note']")) == 1
+    assert _callout_states(region) == ["score_outdated"]
 
 
 def test_a_correct_option_added_after_submission_is_listed_last_and_marks_it_incorrect(
@@ -1147,7 +1161,7 @@ def test_a_correct_option_added_after_submission_is_listed_last_and_marks_it_inc
         _holder_client(organisation, logged_in_client), organisation, sitting
     )
 
-    assert len(region.cssselect("[data-testid='paper-changed-note']")) == 1
+    assert _callout_states(region) == ["score_outdated"]
     assert _verdicts(region) == [("incorrect", "true")]
     rows = region.cssselect("[data-testid='answer-option']")
     assert [row.text_content().split()[:2] for row in rows] == [
@@ -1187,7 +1201,118 @@ def test_a_retired_correct_option_left_off_the_paper_neither_marks_nor_lists() -
     marks = cast("dict", context["question_marks"])
     assert marks[question.id].verdict == "correct"
     assert context["options_added_since"] == {}
-    assert context["score_outdated"] is False
+    assert context["paper_callout"] is None
+
+
+_MESSAGES = {message.state: message for message in _PAPER_MESSAGES}
+
+
+@pytest.mark.parametrize(
+    ("states", "expected"),
+    [
+        ([], None),
+        (["disturbed_fail"], PaperCallout(_MESSAGES["disturbed_fail"], ())),
+        (["score_outdated"], PaperCallout(_MESSAGES["score_outdated"], ())),
+        (
+            ["has_missing_served_items"],
+            PaperCallout(_MESSAGES["has_missing_served_items"], ()),
+        ),
+        (
+            ["predates_served_order"],
+            PaperCallout(
+                _MESSAGES["predates_served_order"], (_UNRECORDED_ORDER_DETAIL,)
+            ),
+        ),
+        (
+            ["has_missing_served_items", "disturbed_fail"],
+            PaperCallout(
+                _MESSAGES["disturbed_fail"],
+                (_MESSAGES["has_missing_served_items"].text,),
+            ),
+        ),
+        (
+            ["predates_served_order", "score_outdated"],
+            PaperCallout(
+                _MESSAGES["score_outdated"],
+                (_MESSAGES["predates_served_order"].text, _UNRECORDED_ORDER_DETAIL),
+            ),
+        ),
+    ],
+    ids=[
+        "none",
+        "disturbed",
+        "outdated",
+        "missing",
+        "unrecorded_order",
+        "disturbed_and_missing",
+        "outdated_and_unrecorded_order",
+    ],
+)
+def test_the_most_severe_state_leads_the_paper_callout(
+    states: list[PaperState], expected: PaperCallout | None
+) -> None:
+    assert paper_callout(states) == expected
+
+
+def _disturbed_sitting_with_a_deleted_question(
+    organisation: Organisation,
+) -> FormProgress:
+    form = _quiz()
+    page = _form_page(form=form, order=1)
+    q_a, (a_1,) = _question(page, "Question A", 1, [("A one", True)])
+    q_b, (b_1,) = _question(page, "Question B", 2, [("B one", True)])
+    sitting = _paper_sitting(
+        organisation,
+        form,
+        served_paper=served_paper_of([(page, [q_a, q_b])], {q_a: [a_1], q_b: [b_1]}),
+        completion_reason=CompletionReason.DISTURBED_FAIL,
+        disturbance_kind=DisturbanceKind.LOGOUT,
+        disturbed_at=timezone.now(),
+    )
+    q_b.delete()
+    return sitting
+
+
+def _unrecorded_order_sitting_with_a_changed_answer_key(
+    organisation: Organisation,
+) -> FormProgress:
+    form = _quiz()
+    page = _form_page(form=form, order=1)
+    question, (one, two) = _question(
+        page, "Question A", 1, [("A one", True), ("A two", False)]
+    )
+    sitting = _paper_sitting(organisation, form, scores={"score": 1, "max_score": 1})
+    _answer(sitting, question, one)
+    one.correct = False
+    one.save()
+    two.correct = True
+    two.save()
+    return sitting
+
+
+@pytest.mark.parametrize(
+    ("build", "leading_state"),
+    [
+        (_disturbed_sitting_with_a_deleted_question, "disturbed_fail"),
+        (_unrecorded_order_sitting_with_a_changed_answer_key, "score_outdated"),
+    ],
+    ids=["disturbed_and_missing", "outdated_and_unrecorded_order"],
+)
+def test_two_states_that_hold_together_share_one_callout_with_details_closed(
+    logged_in_client: Callable[[User], Client],
+    build: Callable[[Organisation], FormProgress],
+    leading_state: str,
+) -> None:
+    organisation = OrganisationFactory()
+    sitting = build(organisation)
+
+    region = _paper_region(
+        _holder_client(organisation, logged_in_client), organisation, sitting
+    )
+
+    assert _callout_states(region) == [leading_state]
+    (details,) = region.cssselect("[data-testid='paper-callout-details']")
+    assert details.get("open") is None
 
 
 def _sized_sitting(
@@ -1577,7 +1702,7 @@ def test_a_sitting_without_a_served_paper_lists_every_question_as_version_not_re
     page = _form_page(form=form, order=1)
     _question(page, "Question A", 1, [("A one", True)])
     _question(page, "Question B", 2, [("B one", True)])
-    sitting = _paper_sitting(organisation, form)
+    sitting = _paper_sitting(organisation, form, scores={"score": 0, "max_score": 2})
 
     region = _paper_region(
         _holder_client(organisation, logged_in_client), organisation, sitting
@@ -1589,7 +1714,7 @@ def test_a_sitting_without_a_served_paper_lists_every_question_as_version_not_re
     assert _version_rows(region) == [NOT_RECORDED_ROW] * 2
     assert region.cssselect('[data-testid="question-version"] time') == []
     assert region.cssselect('[data-testid="question-version"] code') == []
-    assert len(region.cssselect("[data-testid='paper-predates-note']")) == 1
+    assert _callout_states(region) == ["predates_served_order"]
 
 
 def test_a_served_question_with_no_pinned_version_reads_version_not_recorded(
@@ -1999,7 +2124,7 @@ def test_a_moderated_question_shows_its_badge_and_button_to_a_viewer_who_cannot_
     assert len(line.cssselect("[data-testid='moderated-badge']")) == 1
     assert len(line.cssselect("a")) == 1
     # A moderation alone does not make the stored score out of date.
-    assert region.cssselect("[data-testid='paper-changed-note']") == []
+    assert _callout_states(region) == ["predates_served_order"]
 
 
 def _mark_rows(view: lxml.html.HtmlElement) -> list[tuple[str | None, str | None]]:

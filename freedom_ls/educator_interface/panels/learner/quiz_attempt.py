@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
-from typing import cast
+from typing import Literal, cast
 from uuid import UUID
 
 from panel_framework.actions import PanelAction
@@ -91,6 +91,9 @@ from freedom_ls.organisations.models import Organisation
 from freedom_ls.reports.gather import score_attempt
 
 __all__ = [
+    "PaperCallout",
+    "PaperMessage",
+    "PaperState",
     "QuestionMark",
     "QuizAttemptConfig",
     "QuizAttemptFacts",
@@ -104,6 +107,7 @@ __all__ = [
     "can_moderate_sitting",
     "openable_form_answer_ids",
     "openable_sitting_ids",
+    "paper_callout",
     "quiz_attempt_facts",
     "quiz_attempt_paper_context",
     "quiz_attempt_result",
@@ -600,6 +604,74 @@ def _question_version_line(
     )
 
 
+PaperState = Literal[
+    "disturbed_fail",
+    "score_outdated",
+    "has_missing_served_items",
+    "predates_served_order",
+]
+
+
+@dataclass(frozen=True)
+class PaperMessage:
+    state: PaperState
+    tone: Literal["warning", "info"]
+    text: str
+
+
+# Most severe first: the first that holds leads.
+_PAPER_MESSAGES: tuple[PaperMessage, ...] = (
+    PaperMessage(
+        "disturbed_fail",
+        "warning",
+        "Failed because of a disturbance. These marks are not counted.",
+    ),
+    PaperMessage(
+        "score_outdated",
+        "warning",
+        "This quiz changed after the attempt was marked. The score was not "
+        "recalculated, but the marks below use the current answers.",
+    ),
+    PaperMessage(
+        "has_missing_served_items",
+        "warning",
+        "Parts of this attempt were later removed from the quiz and are not shown.",
+    ),
+    PaperMessage(
+        "predates_served_order",
+        "info",
+        "The order this learner saw was not recorded. The paper follows the "
+        "quiz's current order.",
+    ),
+)
+
+_UNRECORDED_ORDER_DETAIL = (
+    "Questions the learner did not answer show their current wording."
+)
+
+
+@dataclass(frozen=True)
+class PaperCallout:
+    """The one message above the paper."""
+
+    lead: PaperMessage
+    # What sits under "Details". Empty when there is nothing more to say.
+    details: tuple[str, ...]
+
+
+def paper_callout(states: Collection[PaperState]) -> PaperCallout | None:
+    """The callout for a paper in which `states` hold: the most severe one's
+    message, with the others' under it. None when nothing holds."""
+    holding = [message for message in _PAPER_MESSAGES if message.state in states]
+    if not holding:
+        return None
+    lead, *others = holding
+    details = [message.text for message in others]
+    if "predates_served_order" in states:
+        details.append(_UNRECORDED_ORDER_DETAIL)
+    return PaperCallout(lead, tuple(details))
+
+
 def quiz_attempt_paper_context(
     sitting: FormProgress, *, can_moderate: bool = False
 ) -> dict[str, object]:
@@ -618,6 +690,12 @@ def quiz_attempt_paper_context(
     latest = {
         question_id: version.number
         for question_id, version in latest_versions(path.question_ids).items()
+    }
+    holds: dict[PaperState, bool] = {
+        "disturbed_fail": sitting.completion_reason == CompletionReason.DISTURBED_FAIL,
+        "score_outdated": stored_score_outdated(sitting, path, answers),
+        "has_missing_served_items": path.has_missing_served_items,
+        "predates_served_order": sitting.served_paper is None,
     }
     return {
         "paper_pages": [
@@ -650,10 +728,9 @@ def quiz_attempt_paper_context(
             for q in path.questions()
             if (added := path.options_added_since(q))
         },
-        "score_outdated": stored_score_outdated(sitting, path, answers),
-        "has_missing_served_items": path.has_missing_served_items,
-        "predates_served_order": sitting.served_paper is None,
-        "disturbed_fail": sitting.completion_reason == CompletionReason.DISTURBED_FAIL,
+        "paper_callout": paper_callout(
+            [state for state, held in holds.items() if held]
+        ),
     }
 
 
