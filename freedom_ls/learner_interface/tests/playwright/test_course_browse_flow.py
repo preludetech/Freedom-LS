@@ -1609,6 +1609,11 @@ def _assert_a_step_keeps_the_scroll_position_and_opened_parts(page: Page) -> Non
     outline = page.locator("#course-toc-region")
     part_toggle = outline.get_by_role("button", name=re.compile("Part Beta"))
     part_toggle.click()
+    # The opening animation grows the content above the row, and the browser moves
+    # the scroll position to follow it, so the press waits for the part to finish.
+    expect(
+        outline.locator("[data-part-children]"), "outline step: part open"
+    ).to_have_attribute("style", re.compile("height: auto"))
     # Playwright scrolls a row into view to click it, so the position to hold is the
     # one at the press.
     page.evaluate(
@@ -1627,8 +1632,13 @@ def _assert_a_step_keeps_the_scroll_position_and_opened_parts(page: Page) -> Non
     expect(page.locator("#player-status"), "outline step: idle").to_have_text("")
     at_press = page.evaluate("window.__scrollAtPress")
     assert at_press > 0, "outline step: the outline is scrolled when the step starts"
-    assert page.evaluate(OUTLINE_SCROLL_TOP) == at_press, (
-        "outline step: scroll position held"
+    # Rows sit at fractional offsets, so the browser can round the position a pixel
+    # either way when they are swapped. A lost position is off by whole rows.
+    after_step = page.evaluate(OUTLINE_SCROLL_TOP)
+    assert abs(after_step - at_press) <= 1, (
+        "outline step: scroll position held",
+        at_press,
+        after_step,
     )
     expect(part_toggle, "outline step: opened part stays open").to_have_attribute(
         "aria-expanded", "true"
