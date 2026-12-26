@@ -4517,6 +4517,30 @@ def test_no_outline_deadline_for_a_completed_course(due_course):
     assert _outline_deadline(_player_html(client, course)) is None
 
 
+@pytest.mark.django_db
+def test_the_finish_page_outline_header_keeps_the_organisation_and_deadline(
+    mock_site_context,
+):
+    """Reaching the end of a course used to drop both from the outline panel."""
+    course = CourseFactory()
+    topic = TopicFactory()
+    course.items.create(child=topic, order=0)
+    set_due_date(course, topic, due_date=date(2999, 1, 1))
+    user = UserFactory()
+    LearnerCourseRegistrationFactory(
+        learner__user=user,
+        course=course,
+        learner__organisation=OrganisationFactory(name="Acme Corp"),
+    )
+
+    response = _finish(Client(), user, course)
+
+    assert "Acme Corp" in _chip(response)
+    html = response.content.decode()
+    assert _outline_deadline_tiers(html) == ["UPCOMING"]
+    assert _outline_deadline_is_next(html) == "true"
+
+
 def _ended_time_limit_course(after_access_ended: str) -> tuple:
     """A time-limited course of two topics whose access ended under its policy."""
     course = CourseFactory(time_limit_days=30)

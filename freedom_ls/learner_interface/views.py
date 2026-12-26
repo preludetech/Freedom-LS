@@ -4239,6 +4239,8 @@ def course_finish(request, course_slug):
             via_cohort=course_progress.cohort_registration_id is not None,
         )
 
+    course_index = _course_index_without_current_row(request, course, course_progress)
+
     context = {
         "course": course,
         "course_progress": course_progress,
@@ -4247,9 +4249,8 @@ def course_finish(request, course_slug):
         # can_access_content=True: the learner reached the end of the course, so
         # they have had content access throughout, whether or not the completion
         # was withheld.
-        "course_index": _course_index_without_current_row(
-            request, course, course_progress
-        ).rows,
+        "course_index": course_index.rows,
+        **_outline_header_context(course_progress, course_index, OutlineMode.FULL),
         # The finish page is open only to a learner with content access.
         "reference_linked": True,
         "revision_due_text": _revision_due_badge(
