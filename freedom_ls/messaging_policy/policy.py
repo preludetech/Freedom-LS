@@ -26,6 +26,7 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.queries import (
     VIEW_LEARNER,
     all_cohorts_visible_to,
+    can_view_any_learner,
     cohorts_visible_to,
     colleagues_of,
     educators_of,
@@ -100,6 +101,14 @@ def organisation_config_of(row: Learner) -> OrganisationMessagingConfig | None:
         return row.organisation.messaging_config
     except OrganisationMessagingConfig.DoesNotExist:
         return None
+
+
+def _active_members(site: Site, cohorts: QuerySet[Cohort]) -> QuerySet[Learner]:
+    """The active learner rows on the site that are members of any of `cohorts`,
+    once per membership."""
+    return Learner.objects.filter(
+        site=site, is_active=True, cohortmembership__cohort__in=cohorts
+    )
 
 
 class _Resolution(NamedTuple):
@@ -382,12 +391,8 @@ class LayeredMessagingPolicy(MessagingPolicy):
             else all_cohorts_visible_to(sender)
         )
         memberships = (
-            Learner.objects.filter(
-                site=site,
-                is_active=True,
-                user_id__in=ids,
-                cohortmembership__cohort__in=cohorts,
-            )
+            _active_members(site, cohorts)
+            .filter(user_id__in=ids)
             .order_by("cohortmembership__cohort__name", "cohortmembership__cohort_id")
             .values_list(
                 "cohortmembership__cohort_id",
@@ -404,6 +409,20 @@ class LayeredMessagingPolicy(MessagingPolicy):
         # Anyone the policy offers but no group above claimed still appears.
         place(_("Others"), User.objects.filter(site=site))
         return groups
+
+    def is_messaging_staff(self, *, user: User, site: Site) -> bool:
+        return can_view_any_learner(user, site)
+
+    def visible_cohort_names(
+        self, *, viewer: User, other: User, site: Site
+    ) -> list[str]:
+        cohorts = all_cohorts_visible_to(viewer)
+        memberships = _active_members(site, cohorts).filter(user=other)
+        return list(
+            cohorts.filter(pk__in=memberships.values("cohortmembership__cohort_id"))
+            .order_by("name", "pk")
+            .values_list("name", flat=True)
+        )
 
     def _courses_of(self, rows: list[Learner]) -> list[tuple[str, QuerySet]]:
         """Each course any of the sender's rows is registered for, by title, as

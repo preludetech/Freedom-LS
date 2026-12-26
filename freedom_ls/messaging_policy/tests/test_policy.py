@@ -1700,3 +1700,96 @@ def test_the_recipient_groups_offer_the_roles_the_organisation_chose(
     labels = [group.label for group in groups]
     assert "Cohort viewer" in labels
     assert "Cohort admin" not in labels
+
+
+def _name_cohorts(world: World, **names: str) -> None:
+    for key, name in names.items():
+        Cohort.objects.filter(pk=world.cohorts[key].pk).update(name=name)
+
+
+@pytest.mark.parametrize(
+    ("viewer", "expected"),
+    [
+        ("o1_admin", ["Alpha", "Zulu"]),
+        # c1 is the only cohort this viewer can see.
+        ("c1_admin", ["Zulu"]),
+    ],
+)
+def test_visible_cohort_names_holds_what_the_viewer_can_see_in_name_order(
+    policy: LayeredMessagingPolicy, world: World, viewer: str, expected: list[str]
+) -> None:
+    _name_cohorts(world, c1="Zulu", c2="Alpha")
+
+    names = policy.visible_cohort_names(
+        viewer=world.role_holders[viewer],
+        other=world.learners["in_c1_and_c2"].user,
+        site=world.site,
+    )
+
+    assert names == expected
+
+
+def test_visible_cohort_names_includes_an_inactive_cohort(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    Cohort.objects.filter(pk=world.cohorts["c1"].pk).update(
+        name="Ended", is_active=False
+    )
+
+    names = policy.visible_cohort_names(
+        viewer=world.role_holders["c1_admin"],
+        other=world.learners["in_c1"].user,
+        site=world.site,
+    )
+
+    assert names == ["Ended"]
+
+
+def test_visible_cohort_names_ignores_an_inactive_learner_row(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    names = policy.visible_cohort_names(
+        viewer=world.role_holders["o1_admin"],
+        other=world.learners["inactive_in_c1"].user,
+        site=world.site,
+    )
+
+    assert names == []
+
+
+def test_visible_cohort_names_is_empty_for_a_learner_viewer(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    names = policy.visible_cohort_names(
+        viewer=world.learners["in_c1_and_c2"].user,
+        other=world.learners["in_c1"].user,
+        site=world.site,
+    )
+
+    assert names == []
+
+
+def test_an_educator_is_messaging_staff_and_a_learner_is_not(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    answers = [
+        policy.is_messaging_staff(user=user, site=world.site)
+        for user in (world.role_holders["c1_admin"], world.learners["in_c1"].user)
+    ]
+
+    assert answers == [True, False]
+
+
+def test_the_header_questions_cost_no_more_in_a_bigger_world(
+    policy: LayeredMessagingPolicy,
+    scaled_world: World,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
+) -> None:
+    _warm_content_types(scaled_world)
+    viewer = scaled_world.role_holders["c1_admin"]
+    other = scaled_world.learners["in_c1"].user
+
+    with django_assert_max_num_queries(3):
+        policy.visible_cohort_names(viewer=viewer, other=other, site=scaled_world.site)
+    with django_assert_max_num_queries(3):
+        policy.is_messaging_staff(user=viewer, site=scaled_world.site)

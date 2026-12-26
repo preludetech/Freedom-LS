@@ -60,6 +60,7 @@ from freedom_ls.learner_management.queries import (
     all_cohorts_visible_to,
     available_to_organisation_expression,
     can_on_any,
+    can_view_any_learner,
     can_view_cohort,
     closed_cohort_registration_pairs,
     closed_for_learner_expression,
@@ -1444,6 +1445,45 @@ class TestOrganisationForLearnerCourseQueryCount:
 
         with django_assert_max_num_queries(2):
             organisation_for_learner_course(user, course)
+
+
+@pytest.mark.django_db
+class TestCanViewAnyLearner:
+    @pytest.mark.parametrize(
+        "holder", ["site_admin", "o1_admin", "c1_admin", "custom_educator_c2"]
+    )
+    def test_a_role_granting_view_learner_at_any_level_counts(
+        self, world: World, holder: str
+    ) -> None:
+        assert can_view_any_learner(world.role_holders[holder], world.site) is True
+
+    def test_a_superuser_counts(self, mock_site_context: Site) -> None:
+        user = cast("User", UserFactory(superuser=True))
+
+        assert can_view_any_learner(user, mock_site_context) is True
+
+    @pytest.mark.parametrize(
+        "holder",
+        [
+            "o2_admin_deactivated_staff",
+            "c1_admin_inactive_assignment",
+            "custom_bystander_o1",
+        ],
+    )
+    def test_a_grant_that_gives_no_access_does_not_count(
+        self, world: World, holder: str
+    ) -> None:
+        assert can_view_any_learner(world.role_holders[holder], world.site) is False
+
+    def test_a_staff_member_with_no_role_does_not_count(self, world: World) -> None:
+        member = StaffMemberFactory(organisation=world.organisations["o1"])
+
+        assert can_view_any_learner(member.user, world.site) is False
+
+    def test_a_learner_does_not_count(self, world: World) -> None:
+        learner = world.learners["in_c1"]
+
+        assert can_view_any_learner(learner.user, world.site) is False
 
 
 @pytest.mark.django_db

@@ -71,6 +71,9 @@ RECENT_CONVERSATION_COUNT = 5
 # How many of the conversation's newest messages the quick-view box shows.
 QUICK_VIEW_MESSAGE_COUNT = 3
 
+# How many cohort chips the conversation header shows before the "+N" button.
+HEADER_COHORT_COUNT = 2
+
 
 def participant_conversation(request: HttpRequest, pk: UUID) -> Conversation:
     """The conversation ``pk`` if the signed-in user takes part in it, else 404.
@@ -282,11 +285,31 @@ def _page_context(
     }
 
 
+def _header_context(request: HttpRequest, other: User | None) -> dict[str, object]:
+    """The chips beside the other person's name. A deleted user has none.
+
+    For the views that render the messages page only: the pane embedded
+    elsewhere draws no header.
+    """
+    if other is None:
+        return {}
+    policy = get_messaging_policy()
+    viewer = cast("User", request.user)
+    site = cast("Site", get_cached_site(request))
+    names = policy.visible_cohort_names(viewer=viewer, other=other, site=site)
+    return {
+        "other_is_staff": policy.is_messaging_staff(user=other, site=site),
+        "header_cohorts": names[:HEADER_COHORT_COUNT],
+        "more_cohorts": names[HEADER_COHORT_COUNT:],
+    }
+
+
 @messaging_view
 def thread(request: HttpRequest, pk: UUID) -> HttpResponse:
     conversation = participant_conversation(request, pk)
     context = thread_context(request, conversation)
     context.update(_page_context(request, conversation))
+    context.update(_header_context(request, cast("User | None", context["other"])))
     return render(request, "comms/thread.html", context)
 
 
@@ -524,6 +547,7 @@ def _send_response(
             {
                 **thread_context(request, conversation),
                 **_page_context(request, conversation),
+                **_header_context(request, other),
                 **context,
             },
             status=422,

@@ -1251,6 +1251,21 @@ def learners_permitted_for(
     return visible.filter(cohortmembership__cohort__in=cohorts).distinct()
 
 
+def can_view_any_learner(user: User, site: Site) -> bool:
+    """Whether the user is a superuser or holds an active role granting
+    VIEW_LEARNER on the site, an organisation or a cohort. Built from the grant
+    builders educators_of uses, so organisation and cohort roles count only
+    with an active StaffMember row."""
+    if user.is_superuser:
+        return True
+    roles = roles_granting(VIEW_LEARNER, site)
+    return (
+        _site_grants(user, roles, site).exists()
+        or _granted_organisations(user, roles).filter(site=site).exists()
+        or _granted_cohorts(user, roles).filter(site=site).exists()
+    )
+
+
 def educators_of(
     learner: Learner,
     *,
