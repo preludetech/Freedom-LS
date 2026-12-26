@@ -144,7 +144,9 @@ def test_index_lists_this_sites_live_published_articles_as_cards_newest_first(
     client, article_with_image
 ):
     # Arrange
-    ArticleFactory(title="Oldest", published_on=date(2026, 1, 1))
+    # Same date, made in the reverse of slug order.
+    ArticleFactory(title="Oldest", slug="b-oldest", published_on=date(2026, 1, 1))
+    ArticleFactory(title="Tied", slug="a-tied", published_on=date(2026, 1, 1))
     ArticleFactory(title="Newest", published_on=date(2026, 3, 1))
     middle = ArticleFactory(
         title="Middle",
@@ -164,7 +166,12 @@ def test_index_lists_this_sites_live_published_articles_as_cards_newest_first(
     assert response.status_code == 200
     body = response.content.decode()
     assert re.search(r"<h1>\s*Articles\s*</h1>", body)
-    assert body.index("Newest") < body.index("Middle") < body.index("Oldest")
+    assert (
+        body.index("Newest")
+        < body.index("Middle")
+        < body.index("Tied")
+        < body.index("Oldest")
+    )
     assert re.search(
         rf'<article[^>]*>.*?<a href="{middle.get_absolute_url()}"[^>]*>\s*Middle\s*</a>.*?</article>',
         body,
