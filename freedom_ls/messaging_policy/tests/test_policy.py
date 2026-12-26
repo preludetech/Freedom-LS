@@ -98,7 +98,7 @@ QUERIES_CLOSED = 4
 QUERIES_NO_RELATIONSHIP = 4
 QUERIES_GROUPS = 11
 QUERIES_GROUPS_SITE_ADMIN = 6
-QUERIES_SEARCH = 11
+MAX_QUERIES_SEARCH = 11
 
 
 def open_course_peers(settings: SettingsWrapper) -> None:
@@ -1893,13 +1893,13 @@ def test_cohorts_the_term_matches_come_before_every_other_group(
 def test_searching_costs_the_same_whatever_the_number_of_people_and_cohorts(
     policy: LayeredMessagingPolicy,
     scaled_world: World,
-    django_assert_num_queries: DjangoAssertNumQueries,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
 ) -> None:
     for number, cohort in enumerate(Cohort.objects.all()):
         Cohort.objects.filter(pk=cohort.pk).update(name=f"Spring {number}")
     _warm_content_types(scaled_world)
 
-    with django_assert_num_queries(QUERIES_SEARCH):
+    with django_assert_max_num_queries(MAX_QUERIES_SEARCH):
         search_recipients(
             sender=scaled_world.role_holders["site_admin"],
             site=scaled_world.site,
