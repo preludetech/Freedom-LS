@@ -601,6 +601,9 @@ def search_recipients(
     everyone, capped like a search; a typed term shorter than two characters
     asks for more. Results are capped at 20, with ``truncated`` set when more
     matched.
+
+    A word may also match what the policy's ``cohort_condition`` adds. People
+    whose own name or email matches every word come before the rest.
     """
     policy = get_messaging_policy()
     if candidates is None:
@@ -608,17 +611,33 @@ def search_recipients(
     term = term.strip()
     if term and len(term) < MIN_TERM_LENGTH:
         return RecipientSearch(groups=[], needs_term=True)
-    condition = term_condition(term, include_email=include_email)
-    fetched = list(
-        candidates.filter(condition).order_by("first_name", "last_name", "pk")[
-            : PICKER_RESULT_LIMIT + 1
-        ]
+    by_person = term_condition(term, include_email=include_email)
+    matches_term = term_condition(
+        term,
+        include_email=include_email,
+        or_word=lambda word: policy.cohort_condition(
+            sender=sender, site=site, word=word
+        ),
     )
+    found = candidates.filter(matches_term)
+    order = ["first_name", "last_name", "pk"]
+    if term:
+        # People matched by their own name or email come first, so the limit
+        # never drops one of them for a member of a matching cohort.
+        found = found.annotate(
+            through_cohort=Case(
+                When(by_person, then=Value(False)),
+                default=Value(True),
+                output_field=BooleanField(),
+            )
+        )
+        order.insert(0, "through_cohort")
+    fetched = list(found.order_by(*order)[: PICKER_RESULT_LIMIT + 1])
     truncated = len(fetched) > PICKER_RESULT_LIMIT
     matches = fetched[:PICKER_RESULT_LIMIT]
     if not matches:
         return RecipientSearch(groups=[])
     groups = policy.group_recipients(
-        sender=sender, site=site, recipients=matches, scope=scope
+        sender=sender, site=site, recipients=matches, scope=scope, term=term
     )
     return RecipientSearch(groups=groups, truncated=truncated)

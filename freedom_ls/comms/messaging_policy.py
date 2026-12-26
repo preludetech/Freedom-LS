@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from django.db.models import Q
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from uuid import UUID
@@ -115,10 +117,13 @@ class MessagingPolicy:
         site: Site,
         recipients: Sequence[User],
         scope: Model | None = None,
+        term: str = "",
     ) -> list[RecipientGroup]:
         """Arrange ``recipients`` under headings for the picker.
 
         ``scope`` narrows the headings to one context, such as an organisation.
+        ``term`` is what the picker was searched for, so headings that match it
+        can lead.
         The base policy has no structure to group by, so it returns one group
         with no heading.
         """
@@ -135,3 +140,10 @@ class MessagingPolicy:
         """The names of the cohorts `other` belongs to that `viewer` may see, in
         name order. The base policy knows no cohorts."""
         return []
+
+    def cohort_condition(self, *, sender: User, site: Site, word: str) -> Q:
+        """A condition on User rows: members of a cohort the sender may see
+        whose name contains `word`. It is OR'd with the other ways a searched
+        word can match, so the empty condition of the base policy, which knows
+        no cohorts, adds nothing."""
+        return Q()

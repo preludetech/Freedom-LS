@@ -6,6 +6,8 @@ from typing import cast
 
 import pytest
 
+from django.db.models import Q
+
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.comms.messaging_policy import (
@@ -83,7 +85,7 @@ def test_the_base_group_recipients_returns_one_unlabelled_group(
 
 
 @pytest.mark.django_db
-def test_a_policy_without_the_header_methods_knows_no_staff_and_no_cohorts(
+def test_a_policy_without_the_staff_and_cohort_methods_knows_neither(
     mock_site_context,
 ) -> None:
     user = cast(User, UserFactory())
@@ -94,4 +96,8 @@ def test_a_policy_without_the_header_methods_knows_no_staff_and_no_cohorts(
     assert (
         policy.visible_cohort_names(viewer=user, other=other, site=mock_site_context)
         == []
+    )
+    assert (
+        policy.cohort_condition(sender=user, site=mock_site_context, word="spring")
+        == Q()
     )

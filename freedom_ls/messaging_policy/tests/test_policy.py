@@ -22,6 +22,7 @@ from django.urls import reverse
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.comms.factories import ConversationFactory, MessageFactory
+from freedom_ls.comms.messaging import search_recipients
 from freedom_ls.comms.messaging_policy import MessagingDecision, MessagingRefusal
 from freedom_ls.comms.models import Conversation
 from freedom_ls.learner_management.factories import (
@@ -97,6 +98,7 @@ QUERIES_CLOSED = 4
 QUERIES_NO_RELATIONSHIP = 4
 QUERIES_GROUPS = 11
 QUERIES_GROUPS_SITE_ADMIN = 6
+QUERIES_SEARCH = 11
 
 
 def open_course_peers(settings: SettingsWrapper) -> None:
@@ -1793,3 +1795,114 @@ def test_the_header_questions_cost_no_more_in_a_bigger_world(
         policy.visible_cohort_names(viewer=viewer, other=other, site=scaled_world.site)
     with django_assert_max_num_queries(3):
         policy.is_messaging_staff(user=viewer, site=scaled_world.site)
+
+
+@pytest.mark.parametrize(
+    ("sender", "expected"),
+    [
+        ("o1_admin", ["in_c1_and_c2"]),
+        # c2 is not a cohort this sender can see.
+        ("c1_admin", []),
+    ],
+)
+def test_cohort_condition_matches_only_cohorts_the_sender_can_see(
+    policy: LayeredMessagingPolicy, world: World, sender: str, expected: list[str]
+) -> None:
+    _name_cohorts(world, c2="Winter Intake")
+
+    condition = policy.cohort_condition(
+        sender=world.role_holders[sender], site=world.site, word="winter"
+    )
+
+    assert set(User.objects.filter(condition)) == {
+        world.learners[name].user for name in expected
+    }
+
+
+def test_cohort_condition_matches_an_inactive_cohort(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    Cohort.objects.filter(pk=world.cohorts["c2"].pk).update(
+        name="Ended", is_active=False
+    )
+
+    condition = policy.cohort_condition(
+        sender=world.role_holders["o1_admin"], site=world.site, word="ended"
+    )
+
+    assert list(User.objects.filter(condition)) == [world.learners["in_c1_and_c2"].user]
+
+
+def test_cohort_condition_matches_nobody_for_a_learner_sender(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    _name_cohorts(world, c1="Spring Intake")
+
+    condition = policy.cohort_condition(
+        sender=world.learners["in_c1"].user, site=world.site, word="spring"
+    )
+
+    assert not User.objects.filter(condition).exists()
+
+
+def test_a_person_in_two_cohorts_is_listed_under_the_one_the_term_matches(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    _name_cohorts(world, c1="Alpha", c2="Spring Intake")
+    sender = world.role_holders["c1_c2_admin"]
+
+    groups = policy.group_recipients(
+        sender=sender,
+        site=world.site,
+        recipients=_everyone(policy, sender, world.site),
+        term="SPRING",
+    )
+
+    listed = {group.label: group.users for group in groups}
+    assert world.learners["in_c1_and_c2"].user in listed["Spring Intake"]
+    assert world.learners["in_c1_and_c2"].user not in listed["Alpha"]
+
+
+def test_cohorts_the_term_matches_come_before_every_other_group(
+    policy: LayeredMessagingPolicy, world: World
+) -> None:
+    _name_cohorts(world, c1="Spring B", c2="Spring A")
+    course = LearnerCourseRegistration.objects.get(
+        learner=world.learners["no_cohort"]
+    ).course
+    LearnerCourseRegistrationFactory(
+        learner=world.learners["also_o1_admin"], course=course
+    )
+    sender = world.learners["also_o1_admin"].user
+    recipients = _everyone(policy, sender, world.site)
+
+    labels = {
+        term: [
+            group.label
+            for group in policy.group_recipients(
+                sender=sender, site=world.site, recipients=recipients, term=term
+            )
+        ]
+        for term in ("", "intake spring")
+    }
+
+    assert labels[""][0] == course.title
+    assert labels["intake spring"][:3] == ["Spring A", "Spring B", course.title]
+
+
+def test_searching_costs_the_same_whatever_the_number_of_people_and_cohorts(
+    policy: LayeredMessagingPolicy,
+    scaled_world: World,
+    django_assert_num_queries: DjangoAssertNumQueries,
+) -> None:
+    for number, cohort in enumerate(Cohort.objects.all()):
+        Cohort.objects.filter(pk=cohort.pk).update(name=f"Spring {number}")
+    _warm_content_types(scaled_world)
+
+    with django_assert_num_queries(QUERIES_SEARCH):
+        search_recipients(
+            sender=scaled_world.role_holders["site_admin"],
+            site=scaled_world.site,
+            term="spring",
+            include_email=True,
+        )

@@ -310,12 +310,14 @@ class LayeredMessagingPolicy(MessagingPolicy):
         site: Site,
         recipients: Sequence[User],
         scope: Model | None = None,
+        term: str = "",
     ) -> list[RecipientGroup]:
         """Group ``recipients`` by the context that connects them to the sender.
 
         A person is listed once, under the first group that claims them, in this
-        order: offered educator roles, the sender's courses, the cohorts the
-        sender can see, colleagues, then anyone left over. Each role, course and
+        order: the cohorts the sender can see whose name contains a word of
+        ``term``, offered educator roles, the sender's courses, the other cohorts
+        the sender can see, colleagues, then anyone left over. Each role, course and
         catch-all group is one query over the recipients' ids, and the cohort
         groups share one, so the query count follows neither the number of
         people nor the number of cohorts.
@@ -346,6 +348,11 @@ class LayeredMessagingPolicy(MessagingPolicy):
                 ),
             )
 
+        cohort_members = self._cohort_members(sender, site, ids, scope)
+        words = term.casefold().split()
+        for cohort_name, member_ids in cohort_members:
+            if any(word in cohort_name.casefold() for word in words):
+                place_ids(cohort_name, member_ids)
         resolution = self._resolve(sender, site)
         if resolution.rows:
             # A learner looks for their educators first, so those groups come
@@ -385,6 +392,18 @@ class LayeredMessagingPolicy(MessagingPolicy):
                     course_title,
                     User.objects.filter(pk__in=holders_of_course.values("user_id")),
                 )
+        for cohort_name, member_ids in cohort_members:
+            place_ids(cohort_name, member_ids)
+        place(_("Colleagues"), colleagues_of(sender, site))
+        # Anyone the policy offers but no group above claimed still appears.
+        place(_("Others"), User.objects.filter(site=site))
+        return groups
+
+    def _cohort_members(
+        self, sender: User, site: Site, ids: list[int], scope: Model | None
+    ) -> list[tuple[str, set[int]]]:
+        """Each cohort the sender can see that holds any of `ids`, as its name and
+        those members, in name order. One query."""
         cohorts = (
             cohorts_visible_to(sender, scope)
             if isinstance(scope, Organisation)
@@ -403,15 +422,14 @@ class LayeredMessagingPolicy(MessagingPolicy):
         cohort_members: dict[UUID, tuple[str, set[int]]] = {}
         for cohort_id, cohort_name, user_id in memberships:
             cohort_members.setdefault(cohort_id, (cohort_name, set()))[1].add(user_id)
-        for cohort_name, staff_member_ids in cohort_members.values():
-            place_ids(cohort_name, staff_member_ids)
-        place(_("Colleagues"), colleagues_of(sender, site))
-        # Anyone the policy offers but no group above claimed still appears.
-        place(_("Others"), User.objects.filter(site=site))
-        return groups
+        return list(cohort_members.values())
 
     def is_messaging_staff(self, *, user: User, site: Site) -> bool:
         return can_view_any_learner(user, site)
+
+    def cohort_condition(self, *, sender: User, site: Site, word: str) -> Q:
+        cohorts = all_cohorts_visible_to(sender).filter(name__icontains=word)
+        return Q(pk__in=_active_members(site, cohorts).values("user_id"))
 
     def visible_cohort_names(
         self, *, viewer: User, other: User, site: Site
