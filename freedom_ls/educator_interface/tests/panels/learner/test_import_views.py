@@ -101,7 +101,7 @@ class TestOversight:
             messages.append(Message.objects.get(pk=message.pk))
         return scene, messages
 
-    def test_the_modal_pages_back_through_the_oversight_endpoint_under_its_own_ids(
+    def test_an_open_conversation_pages_back_through_the_oversight_endpoint_under_its_own_ids(
         self, msg_client_for, long_scene
     ):
         (organisation, _, learner, conversation), _ = long_scene
@@ -111,11 +111,12 @@ class TestOversight:
         )
 
         page = lxml.html.fromstring(response.content.decode())
-        assert page.xpath("//ol[@id='read-only-thread-log']")
+        prefix = f"read-only-thread-{conversation.pk}"
+        assert page.xpath(f"//ol[@id='{prefix}-log']")
         assert not page.xpath("//*[@id='thread-log' or @id='thread-older']")
-        (button,) = page.xpath("//div[@id='read-only-thread-older']//button")
+        (button,) = page.xpath(f"//div[@id='{prefix}-older']//button")
         assert button.get("hx-get").startswith(_older_url(learner, conversation.pk, ""))
-        assert button.get("hx-target") == "#read-only-thread-log"
+        assert button.get("hx-target") == f"#{prefix}-log"
 
     def test_the_older_endpoint_pages_back_and_writes_no_entry(
         self, msg_client_for, long_scene
@@ -132,10 +133,42 @@ class TestOversight:
         tree = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
         ids = [li.get("id") for li in tree.xpath("./li[not(@hx-swap-oob)]")]
         assert ids == [f"msg-{m.pk}" for m in messages[1:4]]
-        button = tree.xpath("./div[@id='read-only-thread-older']//button")[0]
+        prefix = f"read-only-thread-{conversation.pk}"
+        button = tree.xpath(f"./div[@id='{prefix}-older']//button")[0]
         assert button.get("hx-get").startswith(_older_url(learner, conversation.pk, ""))
-        assert button.get("hx-target") == "#read-only-thread-log"
+        assert button.get("hx-target") == f"#{prefix}-log"
         assert _viewed_entries() == []
+
+    def test_two_open_conversations_share_no_id_and_each_load_fills_its_own_log(
+        self, msg_client_for, long_scene
+    ):
+        (organisation, _, learner, first), messages = long_scene
+        second = _msg_conversation(_msg_educator(organisation), learner.user)
+        MessageFactory.create_batch(7, conversation=second, sender=learner.user)
+        second_messages = list(second.messages.order_by("created_at", "pk"))
+        client = msg_client_for(_msg_educator(organisation))
+
+        ids_by_conversation = []
+        for conversation, cursor_message in (
+            (first, messages[4]),
+            (second, second_messages[4]),
+        ):
+            opened = lxml.html.fromstring(
+                _open_conversation(client, learner, conversation.pk).content.decode()
+            )
+            older = client.get(
+                _older_url(learner, conversation.pk, encode_cursor(cursor_message)),
+                HTTP_HX_REQUEST="true",
+            )
+            earlier = lxml.html.fromstring(f"<div>{older.content.decode()}</div>")
+            for page in (opened, earlier):
+                (button,) = page.xpath(".//div[@data-thread-older]//button")
+                (log,) = opened.xpath(".//*[@role='log']")
+                assert button.get("hx-target") == f"#{log.get('id')}"
+            ids_by_conversation.append(set(opened.xpath("//@id")))
+
+        first_ids, second_ids = ids_by_conversation
+        assert first_ids & second_ids == set()
 
     def test_the_older_endpoint_is_404_for_a_cohort_admin(
         self, msg_client_for, long_scene

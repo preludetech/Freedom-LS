@@ -380,17 +380,13 @@ class TestOversight:
         page = lxml.html.fromstring(response.content.decode())
         text = " ".join(page.text_content().split())
         assert "oversight me" in text
-        (title,) = page.xpath("//*[@id='app-modal-title']")
-        assert educator.display_name in title.text_content()
+        (log,) = page.xpath("//*[@role='log']")
+        assert educator.display_name in log.get("aria-label")
+        assert log.get("tabindex") == "0"
+        assert not page.xpath("//*[@id='app-modal-title'] | //header")
         assert response.context["viewer_role_label"] == ORGANISATION_ADMIN_LABEL
         assert page.xpath("//*[@data-testid='thread-read-only-banner']")
         assert not page.xpath("//*[@id='composer']")
-        # The dialog's own title is its one header: the thread adds no pane
-        # header repeating the person.
-        assert len(page.xpath("//header")) == 1
-        assert [b.text_content().strip() for b in page.cssselect("footer button")][
-            -1:
-        ] == ["Close"]
         assert _read_markers(conversation) == before
         (entry,) = _viewed_entries()
         assert entry.target_label == f"Conversation with {educator.display_name}"
@@ -510,7 +506,7 @@ class TestOversight:
         assert response.status_code == 404
         assert _viewed_entries() == []
 
-    def test_the_list_rows_open_the_conversation_in_the_modal(
+    def test_each_row_is_a_closed_button_controlling_its_conversation_region(
         self, msg_client_for, scene
     ):
         organisation, _, learner, conversation = scene
@@ -518,8 +514,22 @@ class TestOversight:
 
         document = _tab_document(msg_client_for(admin), learner)
 
-        (row,) = document.xpath("//section[@data-panel='others']//li/button")
-        assert row.get("hx-get") == (
+        (row,) = document.xpath("//section[@data-panel='others']//li")
+        (button,) = row.xpath("./button")
+        assert button.get("type") == "button"
+        assert button.get("aria-expanded") == "false"
+        (region,) = row.xpath(".//*[@id=$id]", id=button.get("aria-controls"))
+        assert region.get("hx-get") == (
             f"{_view_conversation_url(learner)}?conversation={conversation.pk}"
         )
-        assert row.get("hx-target") == "#app-modal-body"
+        assert region.get("hx-target") == "this"
+        assert row.xpath(
+            ".//*[@role='status']//*[@data-testid='other-conversation-error']"
+        )
+
+    def test_loading_the_tab_writes_no_entry(self, msg_client_for, scene):
+        organisation, _, learner, _ = scene
+
+        _tab_document(msg_client_for(_msg_educator(organisation)), learner)
+
+        assert _viewed_entries() == []

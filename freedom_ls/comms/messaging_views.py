@@ -215,7 +215,9 @@ def _thread_page_context(conversation: Conversation) -> dict[str, object]:
     }
 
 
-READ_ONLY_THREAD_ID = "read-only-thread"
+def read_only_thread_id(conversation: Conversation) -> str:
+    """The id prefix of a read-only pane. Several can be open on one page."""
+    return f"read-only-thread-{conversation.pk}"
 
 
 def read_only_thread_context(
@@ -228,7 +230,7 @@ def read_only_thread_context(
         "conversation": conversation,
         "other": other,
         "read_only": True,
-        "thread_id": READ_ONLY_THREAD_ID,
+        "thread_id": read_only_thread_id(conversation),
         "older_url": older_url,
         **_thread_page_context(conversation),
     }

@@ -1,0 +1,7 @@
+{% comment %}
+A learner's conversation with one of their educators, shown read-only under its
+row to someone with oversight of the learner. It takes the height it needs up to
+that of the educator's own conversation pane, then its log scrolls. Context: the
+read-only thread context and viewer_role_label.
+{% endcomment %}
+{% include "comms/partials/thread.html" with pane_height="max-h-[65dvh]" embedded=True %}

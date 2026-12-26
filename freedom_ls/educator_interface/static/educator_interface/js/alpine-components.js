@@ -26,6 +26,67 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // A row of the learner's other educator conversations, which opens the
+    // conversation under itself. Closing discards it, so opening fetches it
+    // again. The region is not hidden while empty: the thread scrolls its log to
+    // the newest message as it starts.
+    Alpine.data("otherEducatorConversation", () => ({
+        open: false,
+        loading: false,
+        failed: false,
+        // Declared here so each row keeps its own: Alpine writes an undeclared
+        // name to the outermost scope.
+        _region: null,
+        _onBeforeSwap: null,
+        _onAfterRequest: null,
+        get idle() {
+            return !this.loading;
+        },
+        init() {
+            this._region = this.$refs.region;
+            // The thread's own requests (load earlier) bubble through the
+            // region too, so both listeners check whose request it is.
+            this._onBeforeSwap = (event) => {
+                if (event.target !== this._region || event.detail.xhr.status === 200) {
+                    return;
+                }
+                // The handlers on document would swap a refusal's dialog markup
+                // into the row or open it as a dialog.
+                event.stopPropagation();
+                event.detail.shouldSwap = false;
+                event.detail.isError = false;
+            };
+            // Fires for success, server errors, network errors and timeouts.
+            this._onAfterRequest = (event) => {
+                if (event.detail.elt !== this._region) {
+                    return;
+                }
+                this.loading = false;
+                this.open = event.detail.xhr.status === 200;
+                this.failed = !this.open;
+            };
+            this._region.addEventListener("htmx:beforeSwap", this._onBeforeSwap);
+            this._region.addEventListener("htmx:afterRequest", this._onAfterRequest);
+        },
+        destroy() {
+            this._region.removeEventListener("htmx:beforeSwap", this._onBeforeSwap);
+            this._region.removeEventListener("htmx:afterRequest", this._onAfterRequest);
+        },
+        toggle() {
+            if (this.loading) {
+                return;
+            }
+            if (this.open) {
+                this._region.replaceChildren();
+                this.open = false;
+                return;
+            }
+            this.failed = false;
+            this.loading = true;
+            window.htmx.trigger(this._region, "openConversation");
+        },
+    }));
+
     // The cohort rows of the Edit roles dialog. Add cohort searches the cohorts
     // sent as JSON and adds a row set to Cohort viewer; names are written with
     // x-text only. A ticked organisation role that includes another role, or
