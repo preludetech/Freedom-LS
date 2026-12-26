@@ -89,8 +89,10 @@ def test_both_empty_is_ok() -> None:
 
 
 def test_empty_icon_with_fallback_raises() -> None:
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as excinfo:
         validate_course_icon_fields("", "phosphor:drone")
+
+    assert set(excinfo.value.error_dict) == {"icon_fallback"}
 
 
 def test_semantic_name_alone_is_ok() -> None:
@@ -241,19 +243,27 @@ def test_malformed_fallback_raises() -> None:
 
 
 def test_fallback_with_unknown_set_raises() -> None:
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as excinfo:
         validate_course_icon_fields("notes", "made_up_set:foo")
+
+    [error] = excinfo.value.error_dict["icon_fallback"]
+    assert error.code == "unknown_set"
 
 
 def test_fallback_glyph_missing_in_set_raises() -> None:
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as excinfo:
         validate_course_icon_fields("notes", "phosphor:zzz_no_such_glyph_in_phosphor")
+
+    [error] = excinfo.value.error_dict["icon_fallback"]
+    assert error.code == "unknown_glyph"
 
 
 def test_whitespace_only_icon_treated_as_empty() -> None:
     # "   " trims to "". Fallback set without icon raises.
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError) as excinfo:
         validate_course_icon_fields("   ", "phosphor:drone")
+
+    assert set(excinfo.value.error_dict) == {"icon_fallback"}
 
 
 # --- integration: content_save round-trip ---

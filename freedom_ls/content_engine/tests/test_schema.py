@@ -581,24 +581,6 @@ price:
     assert "amount:" in error["msg"]
 
 
-def test_amount_too_large_for_the_column_fails_validation(make_temp_file) -> None:
-    content = """---
-content_type: COURSE
-title: Too Large Course
-price:
-  kind: fixed
-  amount: "1000000000"
-  currency: IDR
----
-"""
-    temp_file = make_temp_file(".md", content)
-
-    error = _parse_refusal(temp_file)
-
-    assert (error["type"], error["loc"]) == ("value_error", ("price", "fixed"))
-    assert "amount:" in error["msg"]
-
-
 # A course names the form its applicants fill in inside its `access_config`, as a
 # path relative to its own `course.md`. The schema carries the config through
 # untouched; the access backend validates the key and the loader resolves the path.

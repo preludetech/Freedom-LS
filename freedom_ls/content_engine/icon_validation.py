@@ -43,9 +43,10 @@ def _validate_fallback_shape_and_target(icon_fallback: str) -> None:
     if set_name not in icon_sets:
         raise ValidationError(
             {
-                "icon_fallback": (
+                "icon_fallback": ValidationError(
                     f"icon_fallback names unknown icon set {set_name!r}. "
-                    f"Known sets: {sorted(icon_sets)}."
+                    f"Known sets: {sorted(icon_sets)}.",
+                    code="unknown_set",
                 )
             }
         )
@@ -64,8 +65,9 @@ def _validate_fallback_shape_and_target(icon_fallback: str) -> None:
     if glyph not in icons:
         raise ValidationError(
             {
-                "icon_fallback": (
-                    f"icon_fallback glyph {glyph!r} not found in icon set {set_name!r}."
+                "icon_fallback": ValidationError(
+                    f"icon_fallback glyph {glyph!r} not found in icon set {set_name!r}.",
+                    code="unknown_glyph",
                 )
             }
         )
