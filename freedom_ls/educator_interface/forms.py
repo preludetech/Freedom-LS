@@ -640,6 +640,9 @@ class ExtraAttemptsReasonForm(EducatorReasonForm):
 class ExtendDeadlineReasonForm(EducatorReasonForm):
     """The reason dialog plus what to extend and by how much."""
 
+    # The one the chosen way to extend uses is refused blank.
+    no_optional_marker = ("extend_by", "days", "requested_date")
+
     def __init__(
         self,
         data: Mapping[str, str] | None = None,
@@ -670,7 +673,7 @@ class PauseCourseReasonForm(EducatorReasonForm):
         super().__init__(data, required=required, choices=choices)
         self.fields["planned_resume_on"] = forms.DateField(
             required=False,
-            label=f"Resume on (optional, {zone_name})",
+            label=f"Resume on ({zone_name})",
             help_text="The course resumes at the start of this day. Leave it empty to resume it by hand.",
             widget=forms.DateInput(attrs={"type": "date"}),
         )

@@ -28,6 +28,11 @@ __all__ = [
 ]
 
 
+#: A site-level admin's log also lists the site's entries that belong to no
+#: organisation.
+SITE_WIDE_ENTRIES_NOTE = "Site-wide entries show in every organisation's log."
+
+
 class AuditLogConfig(OrganisationSectionConfig, ListViewConfig):
     url_name = "audit-log"
     menu_label = "Audit log"
@@ -38,11 +43,12 @@ class AuditLogConfig(OrganisationSectionConfig, ListViewConfig):
     view_capability = "freedom_ls_audit_log.view_auditlogentry"
     # Entries are rows in a log, never pages of their own, so there is nothing to authorise per row.
     check_access_exempt_reason = "audit log entries have no instance pages"
-    intro_template_name = "educator_interface/panels/audit_log_intro.html"
 
     @classmethod
-    def get_intro_context(cls, request: HttpRequest) -> dict[str, object]:
-        return {"site_level": sees_site_level_entries(request)}
+    def get_subtitle(cls, request: HttpRequest) -> str:
+        if not sees_site_level_entries(request):
+            return ""
+        return SITE_WIDE_ENTRIES_NOTE
 
     @classmethod
     def get_export_queryset(cls, request: HttpRequest) -> QuerySet:

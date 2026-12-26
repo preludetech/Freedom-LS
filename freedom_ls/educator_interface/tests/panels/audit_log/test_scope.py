@@ -15,6 +15,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.educator_interface.panels.audit_log.config import SITE_WIDE_ENTRIES_NOTE
 from freedom_ls.educator_interface.panels.audit_log.scope import organisation_entries
 from freedom_ls.educator_interface.tests.helpers import (
     _audit_log_document,
@@ -305,14 +306,13 @@ def test_a_site_level_run_summary_lists_only_site_level_run_entries(
 def test_the_site_wide_note_shows_only_to_a_site_level_admin(staff_client: Client):
     organisation = OrganisationFactory()
 
-    admin_note = _audit_log_document(staff_client, organisation).cssselect(
-        '[data-testid="audit-site-wide-note"]'
-    )
-    org_admin_note = _audit_log_document(
+    admin_page = _audit_log_document(staff_client, organisation)
+    org_admin_page = _audit_log_document(
         _client_for(organisation_admin_viewer(organisation)), organisation
-    ).cssselect('[data-testid="audit-site-wide-note"]')
+    )
 
-    assert (len(admin_note), org_admin_note) == (1, [])
+    assert SITE_WIDE_ENTRIES_NOTE in admin_page.text_content()
+    assert SITE_WIDE_ENTRIES_NOTE not in org_admin_page.text_content()
 
 
 @pytest.mark.django_db

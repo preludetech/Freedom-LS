@@ -470,6 +470,7 @@ class CourseOutlineTable(DataTable):
     compact = True
     noun = "course outline items"
     noun_singular = "course outline item"
+    empty_message = "This course has no content yet."
     card_template_name = "educator_interface/partials/course_outline_card.html"
     cards_when_narrow = True
 
@@ -633,6 +634,7 @@ class CourseContentPanel(DataTablePanel):
 class ReferenceOutlineTable(CourseOutlineTable):
     noun = "reference outline items"
     noun_singular = "reference outline item"
+    empty_message = "This course has no reference content yet."
 
 
 class CourseReferencePanel(CourseContentPanel):

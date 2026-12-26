@@ -931,6 +931,7 @@ def _auto_exit_row(auto_exit: AutoExit) -> AutoExitRow:
 class LearnerCourseAutoExitsTable(DataTable):
     noun = "automatic exits"
     noun_singular = "automatic exit"
+    empty_message = "No automatic exits yet."
     cards_when_narrow = True
 
     @staticmethod
@@ -1020,6 +1021,7 @@ class FormAnswersRow:
 class LearnerCourseFormAnswersTable(DataTable):
     noun = "form sittings"
     noun_singular = "form sitting"
+    empty_message = "No forms started yet."
     cards_when_narrow = True
 
     @staticmethod

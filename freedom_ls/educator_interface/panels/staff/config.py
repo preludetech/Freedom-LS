@@ -32,6 +32,12 @@ from freedom_ls.learner_management.queries import VIEW_ORGANISATION_STAFF, staff
 
 __all__ = ["StaffConfig"]
 
+#: For an organisation that depends on one account.
+ONLY_STAFF_MEMBER_NOTE = (
+    "You're the only staff member here. Add another organisation admin so the "
+    "organisation doesn't depend on one account."
+)
+
 
 class StaffConfig(OrganisationSectionConfig, ListViewConfig):
     url_name = "staff"
@@ -42,8 +48,6 @@ class StaffConfig(OrganisationSectionConfig, ListViewConfig):
     table_key = "staff"
     view_capability = VIEW_ORGANISATION_STAFF
     quick_view = StaffQuickView
-
-    intro_template_name = "educator_interface/partials/staff_only_admin_callout.html"
     refresh_events = (STAFF_CHANGED,)
 
     @classmethod
@@ -78,12 +82,11 @@ class StaffConfig(OrganisationSectionConfig, ListViewConfig):
         }
 
     @classmethod
-    def get_intro_context(cls, request: HttpRequest) -> dict[str, object]:
+    def get_subtitle(cls, request: HttpRequest) -> str:
         scoped = cast(OrganisationScopedRequest, request)
         staff = staff_of(scoped.organisation)
-        return {
-            # One query: the first two staff pks are the viewer's alone only
-            # when the viewer is the sole staff member.
-            "only_staff_member_is_viewer": set(staff.values_list("pk", flat=True)[:2])
-            == {scoped.user.pk},
-        }
+        # One query: the first two staff pks are the viewer's alone only when
+        # the viewer is the sole staff member.
+        if set(staff.values_list("pk", flat=True)[:2]) != {scoped.user.pk}:
+            return ""
+        return ONLY_STAFF_MEMBER_NOTE

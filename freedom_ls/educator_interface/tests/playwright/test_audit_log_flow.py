@@ -19,6 +19,7 @@ from pytest_django.live_server_helper import LiveServer
 
 from freedom_ls.audit_log.factories import AuditLogEntryFactory
 from freedom_ls.audit_log.writer import record_entry
+from freedom_ls.educator_interface.panels.audit_log.config import SITE_WIDE_ENTRIES_NOTE
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.models import Learner
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -212,7 +213,7 @@ def _site_wide_entry_is_labelled_at_every_viewport(
         page.set_viewport_size(viewport)
         where = f"at {viewport['width']}px"
         expect(
-            main.get_by_test_id("audit-site-wide-note"), f"note missing {where}"
+            main.get_by_text(SITE_WIDE_ENTRIES_NOTE), f"note missing {where}"
         ).to_be_visible()
         expect(
             main.get_by_test_id("audit-site-wide").locator("visible=true"),

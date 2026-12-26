@@ -840,6 +840,7 @@ class AddStaffMemberAction(EducatorReasonMixin, RoleChangeStepsMixin, ModalPanel
     label = "Add staff member"
     renders_in_header = True
     action_name = "add_staff_member"
+    creates_record = True
     capability = ADD_STAFF_MEMBER
     template_name = "educator_interface/modal/add_staff_member.html"
     rendered_steps = frozenset({"lookup", "review", "back"})

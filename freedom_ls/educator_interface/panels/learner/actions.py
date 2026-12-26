@@ -840,6 +840,7 @@ class AddToCohortAction(FormPanelAction):
     label = "Add to cohort"
     renders_in_header = True
     action_name = "add_to_cohort"
+    creates_record = True
     variant = "secondary"
     capability = ADD_COHORTMEMBERSHIP
     form_class = CohortPickerForm
@@ -902,6 +903,7 @@ class AddLearnerAction(FormPanelAction):
     label = "Add learner"
     renders_in_header = True
     action_name = "add_learner"
+    creates_record = True
     capability = ADD_LEARNER
     form_class = AddLearnerForm
     submit_buttons = [
@@ -1025,6 +1027,7 @@ class ImportLearnersAction(PanelAction):
     label = "Import learners"
     renders_in_header = True
     action_name = "import_learners"
+    creates_record = True
     variant = "secondary"
     trigger_template_name = "educator_interface/partials/import_learners_link.html"
 

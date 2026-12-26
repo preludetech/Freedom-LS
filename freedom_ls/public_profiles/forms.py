@@ -147,6 +147,9 @@ def _clears_fields_checkbox(*names: str) -> forms.CheckboxInput:
 
 
 class WorkExperienceForm(forms.ModelForm):
+    # Each is refused blank until the checkbox above it is ticked.
+    no_optional_marker = ("organisation_name", "ended_on")
+
     self_employed = forms.BooleanField(
         label="Self-employed",
         required=False,

@@ -174,6 +174,10 @@ class DeadlineValueForm(forms.Form):
     day, so its form has no `due_time`."""
 
     use_required_attribute = False
+    # The panel framework marks a field that can stay blank "(optional)". The choice
+    # made decides whether a date or a number of days is needed, and the time's label
+    # says what leaving it blank does.
+    no_optional_marker = ("due_date", "due_days_after_registration", "due_time")
 
     choice = forms.ChoiceField(
         label="Current setting",

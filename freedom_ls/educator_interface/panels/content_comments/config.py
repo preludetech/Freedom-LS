@@ -49,9 +49,15 @@ class ContentCommentConfig(OrganisationSectionConfig, ListViewConfig):
     list_view = ContentCommentTable
     table_key = "content_comments"
     view_capability = TRIAGE_CONTENT_COMMENTS
-    intro_template_name = "educator_interface/panels/content_comments_intro.html"
     quick_view = ContentCommentQuickView
     refresh_events = (CONTENT_COMMENTS_CHANGED,)
+
+    @classmethod
+    def get_subtitle(cls, request: HttpRequest) -> str:
+        return (
+            "Comments from every course on this site show here, whichever "
+            "organisation is open."
+        )
 
     @classmethod
     def get_actions(cls, request: HttpRequest) -> list[PanelAction]:

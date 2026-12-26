@@ -160,6 +160,8 @@ class CourseRegisterAction(CoursePageActionMixin, FormPanelAction):
     """A Register dialog on the course page. It is offered only while the
     course is open to the organisation in view and is not retired."""
 
+    creates_record = True
+
     def is_offered(self, ctx: PanelContext) -> bool:
         return not cast(Course, ctx.instance).is_retired and self.course_open_here(ctx)
 

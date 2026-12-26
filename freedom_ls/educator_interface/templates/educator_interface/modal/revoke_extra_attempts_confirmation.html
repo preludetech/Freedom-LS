@@ -1,4 +1,5 @@
 {% extends "panel_framework/modal/confirm.html" %}
+{% load panel_tags %}
 {% comment %}
 The dialog a RevokeExtraAttempts GET returns. Context: extra_attempts (the
 learner's extra attempts at the quiz now), unused (how many of them are not
@@ -17,7 +18,7 @@ a 422 re-render. The title already names the learner and the quiz.
     <div class="space-y-4 text-left">
         {% for field in reason_form %}
             <div class="form-field">
-                {{ field.label_tag }}
+                {% marked_label_tag field %}
                 {{ field }}
                 {% include "panel_framework/partials/field_error.html" with field=field extra_class="mt-1" only %}
             </div>

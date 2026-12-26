@@ -13,6 +13,7 @@ from django.test import Client
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.educator_interface.panels.staff.config import ONLY_STAFF_MEMBER_NOTE
 from freedom_ls.educator_interface.tests.helpers import (
     _get_document,
     _hold,
@@ -286,9 +287,6 @@ def test_each_marker_appears_for_its_case_only(role_holder_client, case, expecte
     assert _markers(row) == expected
 
 
-ONLY_STAFF_MEMBER_NOTE = "[data-testid='staff-only-member']"
-
-
 @pytest.mark.django_db
 def test_a_lone_organisation_admins_staff_page(role_holder_client):
     organisation = OrganisationFactory()
@@ -296,7 +294,7 @@ def test_a_lone_organisation_admins_staff_page(role_holder_client):
 
     document = _staff_document(client, organisation)
 
-    assert document.cssselect(ONLY_STAFF_MEMBER_NOTE)
+    assert ONLY_STAFF_MEMBER_NOTE in document.text_content()
     (row,) = document.cssselect("#main-content tbody tr")
     assert _markers(row) == {"you"}
     assert document.cssselect("[hx-get*='/staff/__actions/add_staff_member']")
@@ -319,7 +317,7 @@ def test_the_only_member_line_goes_once_a_second_member_exists(role_holder_clien
 
     document = _staff_document(client, organisation)
 
-    assert not document.cssselect(ONLY_STAFF_MEMBER_NOTE)
+    assert ONLY_STAFF_MEMBER_NOTE not in document.text_content()
 
 
 @pytest.mark.django_db
