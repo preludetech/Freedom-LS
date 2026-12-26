@@ -1452,6 +1452,7 @@ def course_home(request, course_slug):
     last-accessed item otherwise) — a different canonical URL, with nothing in
     the player linking back here, so the browser Back button cannot loop. So does a
     learner whose course is paused: their resume item shows the paused panel.
+    A course with nothing to open goes to the detail page too.
     """
     course = get_object_or_404(Course, slug=course_slug)
     # Hidden courses 404 for anyone not registered, matching every other slug
@@ -1463,6 +1464,10 @@ def course_home(request, course_slug):
         return redirect("learner_interface:course_detail", course_slug=course_slug)
 
     index = get_resume_index(request.user, course)
+    # The resume index is 1 even when there is no item 1. The walk is memoized on
+    # `course`, so it costs nothing more when the resume lookup already made it.
+    if not course.viewable_collection_items():
+        return redirect("learner_interface:course_detail", course_slug=course_slug)
     return redirect(
         "learner_interface:view_course_item",
         course_slug=course_slug,

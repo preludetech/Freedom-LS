@@ -1195,6 +1195,25 @@ def test_course_home_unenrolled_redirects_to_detail(course_structure):
 
 
 @pytest.mark.django_db
+def test_course_home_of_a_course_with_no_items_redirects_to_detail(mock_site_context):
+    """Entering a registered course that has nothing to open used to end in a 404."""
+    course = CourseFactory()
+    user = UserFactory()
+    course_progress_record(course, user)
+    client = Client()
+    client.force_login(user)
+
+    response = client.get(
+        reverse("learner_interface:course_home", kwargs={"course_slug": course.slug})
+    )
+
+    assert response.status_code == 302
+    assert response.url == reverse(
+        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+    )
+
+
+@pytest.mark.django_db
 def test_course_home_anonymous_redirects_to_login(course_structure, client):
     url = reverse(
         "learner_interface:course_home", kwargs={"course_slug": "resume-course"}
