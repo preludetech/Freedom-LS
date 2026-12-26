@@ -1036,32 +1036,16 @@ def test_opening_a_topic_preview_writes_nothing(staff_client: Client) -> None:
 
 
 @pytest.mark.django_db
-def test_a_topic_preview_renders_a_speak_button(
-    staff_client: Client,
-) -> None:
-    organisation = OrganisationFactory()
-    FileFactory(
-        file_path="bravo.mp3", file_type=File.FileType.AUDIO, mime_type="audio/mpeg"
-    )
-    topic = TopicFactory(content='<c-audio src="bravo.mp3" label="Bravo"></c-audio>\n')
-    course, item = _course_with_topic(topic)
-    preview_url = _preview_url(staff_client, organisation, course)
-
-    preview = staff_client.get(
-        f"{preview_url}?item={item.pk}", HTTP_HX_REQUEST="true"
-    ).content.decode()
-
-    assert "data-src=" in preview
-
-
-@pytest.mark.django_db
-def test_a_topic_preview_renders_an_audio_reveal(staff_client: Client) -> None:
+def test_a_topic_preview_renders_its_audio_components(staff_client: Client) -> None:
     organisation = OrganisationFactory()
     FileFactory(
         file_path="bravo.mp3", file_type=File.FileType.AUDIO, mime_type="audio/mpeg"
     )
     topic = TopicFactory(
-        content='<c-audio-reveal src="bravo.mp3" label="Bravo" symbol="B"></c-audio-reveal>\n'
+        content=(
+            '<c-audio src="bravo.mp3" label="Bravo"></c-audio>\n\n'
+            '<c-audio-reveal src="bravo.mp3" label="Bravo" symbol="B"></c-audio-reveal>\n'
+        )
     )
     course, item = _course_with_topic(topic)
     preview_url = _preview_url(staff_client, organisation, course)
@@ -1070,6 +1054,7 @@ def test_a_topic_preview_renders_an_audio_reveal(staff_client: Client) -> None:
         f"{preview_url}?item={item.pk}", HTTP_HX_REQUEST="true"
     ).content.decode()
 
+    assert 'x-data="audioFile"' in preview
     assert 'x-data="audioReveal"' in preview
 
 
