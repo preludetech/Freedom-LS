@@ -7,6 +7,14 @@ from django.contrib import admin
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.learner_progress.force_delete import force_delete_users
+from freedom_ls.tests.app_guards import app_not_installed
+
+if app_not_installed("freedom_ls.public_profiles"):
+    pytest.skip(
+        "freedom_ls.public_profiles is not installed",
+        allow_module_level=True,
+    )
+
 from freedom_ls.public_profiles.factories import (
     ProfileHandleFactory,
     ProfileLinkFactory,
@@ -23,7 +31,7 @@ from freedom_ls.public_profiles.models import (
     WorkExperience,
 )
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.fls_internal]
 
 
 def test_force_delete_removes_the_profile_and_frees_the_handle(mock_site_context, rf):
