@@ -43,7 +43,9 @@ value slot rather than plain text.{% endcomment %}
     <div class="absolute inset-0 pointer-events-none bg-(--fls-course-accent-to) [background-image:var(--fls-course-accent-overlay),radial-gradient(circle_28rem_at_80%_35%,transparent_0%,transparent_35%,var(--fls-course-accent-from)_70%)]"
          aria-hidden="true">
     </div>
-    <span class="absolute bottom-0 right-90 text-white opacity-20 pointer-events-none"
+    {% comment %}Decoration, shown from 1280px up. A narrower hero has no free space
+    for it, so it would sit behind the title and the stats.{% endcomment %}
+    <span class="hidden xl:block absolute bottom-0 right-90 text-white opacity-20 pointer-events-none"
           aria-hidden="true">
         {% course_icon course.icon course.icon_fallback css_class="size-60" %}
     </span>
