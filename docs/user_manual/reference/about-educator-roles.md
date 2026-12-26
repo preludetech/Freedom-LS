@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/educator_interface/scoping.py
   - freedom_ls/base/templates/403_role_without_staff_member.html
   - freedom_ls/educator_interface/panels/audit_log/scope.py
-captured: ee3289c73
+captured: 8d6b44764
 ---
 
 # About educator roles
