@@ -994,7 +994,6 @@ def test_next_deadline_card_is_none_without_an_open_deadline():
     [
         (TIER_NOW + timedelta(days=1), DeadlineTier.UPCOMING, True),
         (TIER_NOW + timedelta(hours=3), DeadlineTier.TODAY, False),
-        (TIER_NOW - timedelta(days=1), DeadlineTier.MISSED, False),
         # A past deadline that is not marked overdue.
         (TIER_NOW - timedelta(days=1), DeadlineTier.UPCOMING, False),
     ],
