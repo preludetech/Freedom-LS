@@ -283,7 +283,7 @@ class TestThreadPage:
         assert tree.xpath("//*[@id='thread-status'][@role='status']")
 
         assert tree.xpath(f"//header/a[@href='{inbox_url()}'][@aria-label]")
-        assert len(tree.xpath(f"//aside//a[@href='{start_url()}']")) == 2
+        assert len(tree.xpath(f"//aside//a[@href='{start_url()}']")) == 1
         listing = tree.xpath("//*[@id='conversation-list']")[0]
         assert listing.xpath(".//*[@aria-current='true']")
         current = tree.xpath("//input[@id='inbox-current']")[0]
@@ -516,15 +516,10 @@ class TestInbox:
 
         tree = html.fromstring(response.content)
         (empty,) = tree.cssselect("[data-testid='messages-inbox-empty']")
-        wide = tree.xpath(f"//aside//a[@href='{start_url()}'][@hx-get]")
         assert not tree.cssselect("#conversation-list li")
         assert tree.xpath("//aside//h1")
         assert empty.get("data-variant") == "can-start"
         assert tree.xpath(f"//a[@href='{start_url()}']")
-        assert len(wide) == 1
-        assert wide[0].get("hx-target") == "#thread-pane"
-        assert wide[0].get("hx-swap") == "innerHTML"
-        assert wide[0].get("hx-push-url") == "true"
 
     def test_an_unread_row_keeps_its_marker_until_read_with_no_thread_selected(
         self, mock_site_context, logged_in_client, settings
@@ -912,66 +907,80 @@ class TestStartPage:
             other.pk
         )
 
-    def test_without_a_recipient_it_renders_the_picker_and_no_composer(
+    def test_without_a_recipient_it_is_the_messages_page_with_the_dialog_open(
+        self, mock_site_context, logged_in_client
+    ) -> None:
+        user, other = UserFactory(), UserFactory(first_name="Kai")
+        conversation = ConversationFactory(between=(user, other))
+
+        response = logged_in_client(user).get(start_url())
+
+        tree = html.fromstring(response.content)
+        assert response.status_code == 200
+        (row,) = tree.cssselect("#conversation-list a")
+        assert row.get("href") == thread_url(conversation)
+        assert row.get("aria-current") is None
+        (dialog,) = tree.cssselect("dialog#app-modal[data-server-open]")
+        assert dialog.cssselect("#recipient-q")
+        assert dialog.cssselect("#recipient-results")
+        assert not tree.xpath("//form[@id='composer']")
+        assert tree.cssselect("[data-server-inert][inert] #conversation-list")
+        # Without JavaScript the close controls lead back to the messages page,
+        # and Enter in the search field submits this form.
+        closers = dialog.cssselect("#app-modal-body a[aria-label='Close']")
+        assert [a.get("href") for a in closers] == [inbox_url()]
+        cancels = dialog.cssselect("[data-modal-footer] a")
+        assert [a.get("href") for a in cancels] == [inbox_url()]
+        (noscript_form,) = tree.xpath("//noscript/form[@id='recipient-search']")
+        assert noscript_form.get("action") == start_url()
+
+    def test_a_term_fills_the_field_and_narrows_the_results(
+        self, mock_site_context, logged_in_client
+    ) -> None:
+        kai = UserFactory(first_name="Kai", last_name="Ngata")
+        UserFactory(first_name="Ana", last_name="Smith")
+
+        response = logged_in_client(UserFactory()).get(start_url(), {"q": "kai"})
+
+        tree = html.fromstring(response.content)
+        assert tree.get_element_by_id("recipient-q").get("value") == "kai"
+        links = tree.cssselect("#recipient-results a")
+        assert [a.get("href") for a in links] == [f"{start_url()}?recipient={kai.pk}"]
+
+    def test_an_htmx_request_gets_the_dialog_alone(
         self, mock_site_context, logged_in_client
     ) -> None:
         UserFactory(first_name="Kai", last_name="Ngata")
 
-        response = logged_in_client(UserFactory()).get(start_url())
+        response = logged_in_client(UserFactory()).get(start_url(), **HTMX)
 
-        tree = html.fromstring(response.content)
-        back = tree.xpath("//main//a[contains(normalize-space(.), 'Back to messages')]")
-        picker = tree.get_element_by_id("recipient-picker")
-        form = picker.xpath(".//form")[0]
-        (link,) = tree.xpath("//a[contains(., 'Kai Ngata')]")
-        assert response.status_code == 200
-        assert not tree.xpath("//form[@id='composer']")
-        assert back[0].get("href") == reverse("conversations:inbox")
-        assert form.get("hx-get") == search_url()
-        assert form.get("hx-sync") == "this:replace"
-        assert "delay:300ms" in form.get("hx-trigger")
-        assert form.xpath(".//label[@for='recipient-q']")
-        assert picker.xpath(".//*[@id='recipient-results']")
-        assert len(tree.xpath("//*[@id='recipient-results']")) == 1
-        assert link.get("hx-target") is None
+        tree = html.fromstring(f"<div>{response.content.decode()}</div>")
+        assert "<html" not in response.content.decode()
+        assert not tree.cssselect("form")
+        assert not tree.cssselect("dialog")
+        assert tree.cssselect("#app-modal-title")
+        (field,) = tree.cssselect("#recipient-q")
+        assert field.get("hx-get") == search_url()
+        assert field.get("hx-target") == "#recipient-results"
+        assert field.get("hx-select") == "#recipient-results"
+        assert field.get("hx-sync") == "this:replace"
+        assert "delay:300ms" in field.get("hx-trigger")
+        assert field.get("form") == "recipient-search"
+        assert field.get("x-on:keydown.escape.prevent") == "requestClose"
+        assert field.get("autofocus") is not None
+        assert tree.xpath(".//label[@for='recipient-q']")
+        # The close controls are buttons, which leave the page as it is.
+        assert not tree.xpath(f".//a[@href='{inbox_url()}']")
 
-    def test_a_pane_request_without_a_recipient_returns_the_picker_fragment(
+    def test_a_history_restore_gets_the_whole_page(
         self, mock_site_context, logged_in_client
     ) -> None:
-        kai = UserFactory(first_name="Kai", last_name="Ngata")
-
         response = logged_in_client(UserFactory()).get(
-            start_url(), HTTP_HX_REQUEST="true", HTTP_HX_TARGET="thread-pane"
+            start_url(), HTTP_HX_HISTORY_RESTORE_REQUEST="true", **HTMX
         )
 
         tree = html.fromstring(response.content)
-        link = tree.xpath("//a[contains(normalize-space(.), 'Kai Ngata')]")[0]
-        search_form = tree.get_element_by_id("recipient-search")
-        assert response.status_code == 200
-        assert "<html" not in response.content.decode()
-        assert tree.xpath("//*[@id='recipient-picker']//form")
-        assert not tree.xpath("//form[@id='composer']")
-        assert link.get("hx-get") == f"{start_url()}?recipient={kai.pk}"
-        assert link.get("hx-target") == "#thread-pane"
-        assert json.loads(search_form.get("hx-vals")) == {"in_pane": "1"}
-
-    def test_a_pane_request_with_a_recipient_returns_the_composer_fragment(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        other = UserFactory(first_name="Kai", last_name="Ngata")
-
-        response = logged_in_client(UserFactory()).get(
-            start_url(),
-            {"recipient": other.pk},
-            HTTP_HX_REQUEST="true",
-            HTTP_HX_TARGET="thread-pane",
-        )
-
-        tree = html.fromstring(response.content)
-        assert "<html" not in response.content.decode()
-        (name,) = tree.cssselect("[data-testid='messages-recipient-name']")
-        assert name.text_content() == "Kai Ngata"
-        assert tree.xpath("//form[@id='composer']")
+        assert tree.cssselect("dialog#app-modal[data-server-open] #recipient-q")
 
     def test_choosing_someone_with_a_conversation_redirects_to_it(
         self, mock_site_context, logged_in_client
@@ -984,17 +993,14 @@ class TestStartPage:
         assert response.status_code == 302
         assert response["Location"] == thread_url(conversation)
 
-    def test_choosing_someone_with_a_conversation_from_the_pane_loads_the_thread(
+    def test_an_htmx_request_for_someone_with_a_conversation_loads_the_thread(
         self, mock_site_context, logged_in_client
     ) -> None:
         user, other = UserFactory(), UserFactory()
         conversation = ConversationFactory(between=(user, other))
 
         response = logged_in_client(user).get(
-            start_url(),
-            {"recipient": other.pk},
-            HTTP_HX_REQUEST="true",
-            HTTP_HX_TARGET="thread-pane",
+            start_url(), {"recipient": other.pk}, **HTMX
         )
 
         assert response.status_code == 204
@@ -1192,6 +1198,24 @@ class TestStartRefused:
 
 @pytest.mark.django_db
 class TestMessagesPageNewMessage:
+    def test_the_list_pane_holds_the_one_button_that_opens_the_dialog(
+        self, mock_site_context, logged_in_client, allow_policy
+    ) -> None:
+        UserFactory()
+
+        response = logged_in_client(UserFactory()).get(inbox_url())
+
+        tree = html.fromstring(response.content)
+        (button,) = tree.xpath(f"//main//a[@href='{start_url()}']")
+        assert tree.xpath("//aside//a[@id='new-message-button']") == [button]
+        assert button.get("hx-get") == start_url()
+        assert button.get("hx-target") == "#app-modal-body"
+        assert button.get("hx-swap") == "innerHTML"
+        assert button.get("hx-push-url") is None
+        assert button.get("aria-haspopup") == "dialog"
+        assert tree.cssselect("dialog#app-modal:not([open])")
+        assert not tree.cssselect("[data-server-inert]")
+
     def test_without_recipients_the_empty_inbox_offers_replies_only(
         self, mock_site_context, logged_in_client, closed_policy
     ) -> None:
@@ -1228,26 +1252,12 @@ class TestRecipientPicker:
         assert 'id="recipient-results"' in content
         assert tree.xpath("//*[@role='group']")
         assert link.get("href") == f"{start_url()}?recipient={kai.pk}"
+        assert link.get("hx-get") is None
         assert "kai-private@example.com" not in content
         assert status.get("aria-live") == "polite"
         assert status.text_content().strip() == "1 person found"
         assert _picture_sources(response) == []
         assert 'src="None"' not in content
-
-    def test_searching_from_the_pane_keeps_results_targeting_the_thread_pane(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        """A search made from the pane re-rendered links that navigated away."""
-        kai = UserFactory(first_name="Kai", last_name="Ngata")
-
-        response = logged_in_client(UserFactory()).get(
-            search_url(), {"q": "kai", "in_pane": "1"}, HTTP_HX_REQUEST="true"
-        )
-
-        tree = html.fromstring(response.content)
-        link = tree.xpath("//a[contains(normalize-space(.), 'Kai Ngata')]")[0]
-        assert link.get("hx-get") == f"{start_url()}?recipient={kai.pk}"
-        assert link.get("hx-target") == "#thread-pane"
 
     def test_a_staff_sender_finds_a_person_by_part_of_their_email(
         self, mock_site_context, logged_in_client, settings
