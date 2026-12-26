@@ -27,3 +27,4 @@ after each flow's seed. The passwords are throwaway values for development only.
 - isaac.cohen@yourbrand.test | isaac.cohen@yourbrand.test | manual-pass-2026 | Isaac Cohen  # pragma: allowlist secret
 - samuel.adeyemi@yourbrand.test | samuel.adeyemi@yourbrand.test | manual-pass-2026 | Samuel Adeyemi  # pragma: allowlist secret
 - nomvula.dube@yourbrand.test | nomvula.dube@yourbrand.test | manual-pass-2026 | Nomvula Dube  # pragma: allowlist secret
+- refilwe.maseko@yourbrand.test | refilwe.maseko@yourbrand.test | manual-pass-2026 | Refilwe Maseko  # pragma: allowlist secret
