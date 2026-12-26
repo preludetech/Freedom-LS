@@ -3005,18 +3005,20 @@ def test_started_form_shows_continue_button(mock_site_context):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("sitting_open", [False, True], ids=["start", "continue"])
+@pytest.mark.parametrize(
+    "open_sitting",
+    [lambda form: None, lambda form: FormProgressFactory(form=form)],
+    ids=["start", "continue"],
+)
 def test_start_page_button_text_says_when_the_form_is_a_quiz(
-    mock_site_context, sitting_open
+    mock_site_context, open_sitting
 ):
     buttons = []
     for strategy in (FormStrategy.QUIZ, FormStrategy.CATEGORY_VALUE_SUM):
         form = FormFactory(strategy=strategy)
         [button] = form_start_page_buttons(
             form=form,
-            incomplete_form_progress=(
-                FormProgressFactory(form=form) if sitting_open else None
-            ),
+            incomplete_form_progress=open_sitting(form),
             completed_form_progress=FormProgress.objects.none(),
             is_last_item=False,
             decision=None,
