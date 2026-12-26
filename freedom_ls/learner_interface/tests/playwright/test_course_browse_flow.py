@@ -365,6 +365,30 @@ def _assert_a_date_only_due_date_reads_as_its_calendar_date(
         abroad.close()
 
 
+def _assert_the_sign_up_price_and_tax_note_stay_in_the_panel(
+    page: Page, live_server: LiveServer
+) -> None:
+    """At 1024px the panel is at its narrowest beside the content column."""
+    unregistered: Course = CourseFactory(
+        title="Priced Course",
+        slug="priced-course",
+        file_path="courses/priced/course.md",
+        price_kind=PriceKind.DISCOUNTED,
+        price_amount=Decimal("1499.00"),
+        price_sale_amount=Decimal("999.00"),
+        price_currency="ZAR",
+        price_tax_note="incl. VAT",
+    )
+    page.set_viewport_size({"width": 1024, "height": 768})
+    page.goto(_detail_url(live_server, unregistered))
+    panel = page.get_by_role("complementary")
+    price = panel.get_by_test_id("course-price")
+    expect(price).to_contain_text("incl. VAT")
+    panel_box = _box(panel)
+    price_box = _box(price)
+    assert price_box["x"] + price_box["width"] <= panel_box["x"] + panel_box["width"]
+
+
 def test_learner_browses_a_course(
     live_server: LiveServer,
     browser: Browser,
@@ -380,6 +404,7 @@ def test_learner_browses_a_course(
     - Speak buttons load on press, play one at a time and describe themselves.
     - Back closes the mobile outline sheet without leaving the page.
     - Layout holds at every QA viewport, and the price strip stacks on phones.
+    - The sign-up panel holds a discounted price and its tax note at 1024px.
     - A missed-deadline outline row keeps its title visible at 1920px.
     - A speak button whose audio fails shows an error line and retries on the next press.
     - A date-only due date reads as its calendar date in another browser time zone.
@@ -610,6 +635,8 @@ def test_learner_browses_a_course(
         boxes = [_box(cells.nth(i)) for i in range(cells.count())]
         assert len(boxes) >= 2
         assert len({round(box["x"] + box["width"]) for box in boxes}) == 1
+
+    _assert_the_sign_up_price_and_tax_note_stay_in_the_panel(page, live_server)
 
     # A missed-deadline row's chip and date used to squeeze its title to zero width.
     page.set_viewport_size({"width": 1920, "height": 1080})
