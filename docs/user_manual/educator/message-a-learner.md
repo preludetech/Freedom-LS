@@ -121,6 +121,7 @@ The learner reads your message and replies: [How to reply to a message](../learn
 
 ## Related pages
 
+- [How to start a conversation from the Messages page](start-a-conversation-from-the-messages-page.md)
 - [How to reply to a message](../learner/reply-to-a-message.md)
 - [How to choose who learners can message](../admin/choose-who-learners-can-message.md)
 - [Educator pages](index.md)

@@ -12,6 +12,7 @@ Pages for staff who run cohorts: following learners' progress, sending messages 
 - [How to work through content comments](triage-content-comments.md): Filter the comments on every course, reply, resolve and reopen them, and download the list.
 - [How to open a learner's quiz attempt](open-a-quiz-attempt.md): Open one of a learner's completed quiz attempts in a quick view, beside the learner's course.
 - [How to message a learner](message-a-learner.md): Start a conversation with a learner you look after, and reply when a learner writes to you.
+- [How to start a conversation from the Messages page](start-a-conversation-from-the-messages-page.md): Find a learner or a colleague by name, email or cohort, and write to them without opening their page.
 - [How to read a learner's conversations](read-a-learners-conversations.md): Read the messages a learner and their other educators have sent each other.
 - [How to set who learners can message](set-who-learners-can-message.md): Choose who your learners can start a conversation with, for your organisation, a cohort, a learner or one course registration.
 - [How to change your organisation's name, logos and bio](change-your-organisations-logos-and-bio.md): Rename your organisation, upload, replace or remove its logos, and write the bio learners read on course pages.
