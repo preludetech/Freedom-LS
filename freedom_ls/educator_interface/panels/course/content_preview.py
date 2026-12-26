@@ -78,6 +78,7 @@ from freedom_ls.learner_management.capabilities import (
     record_question_view,
 )
 from freedom_ls.learner_management.queries import is_course_available_to_organisation
+from freedom_ls.role_based_permissions.loader import get_role_config
 
 __all__ = [
     "COURSE_DETAILS_TITLE",
@@ -109,9 +110,9 @@ class OutlineRow:
     topic, a form or one page of a multi-page form. A group row (a part, a
     multi-page form) holds its rows in `children`. `preview_query` is the
     Preview trigger's query string, empty for a part, which has nothing to
-    show. A `note` row carries only that text. A quiz row the viewer may not
-    preview is withheld: its `preview_query` is empty and its Preview shows
-    disabled, with the reason beside it."""
+    show. A `note` row carries only that text. A quiz or quiz page row the
+    viewer may not preview is withheld: its `preview_query` is empty, and the
+    quiz's own row says its questions are hidden."""
 
     number: str
     title: str
@@ -466,6 +467,13 @@ def _outline_content_count(rows: Sequence[OutlineRow]) -> int:
     )
 
 
+def _withholds_a_preview(rows: Sequence[OutlineRow]) -> bool:
+    """At any depth, so a quiz inside a closed part counts."""
+    return any(
+        row.preview_withheld or _withholds_a_preview(row.children) for row in rows
+    )
+
+
 class CourseOutlineTable(DataTable):
     has_child_rows = True
     child_rows_collapsed = True
@@ -596,7 +604,23 @@ class CourseContentPanel(DataTablePanel):
             "course": cast(Course, self.instance),
             "preview_available": self.preview_available,
             "linked_preview_url": self.linked_preview_url(),
+            "end_note": self.withheld_quiz_note(),
         }
+
+    def withheld_quiz_note(self) -> str:
+        """Which role shows the quiz questions this table hides. Empty when it
+        hides none, and on a course the organisation cannot use: a role held in
+        the organisation opens nothing there."""
+        if not _withholds_a_preview(self.outline):
+            return ""
+        course = cast(Course, self.instance)
+        organisation = cast(OrganisationScopedRequest, self.request).organisation
+        if not is_course_available_to_organisation(course, organisation):
+            return ""
+        role = get_role_config(organisation.site.name).get("question_bank_viewer")
+        if role is None:
+            return ""
+        return f"To see quiz questions, you need the {role.display_name} role."
 
     def linked_preview_url(self) -> str:
         """The Preview to open over the page, at the comment its URL names.
@@ -799,7 +823,7 @@ class PreviewContentAction(PanelAction):
         may_view = may_view_questions(ctx.request, course)
         if quiz and not may_view:
             # Refused from the target itself, so a hand-built URL fares no
-            # better than the disabled button.
+            # better than the row, which offers no preview.
             raise _QuestionDetailWithheld
         page_param = ctx.request.GET.get("page")
         page_pk = uuid_or_404(page_param) if page_param is not None else None

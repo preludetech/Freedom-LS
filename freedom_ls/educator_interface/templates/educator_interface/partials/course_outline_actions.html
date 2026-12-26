@@ -1,10 +1,8 @@
 {% comment %}
 The Preview trigger of an outline row, then its open comments. row_action_urls comes from the
 panel's own actions; a part has no preview query and shows only the comments inside it. A quiz
-row the viewer may not preview keeps a disabled button whose own label says
-why, with no sentence beside it: text in a button cell wraps and makes the
-row tall. The disabled button carries no hx-* attribute, so a click on it
-does nothing.
+the viewer may not preview says so in place of the trigger, on the quiz's row alone: its page
+rows keep only their comments. The note never wraps, which would make the row tall.
 {% endcomment %}
 {% if object.kind == "course" %}
     <c-data-table-actions>
@@ -14,10 +12,13 @@ does nothing.
                          aria_label="Preview course details page" />
         {% include "educator_interface/partials/course_outline_comment_badge.html" with preview_url=row_action_urls.preview_course_details row_name="course details page" %}
     </c-data-table-actions>
-{% elif object.preview_withheld %}
+{% elif object.preview_withheld and object.kind == "quiz" %}
     <c-data-table-actions>
-        <c-panel-button-table-cell class="md:-my-1" disabled="true"
-                  aria_label="Needs permission to preview {% if object.kind == 'page' %}{{ object.form_title }}: {% endif %}{{ object.title }}">Needs permission</c-panel-button-table-cell>
+        <span class="whitespace-nowrap text-sm text-muted" data-testid="quiz-questions-hidden">Quiz questions hidden</span>
+        {% include "educator_interface/partials/course_outline_comments.html" %}
+    </c-data-table-actions>
+{% elif object.preview_withheld and object.open_comments %}
+    <c-data-table-actions>
         {% include "educator_interface/partials/course_outline_comments.html" %}
     </c-data-table-actions>
 {% elif object.preview_query and row_action_urls.preview_content %}

@@ -16,6 +16,7 @@ from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.auth.base_user import AbstractBaseUser
 
+from freedom_ls.content_comments.factories import ContentCommentFactory
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -30,7 +31,7 @@ from freedom_ls.form_engine.factories import (
     FormQuestionFactory,
     QuestionOptionFactory,
 )
-from freedom_ls.form_engine.models import FormStrategy
+from freedom_ls.form_engine.models import Form, FormStrategy
 from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
@@ -426,73 +427,52 @@ def test_educator_previews_course_content(
         _check_the_retired_course_is_badged_at_every_viewport(page)
 
 
-def test_a_non_holder_sees_quiz_previews_disabled_as_needs_permission(
+def test_a_non_holder_reads_that_quiz_questions_are_hidden(
     live_server: LiveServer,
     educator_logged_in_page: Page,
     educator_user: AbstractBaseUser,
 ) -> None:
     page = educator_logged_in_page
     organisation, course = _seed_course(educator_user, holds_question_role=False)
+    quiz = Form.objects.get(title="Check yourself")
+    second_page = FormPageFactory(form=quiz, title="Page two", order=1)
+    ContentCommentFactory(course=course, anchor=second_page)
     content_url = interface_url(
         live_server, organisation.slug, f"courses/{course.pk}/__tabs/content"
-    )
-    preview_requests: list[str] = []
-    page.on(
-        "request",
-        lambda request: (
-            preview_requests.append(request.url)
-            if "preview_content" in request.url
-            else None
-        ),
     )
 
     for viewport in QA_VIEWPORTS:
         with named_failures(f"{viewport['width']}px"), no_console_errors(page):
             page.set_viewport_size(viewport)
             page.goto(content_url)
-            withheld = page.get_by_role(
-                "button", name="Needs permission to preview Check yourself"
-            ).locator("visible=true")
-            expect(withheld).to_be_disabled()
-            expect(withheld).to_have_text("Needs permission")
-            expect(
-                page.get_by_text("question bank viewer role").locator("visible=true")
-            ).to_have_count(0)
-            assert_no_horizontal_overflow(page)
-            # A disabled button does nothing: no dialog, no request.
-            preview_requests.clear()
-            withheld.click(force=True)
-            expect(
-                page.locator("#app-modal[open]"),
-                "the withheld button opened a dialog",
-            ).to_have_count(0)
+            note = page.get_by_test_id("quiz-questions-hidden").locator("visible=true")
+            expect(note).to_be_visible()
+            lines = note.evaluate(
+                "el => el.getBoundingClientRect().height"
+                " / parseFloat(getComputedStyle(el).lineHeight)"
+            )
+            assert lines < 1.5, lines
+            expect(page.get_by_test_id("table-end-note")).to_be_visible()
             if viewport["width"] >= 1920:
-                row_height = withheld.evaluate(
+                row_height = note.evaluate(
                     "el => el.closest('tr').getBoundingClientRect().height"
                 )
                 assert row_height < 50, row_height
             else:
-                # On a card the button sits in its footer, clear of the
-                # "Type" line above it.
-                gap = withheld.evaluate(
+                # On a card the note sits in its footer, clear of the "Type"
+                # line above it.
+                gap = note.evaluate(
                     "el => el.getBoundingClientRect().top"
                     " - el.closest('li').querySelector('dl').getBoundingClientRect().bottom"
                 )
                 assert gap >= 12, gap
-                expect(
-                    withheld.locator("xpath=ancestor::li[1]").locator("dt")
-                ).to_have_text("Type")
-            page.get_by_role("link", name="Preview Cards").locator(
+            page.get_by_role("button", name="Check yourself", exact=True).locator(
                 "visible=true"
             ).click()
-            expect(
-                page.locator("#app-modal[open]").get_by_role(
-                    "heading", name="Cards (Preview)"
-                )
-            ).to_be_visible()
-            # The later click's preview is on screen, so anything the disabled
-            # button had sent would have been counted by now.
-            assert len(preview_requests) == 1, (
-                f"the withheld button sent a request: {preview_requests}"
+            # A page row has no note and no trigger: its count alone keeps the
+            # card's footer showing.
+            page_row = _visible_text(page, "Page two").locator(
+                "xpath=ancestor::*[self::li or self::tr][1]"
             )
-            _press_escape_and_expect_closed(page)
+            expect(page_row.get_by_test_id("open-comments")).to_be_visible()
+            assert_no_horizontal_overflow(page)

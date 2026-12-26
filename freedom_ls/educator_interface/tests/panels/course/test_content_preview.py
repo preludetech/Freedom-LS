@@ -70,6 +70,7 @@ from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.role_based_permissions.loader import get_role_config
 from freedom_ls.role_based_permissions.utils import assign_site_role
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.panel_triggers import trigger_url
@@ -753,6 +754,8 @@ def test_a_non_holders_quiz_rows_show_their_count(
     panel = document.cssselect("section[data-panel='content']")[0]
     counts = _comment_counts(panel)
     assert (counts["Safety quiz"], counts["Page 1"], counts["Page 2"]) == ("1", "1", "")
+    page_row = _row_titled(_outline_rows(panel), "Page 1")
+    assert page_row.cssselect("a, button") == []
     for badge in panel.cssselect("[data-testid='open-comments']"):
         assert badge.cssselect("a, button") == []
         assert badge.get("aria-label") == "1 open comment"
@@ -2765,16 +2768,49 @@ def test_a_survey_row_is_not_withheld(mock_site_context: object) -> None:
     assert not any(row.preview_withheld for row in rows)
 
 
+def _noted_titles(panel: lxml.html.HtmlElement) -> list[str]:
+    """The titles of the table rows that say their quiz questions are hidden."""
+    return [
+        row.cssselect("[data-testid='outline-title']")[0].text_content().strip()
+        for row in panel.cssselect("table tbody tr")
+        if _hooked(row, "quiz-questions-hidden")
+    ]
+
+
+def _viewer_role_name(organisation: Organisation) -> str:
+    return get_role_config(organisation.site.name)["question_bank_viewer"].display_name
+
+
 @pytest.mark.django_db
-def test_a_non_holders_outline_disables_each_quiz_preview_and_keeps_others(
+@pytest.mark.parametrize(
+    ("holds_role", "noted", "end_note_count", "quiz_previews"),
+    [
+        (False, ["Safety quiz"], 1, set()),
+        (
+            True,
+            [],
+            0,
+            {
+                "Preview Safety quiz",
+                "Preview Safety quiz: Page 1",
+                "Preview Safety quiz: Page 2",
+            },
+        ),
+    ],
+)
+def test_a_quiz_the_viewer_may_not_preview_says_so_once_and_names_the_role(
     mock_site_context: object,
+    holds_role: bool,
+    noted: list[str],
+    end_note_count: int,
+    quiz_previews: set[str],
 ) -> None:
     organisation = cast(Organisation, OrganisationFactory())
     course = _available_course(organisation)
     _place(course, TopicFactory(title="Intro"), 0)
     _place(course, _quiz_form("Safety quiz", pages=2), 1)
     _place(course, FormFactory(title="Plain survey"), 2)
-    client = _question_viewer_client(organisation, holds_role=False)
+    client = _question_viewer_client(organisation, holds_role=holds_role)
 
     document = _get_document(
         client,
@@ -2783,30 +2819,91 @@ def test_a_non_holders_outline_disables_each_quiz_preview_and_keeps_others(
     )
 
     panel = document.cssselect("section[data-panel='content']")[0]
-    disabled = panel.cssselect("table button[disabled]")
-    assert {button.get("aria-label") for button in disabled} == {
-        "Needs permission to preview Safety quiz",
-        "Needs permission to preview Safety quiz: Page 1",
-        "Needs permission to preview Safety quiz: Page 2",
-    }
-    for button in disabled:
-        # The cell holds the button alone: a sentence beside it wraps.
-        assert (
-            button.getparent().text_content().strip() == button.text_content().strip()
-        )
-        assert not any(name.startswith("hx-") for name in button.attrib)
+    assert panel.cssselect("button[disabled]") == []
+    assert _noted_titles(panel) == noted
+    end_notes = _hooked(panel, "table-end-note")
+    assert len(end_notes) == end_note_count
+    assert all(
+        _viewer_role_name(organisation) in note.text_content() for note in end_notes
+    )
     assert {
-        button.get("aria-label")
-        for button in panel.cssselect("table a[aria-haspopup='dialog'][hx-get]")
+        link.get("aria-label")
+        for link in panel.cssselect("table a[aria-haspopup='dialog'][hx-get]")
     } == {
         "Preview course details page",
         "Preview Intro",
         "Preview Plain survey",
-    }
+    } | quiz_previews
 
 
 @pytest.mark.django_db
-def test_an_outline_card_names_its_type_and_footers_its_button(
+@pytest.mark.parametrize(
+    ("quiz_in_reference", "content_notes", "reference_notes"),
+    [(True, 0, 1), (False, 1, 0)],
+)
+def test_each_outline_table_names_the_role_only_when_it_hides_a_quiz_itself(
+    mock_site_context: object,
+    quiz_in_reference: bool,
+    content_notes: int,
+    reference_notes: int,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = _available_course(organisation)
+    part = CoursePartFactory()
+    CourseReferencePartFactory(course=course, course_part=part, order=0)
+    quiz, topic = _quiz_form(), TopicFactory()
+    in_reference, in_content = (quiz, topic) if quiz_in_reference else (topic, quiz)
+    _place(part, in_reference)
+    _place(course, in_content)
+    client = _question_viewer_client(organisation, holds_role=False)
+
+    document = _get_document(
+        client,
+        _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content"),
+    )
+
+    (content,) = document.cssselect("section[data-panel='content']")
+    (reference,) = document.cssselect("section[data-panel='reference']")
+    assert len(_hooked(content, "table-end-note")) == content_notes
+    assert len(_hooked(reference, "table-end-note")) == reference_notes
+
+
+@pytest.mark.django_db
+def test_a_course_the_organisation_cannot_use_notes_the_quiz_but_names_no_role(
+    site_admin_only: Client,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = course_per_reach_row(organisation)["held"]
+    _place(course, _quiz_form("Safety quiz"))
+
+    panel = _outline_panel(site_admin_only, organisation, course)
+
+    assert _noted_titles(panel) == ["Safety quiz"]
+    assert _hooked(panel, "table-end-note") == []
+
+
+@pytest.mark.django_db
+def test_a_refreshed_outline_table_still_names_the_role(
+    mock_site_context: object,
+) -> None:
+    organisation = cast(Organisation, OrganisationFactory())
+    course = _available_course(organisation)
+    _place(course, _quiz_form())
+    client = _question_viewer_client(organisation, holds_role=False)
+    url = _interface_url(
+        organisation.slug, f"courses/{course.pk}/__tabs/content/__panels/content"
+    )
+
+    response = client.get(url, HTTP_HX_REQUEST="true", HTTP_HX_TARGET="outline-table")
+
+    fragment = lxml.html.fromstring(response.content)
+    assert fragment.cssselect("section[data-panel]") == []
+    (end_note,) = _hooked(fragment, "table-end-note")
+    assert _viewer_role_name(organisation) in end_note.text_content()
+
+
+@pytest.mark.django_db
+def test_an_outline_card_names_its_type_and_footers_its_control(
     mock_site_context: object,
 ) -> None:
     organisation = cast(Organisation, OrganisationFactory())
@@ -2824,7 +2921,7 @@ def test_an_outline_card_names_its_type_and_footers_its_button(
     cards = panel.cssselect("li.panel-data-table-card")
     for title, kind, control in (
         ("Intro", "topic", "a[aria-label='Preview Intro']"),
-        ("Safety quiz", "quiz", "button[disabled]"),
+        ("Safety quiz", "quiz", "[data-testid='quiz-questions-hidden']"),
     ):
         (card,) = [
             card
@@ -3413,7 +3510,7 @@ def test_a_course_the_organisation_cannot_use_has_no_child_rows(
 
 
 @pytest.mark.django_db
-def test_a_non_holder_fetching_a_quizs_pages_gets_their_previews_disabled(
+def test_a_non_holder_fetching_a_quizs_pages_gets_no_control_or_note(
     mock_site_context: object,
 ) -> None:
     organisation = cast(Organisation, OrganisationFactory())
@@ -3425,15 +3522,9 @@ def test_a_non_holder_fetching_a_quizs_pages_gets_their_previews_disabled(
     (key,) = _group_keys(panel, "Safety quiz")
     rows = _fetched_rows(client, _children_url(panel, key))
 
-    assert [
-        button.get("aria-label")
-        for row in rows
-        for button in row.cssselect("button[disabled]")
-    ] == [
-        "Needs permission to preview Safety quiz: Page 1",
-        "Needs permission to preview Safety quiz: Page 2",
-    ]
-    assert [row.cssselect("a[hx-get]") for row in rows] == [[], []]
+    assert len(rows) == 2
+    assert [row.cssselect("a, button") for row in rows] == [[], []]
+    assert [_hooked(row, "quiz-questions-hidden") for row in rows] == [[], []]
 
 
 def _seed_comment_totals(organisation: Organisation) -> CourseModel:
