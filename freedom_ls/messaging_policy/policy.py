@@ -131,7 +131,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
         # One query answers both questions: the row is there when some candidate
         # reaches the recipient whatever it resolves to, which is what separates
         # "closed" from "no relationship", and is_open says whether one resolved open.
-        by_role = self._role_condition(sender, resolution)
+        by_role = self._role_condition(sender, site)
         reaches_open = by_role | self._candidate_condition(resolution, open_only=True)
         reaches_any = by_role | self._candidate_condition(resolution, open_only=False)
         is_open = (
@@ -218,7 +218,7 @@ class LayeredMessagingPolicy(MessagingPolicy):
         if not reachable:
             return decisions
         resolution = self._resolve(sender, site)
-        by_role = self._role_condition(sender, resolution)
+        by_role = self._role_condition(sender, site)
         reaches_open = by_role | self._candidate_condition(resolution, open_only=True)
         reaches_any = by_role | self._candidate_condition(resolution, open_only=False)
         open_by_pk = dict(
@@ -427,6 +427,13 @@ class LayeredMessagingPolicy(MessagingPolicy):
     def is_messaging_staff(self, *, user: User, site: Site) -> bool:
         return can_view_any_learner(user, site)
 
+    def email_condition(self, *, sender: User, site: Site) -> Q:
+        # Being offered as a recipient is not enough: a sender with a role in
+        # one organisation may know the person only as a fellow learner.
+        if sender.is_superuser:
+            return Q()
+        return self._role_condition(sender, site)
+
     def cohort_condition(self, *, sender: User, site: Site, word: str) -> Q:
         cohorts = all_cohorts_visible_to(sender).filter(name__icontains=word)
         return Q(pk__in=_active_members(site, cohorts).values("user_id"))
@@ -488,18 +495,17 @@ class LayeredMessagingPolicy(MessagingPolicy):
         stays filterable.
         """
         return self._users_on_site(sender, resolution.site).filter(
-            self._role_condition(sender, resolution)
+            self._role_condition(sender, resolution.site)
             | self._candidate_condition(resolution, open_only=open_only)
         )
 
     def _users_on_site(self, sender: User, site: Site) -> QuerySet[User]:
         return User.objects.filter(site=site, is_active=True).exclude(pk=sender.pk)
 
-    def _role_condition(self, sender: User, resolution: _Resolution) -> Q:
+    def _role_condition(self, sender: User, site: Site) -> Q:
         """Q over User rows: colleagues of the sender and the users of learners the
         sender is an educator of. Reads the sender's site grants once, so callers
         that need it twice build it once."""
-        site = resolution.site
         roles = roles_granting(VIEW_LEARNER, site)
         visible_learners = Learner.objects.filter(site=site, is_active=True).filter(
             visible_learners_expression(sender, roles, site)

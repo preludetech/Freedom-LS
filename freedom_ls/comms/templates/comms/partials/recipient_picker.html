@@ -10,7 +10,12 @@ messages page has only without JavaScript, so that Enter searches there.
 Escape is handled on the field: the browser would otherwise spend the first
 press on clearing it. data-htmx-owns-errors keeps a refused search from
 reloading the page, so the line under the field can say what happened.
+
+A typed search can hold someone's name or email, so no result link carries it:
+page addresses reach the browser history, server logs and analytics.
+keptRecipientSearch holds it in the browser tab instead.
 {% endcomment %}
+<div x-data="keptRecipientSearch" x-on:click="keep">
 <div x-data="failedRequest"
      x-on:htmx:response-error="onFailed"
      x-on:htmx:send-error="onFailed"
@@ -48,12 +53,12 @@ reloading the page, so the line under the field can say what happened.
                     <ul class="m-0 mt-1 list-none space-y-1 p-0">
                         {% for user in group.users %}
                             <li>
-                                <a href="{{ choose_url }}?recipient={{ user.pk }}{% if term %}&amp;q={{ term|urlencode }}{% endif %}"
+                                <a href="{{ choose_url }}?recipient={{ user.pk }}"
                                    class="-mx-2 block min-h-6 rounded-md px-2 py-2 text-on-surface no-underline hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)]">
                                     <c-panel-avatar-chip name="{{ user.display_name }}"
                                                          user_id="{{ user.pk }}"
                                                          :picture_url="user.profile_picture_url"
-                                                         secondary="{% if include_email %}{{ user.email }}{% endif %}" />
+                                                         secondary="{% if user.pk in search.email_pks %}{{ user.email }}{% endif %}" />
                                 </a>
                             </li>
                         {% endfor %}
@@ -75,3 +80,4 @@ reloading the page, so the line under the field can say what happened.
         </p>
     </div>
 {% endpartialdef %}
+</div>

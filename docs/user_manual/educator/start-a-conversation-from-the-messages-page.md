@@ -71,7 +71,7 @@ The search looks in three places. Type at least two characters.
 | Type | Example | Who it finds |
 | --- | --- | --- |
 | All or part of a name | **grace** | People with that in their first or last name. |
-| All or part of an email address | **grace.mbeki@yourbrand.test** | The person with that address. Use it to tell apart two people with the same name. |
+| All or part of an email address | **grace.mbeki@yourbrand.test** | The learner your role lets you see, or the colleague, with that address. Use it to tell apart two people with the same name. |
 | All or part of a cohort's name | **forklift** | Everyone in a cohort you look after with that in its name. |
 
 You can combine them. Each word you type has to match, so **forklift grace** finds only Grace in
@@ -107,7 +107,8 @@ the **Forklift Refresher** cohort.
 
 4. In **To**, type a name, an email address or a cohort's name. The list narrows as you type. This
    example types **forklift**, which lists the learners in the **Forklift Refresher** cohort under
-   the cohort's name. Each person's email address shows under their name.
+   the cohort's name. An email address shows under the name of
+   each learner your role lets you see, and of each colleague.
 
    ![The New message dialog with forklift typed in the outlined To box. Four learners show under Forklift Refresher, each with an email address.](../images/educator-start-a-conversation-from-the-messages-page-04.png)
 

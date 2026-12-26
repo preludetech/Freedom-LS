@@ -134,6 +134,12 @@ class MessagingPolicy:
         roles, so nobody is."""
         return False
 
+    def email_condition(self, *, sender: User, site: Site) -> Q:
+        """A condition on User rows: the people whose email address the sender
+        may search by and see. Asked only for messaging staff. The base policy
+        knows no roles, so it is nobody."""
+        return Q(pk__in=[])
+
     def visible_cohort_names(
         self, *, viewer: User, other: User, site: Site
     ) -> list[str]:
