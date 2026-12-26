@@ -137,6 +137,26 @@ def _check_a_failed_load_leaves_the_row_closed(page: Page, row: _Row) -> None:
     row.expect_open()
 
 
+def _check_a_refused_send_keeps_the_draft(page: Page) -> None:
+    """The educator has no conversation with the learner yet."""
+    composer = page.locator("#composer")
+    draft = composer.locator("#message-body")
+    send_url = re.compile(re.escape(composer.get_attribute("hx-post") or "") + "$")
+    # A marker that survives only while the document is not reloaded.
+    page.evaluate("window.sameDocument = true")
+    page.route(send_url, lambda route: route.fulfill(status=404))
+    draft.fill("Kept through a refusal")
+
+    composer.get_by_role("button", name="Send").click()
+
+    expect(
+        composer.get_by_test_id("request-error").filter(visible=True)
+    ).to_have_attribute("data-variant", "missing")
+    expect(draft).to_have_value("Kept through a refusal")
+    assert page.evaluate("window.sameDocument === true"), "the page reloaded"
+    page.unroute(send_url)
+
+
 def test_an_admin_reads_colleagues_conversations_in_place(
     live_server: LiveServer,
     educator_logged_in_page: Page,
@@ -177,6 +197,8 @@ def test_an_admin_reads_colleagues_conversations_in_place(
         _check_closing_discards_and_reopening_fetches_again(page, long_row)
     with named_failures("failing to load"):
         _check_a_failed_load_leaves_the_row_closed(page, short_row)
+    with named_failures("a refused send"):
+        _check_a_refused_send_keeps_the_draft(page)
 
     # Two first opens, the reopening and the retry that succeeded.
     assert len(_viewed_entries()) == 4
