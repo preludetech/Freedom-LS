@@ -17,7 +17,7 @@ source_files:
   - freedom_ls/public_profiles/templates/public_profiles/public_profile.html
   - freedom_ls/accounts/sidebar.py
   - freedom_ls/site_aware_models/admin.py
-captured: 2a9f693b8
+captured: ee275ff46
 ---
 
 # How to turn on public profiles
