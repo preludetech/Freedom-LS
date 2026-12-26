@@ -84,6 +84,20 @@ class TestAnalyticsEnabled:
 
         assert result["analytics_enabled"] is False
 
+    @pytest.mark.skipif(
+        app_not_installed("freedom_ls.public_profiles"),
+        reason="freedom_ls.public_profiles not installed",
+    )
+    def test_false_for_a_page_with_a_name_in_its_title(self) -> None:
+        factory = RequestFactory()
+        path = reverse("public_profiles:preview")
+        request = factory.get(path)
+        request.resolver_match = resolve(path)
+
+        result = analytics_enabled(request)
+
+        assert result["analytics_enabled"] is False
+
     def test_true_for_an_unrelated_route_named_claim(self) -> None:
         factory = RequestFactory()
         request = factory.get("/claim/")

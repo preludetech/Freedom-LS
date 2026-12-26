@@ -2,8 +2,8 @@ from django.http import HttpRequest
 
 from freedom_ls.deployment.config import config as deployment_config
 
-# Namespaced view names of pages whose address must not reach an analytics
-# service, for one of two reasons.
+# Namespaced view names of pages whose address or title must not reach an
+# analytics service.
 ANALYTICS_FREE_URL_NAMES = frozenset(
     {
         # A one-time token in the path, so caching or replaying the page must
@@ -17,6 +17,8 @@ ANALYTICS_FREE_URL_NAMES = frozenset(
         "course_applications:claim",
         # A person's name in the path.
         "public_profiles:profile",
+        # A person's name in the title, which GA4 sends with each page view.
+        "public_profiles:preview",
     }
 )
 
