@@ -820,6 +820,24 @@ def current_entry_status(course_index: list[dict]) -> str | None:
     return cast("str", entry["status"]) if entry is not None else None
 
 
+# The statuses of a row the learner can still work on, so the only ones that can close.
+_UNFINISHED_STATUSES = (READY, IN_PROGRESS, FAILED)
+
+
+def shows_close_date(entry: dict | None, now: datetime) -> bool:
+    """Whether the item page names the entry's close date: its deadline has passed
+    and it can still be worked on. Read off the date, not the tier, because a past
+    deadline that is not marked overdue has the tier of a coming one."""
+    return (
+        entry is not None
+        and entry["status"] in _UNFINISHED_STATUSES
+        and entry["due_at"] is not None
+        and entry["due_at"] <= now
+        and entry["closes_at"] is not None
+        and not entry["is_closed"]
+    )
+
+
 class DeadlineTier(StrEnum):
     UPCOMING = "UPCOMING"
     TODAY = "TODAY"
@@ -893,7 +911,7 @@ def _deadline_keys(
     closes_at = close_instant(resolved, deadline_policy)
     # Only a row sequential unlock offers can close; a withheld row stays locked
     # past its close instant and carries no closed mark anywhere it is drawn.
-    keys["is_closed"] = status in (READY, IN_PROGRESS, FAILED) and is_closed(
+    keys["is_closed"] = status in _UNFINISHED_STATUSES and is_closed(
         resolved, deadline_policy, status == COMPLETE, now
     )
     # A close instant already behind us is only worth naming on a closed row, so a
@@ -1544,6 +1562,11 @@ def next_deadline_card(
         course_index, course_deadlines, deadline_policy, now
     )
     return missed or upcoming
+
+
+def is_next_deadline(card: CardDeadline, now: datetime) -> bool:
+    """Whether the card's deadline is still to come on a later day."""
+    return card.deadline_tier == DeadlineTier.UPCOMING and card.due_at > now
 
 
 def card_deadline_line(

@@ -54,6 +54,7 @@ from freedom_ls.learner_interface.utils import (
     IN_PROGRESS,
     PAUSED,
     READY,
+    CardDeadline,
     DeadlineTier,
     OutlineMode,
     card_deadline_line,
@@ -71,6 +72,7 @@ from freedom_ls.learner_interface.utils import (
     get_item_part,
     get_resume_index,
     index_for_collection_item,
+    is_next_deadline,
     mark_current_started,
     next_deadline_card,
     next_entry,
@@ -985,6 +987,24 @@ def test_next_deadline_card_prefers_the_missed_deadline_to_the_next_one():
 
 def test_next_deadline_card_is_none_without_an_open_deadline():
     assert next_deadline_card([], _line_deadlines(), _policy(), TIER_NOW) is None
+
+
+@pytest.mark.parametrize(
+    ("due_at", "tier", "expected"),
+    [
+        (TIER_NOW + timedelta(days=1), DeadlineTier.UPCOMING, True),
+        (TIER_NOW + timedelta(hours=3), DeadlineTier.TODAY, False),
+        (TIER_NOW - timedelta(days=1), DeadlineTier.MISSED, False),
+        # A past deadline that is not marked overdue.
+        (TIER_NOW - timedelta(days=1), DeadlineTier.UPCOMING, False),
+    ],
+)
+def test_is_next_deadline_only_for_a_deadline_still_to_come_on_a_later_day(
+    due_at, tier, expected
+):
+    card = CardDeadline("Quiz", due_at, tier)
+
+    assert is_next_deadline(card, TIER_NOW) is expected
 
 
 def test_card_deadline_line_marks_a_past_time_limit_as_missed():

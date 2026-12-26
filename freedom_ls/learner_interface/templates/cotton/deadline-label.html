@@ -11,8 +11,8 @@ Props:
   word       - main text that replaces the tier's own word (e.g. "Access ended").
   today_word - truthy: a TODAY deadline reads "Deadline today" instead of "Deadline".
   closes     - truthy: the label is a close date. Main text "Closes", the lock icon, and the
-               colour of `tier`, the due tier of the deadline it sits under. It is always its own
-               label, a separate element under that deadline's label.
+               colour of `tier`, the due tier of the deadline that closes. It is always its own
+               label, never part of that deadline's label.
   detail     - what the deadline is for (an item or "Course"), normal text.
   layout     - inline:  one line that wraps between its parts:
                         [icon] [main text] [detail] [date and time]

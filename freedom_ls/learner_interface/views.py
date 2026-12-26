@@ -248,6 +248,7 @@ from .utils import (
     get_is_registered,
     get_item_part,
     get_resume_index,
+    is_next_deadline,
     item_rows,
     mark_current_started,
     next_deadline_card,
@@ -258,6 +259,7 @@ from .utils import (
     reached_entry,
     reference_outline,
     reference_topic_url,
+    shows_close_date,
     stamp_card_organisation,
     stamp_course_access_badge,
 )
@@ -2573,6 +2575,8 @@ def _outline_header_context(
             else None
         ),
         "next_deadline_card": next_deadline,
+        "next_deadline_is_ahead": next_deadline is not None
+        and is_next_deadline(next_deadline, course_index.now),
     }
 
 
@@ -2651,6 +2655,7 @@ def _player_chrome_context(
 
     rows = course_index.rows
     paused = outline_mode is OutlineMode.PAUSED
+    entry = current_entry(rows)
 
     return {
         "course_index": rows,
@@ -2664,7 +2669,8 @@ def _player_chrome_context(
             if course_progress is not None
             else None
         ),
-        "current_entry": current_entry(rows),
+        "current_entry": entry,
+        "shows_close_date": shows_close_date(entry, course_index.now),
         **_outline_header_context(course_progress, course_index, outline_mode),
         "current_part": current_part,
         "current_part_index": current_part_index,

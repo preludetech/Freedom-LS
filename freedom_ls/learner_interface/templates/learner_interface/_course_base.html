@@ -111,23 +111,23 @@ overridden in the same template.
                 {% endblock header_extra %}
             </c-slot>
 
-            {% comment %}The item's deadline is an inline <c-deadline-label> above its title, left-aligned at every
-            width, with room above and below so it does not crowd the breadcrumbs or the title. Pages put
+            {% comment %}An item page names no deadline, which the outline panel carries. The exception is
+            an item past its deadline that can still be worked on: its close date sits above its title,
+            left-aligned at every width, with room above so it does not crowd the breadcrumbs. Pages put
             their title in item_page_title so the line can sit above it. A page whose title lives in its
             body (the form pages) renders an empty title here, and the line then stands alone under the
-            breadcrumbs. The h1 keeps its own top margin when there is no line above it.{% endcomment %}
+            breadcrumbs.{% endcomment %}
             {% block page_title %}
                 {% include "learner_interface/partials/locked_item_notice.html" %}
-                {% comment %}deadline_tier is set exactly when the item has a deadline and is not complete.{% endcomment %}
-                {% if current_entry.deadline_tier %}
+                {% if shows_close_date %}
                     {% with child=current_entry %}
-                        <div class="mt-6 space-y-1" data-testid="player-item-deadline">
-                            <c-deadline-label tier="{{ child.deadline_tier }}" today_word="true" layout="inline">{% include "learner_interface/partials/deadline_labels.html#date-text" %}</c-deadline-label>
+                        <div class="mt-6" data-testid="player-item-deadline">
                             {% include "learner_interface/partials/deadline_labels.html#closes-label" with layout="inline" %}
                         </div>
                     {% endwith %}
                 {% endif %}
-                <div class="{% if current_entry.deadline_tier %}[&_h1]:mt-3{% endif %}">{% block item_page_title %}{% include "partials/page_title.html" %}{% endblock item_page_title %}</div>
+                {% comment %}The h1 keeps its own top margin when there is no line above it.{% endcomment %}
+                <div class="{% if shows_close_date %}[&_h1]:mt-3{% endif %}">{% block item_page_title %}{% include "partials/page_title.html" %}{% endblock item_page_title %}</div>
             {% endblock page_title %}
         </c-content-header>
     </div>

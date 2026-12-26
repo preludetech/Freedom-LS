@@ -355,8 +355,9 @@ def test_the_outline_of_a_paused_learner_links_no_row_and_shows_no_deadline(
     _complete_topic(course, user)
     set_due_date(course, course.viewable_items()[1], due_date=datetime.date(2026, 5, 1))
 
-    response = client.get(_urls(course)["view_course_item"])
+    response = client.get(_urls(course)["form_item"])
 
+    assert b'data-testid="player-item-deadline"' not in response.content
     done, todo = response.context["course_index"]
     assert (done["status"], todo["status"]) == (COMPLETE, PAUSED)
     assert done["url"] is None

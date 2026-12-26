@@ -337,6 +337,10 @@ def _browse_course(user: User) -> Course:
         collection_object=course, child_object=topics[5], order=2
     )
     set_due_date(course, topics[5], due_date=date(2000, 1, 1))
+    # Still open long after its due date, so its page names when it closes.
+    CourseDeadlineConfigFactory(
+        course=course, close_items="on", grace_window=timedelta(days=365 * 100)
+    )
     # Items open in order, so finishing the earlier ones unlocks every page.
     for topic in topics[:5]:
         topic_completion(course, user, topic, complete_time=timezone.now())
@@ -352,7 +356,9 @@ def _assert_a_date_only_due_date_reads_as_its_calendar_date(
     try:
         page = abroad.new_page()
         sign_in(page, live_server, user)
-        due = page.get_by_test_id("player-item-deadline").locator("time")
+        due = page.get_by_test_id("outline-deadline").locator(
+            '[data-testid="deadline-label"]:not([data-closes]) time'
+        )
 
         page.goto(url)
         expect(due, "date in another zone").to_have_text("1 Jan 2000")
@@ -621,7 +627,7 @@ def test_learner_browses_a_course(
         page.goto(_item_url(live_server, course, 6))
         title_box = _box(page.locator("#page-title"))
         deadline_box = _box(page.get_by_test_id("player-item-deadline"))
-        # The deadline line sits above the title, left-aligned, at every width.
+        # The close date sits above the title, left-aligned, at every width.
         assert deadline_box["y"] + deadline_box["height"] <= title_box["y"]
         assert abs(deadline_box["x"] - title_box["x"]) < 2
         assert_no_horizontal_overflow(page)
