@@ -8,10 +8,10 @@ import lxml.html
 import pytest
 
 from django.test import Client
-from django.test.utils import override_settings
 from django.urls import reverse
 
 from freedom_ls.base.analytics_events import ANALYTICS_EVENTS_SESSION_KEY
+from freedom_ls.base.tests.analytics_fixtures import emitted_events
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.tests.shell_page import assert_renders_one_shell
 
@@ -56,19 +56,20 @@ def test_a_standalone_educator_page_renders_one_shell(
 
 @pytest.mark.django_db
 def test_the_analytics_events_script_sits_after_main_and_not_inside_it(
-    role_holder_client: RoleHolderClient, organisation: Organisation
+    role_holder_client: RoleHolderClient,
+    organisation: Organisation,
+    stand_in_analytics: None,
 ) -> None:
     client = role_holder_client(organisation)
     session = client.session
     session[ANALYTICS_EVENTS_SESSION_KEY] = [{"name": "shell_probe", "params": {}}]
     session.save()
 
-    with override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST"):
-        response = client.get(_panel_page_url(organisation))
+    response = client.get(_panel_page_url(organisation))
 
     html = response.content.decode()
     page = lxml.html.fromstring(html)
     (main,) = page.cssselect("main")
-    assert "shell_probe" not in lxml.html.tostring(main).decode()
-    assert html.count("shell_probe") == 1
+    assert emitted_events(lxml.html.tostring(main).decode()) == []
+    assert emitted_events(html) == [{"name": "shell_probe", "params": {}}]
     assert html.index("shell_probe") > html.index("</main>")

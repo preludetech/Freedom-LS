@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from django.conf import settings
 from django.core.checks import run_checks
 from django.test import override_settings
 
+from freedom_ls.base.analytics_events import use_platform_apps
 from freedom_ls.base.checks import (
     check_analytics_events_context_processor,
     check_htmx_messages_middleware,
@@ -75,10 +75,9 @@ def _templates_with(context_processors: list[str]) -> list[dict[str, object]]:
 
 
 def test_platform_app_without_analytics_events_processor_returns_one_e004() -> None:
-    with override_settings(
-        TEMPLATES=_templates_with(
-            ["freedom_ls.google_tag.context_processors.google_tag_config"]
-        )
+    with (
+        use_platform_apps(["freedom_ls.base"]),
+        override_settings(TEMPLATES=_templates_with([])),
     ):
         errors = check_analytics_events_context_processor(None)
 
@@ -86,10 +85,13 @@ def test_platform_app_without_analytics_events_processor_returns_one_e004() -> N
 
 
 def test_platform_app_with_analytics_events_processor_returns_no_errors() -> None:
-    with override_settings(
-        TEMPLATES=_templates_with(
-            ["freedom_ls.base.context_processors.analytics_events"]
-        )
+    with (
+        use_platform_apps(["freedom_ls.base"]),
+        override_settings(
+            TEMPLATES=_templates_with(
+                ["freedom_ls.base.context_processors.analytics_events"]
+            )
+        ),
     ):
         errors = check_analytics_events_context_processor(None)
 
@@ -97,17 +99,10 @@ def test_platform_app_with_analytics_events_processor_returns_no_errors() -> Non
 
 
 def test_no_platform_app_installed_returns_no_errors() -> None:
-    installed = [
-        app
-        for app in settings.INSTALLED_APPS
-        if app
-        not in (
-            "freedom_ls.google_tag",
-            "freedom_ls.meta_pixel",
-            "freedom_ls.tiktok_pixel",
-        )
-    ]
-    with override_settings(INSTALLED_APPS=installed, TEMPLATES=_templates_with([])):
+    with (
+        use_platform_apps(["not_installed"]),
+        override_settings(TEMPLATES=_templates_with([])),
+    ):
         errors = check_analytics_events_context_processor(None)
 
     assert errors == []

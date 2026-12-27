@@ -5,6 +5,8 @@ of its own for a place from its `AppConfig.ready()`, so the shell names none of
 the apps above this one. `{% page_parts "<place>" %}` renders them.
 """
 
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from django.apps import apps
@@ -23,6 +25,24 @@ def register_page_part(place: str, template_name: str, order: int, *, app: str) 
     """Render `template_name` at `place`, after the parts with a lower `order`,
     wherever `app` (an `AppConfig.name`) is installed."""
     _parts.setdefault(place, {})[template_name] = _Part(order, app)
+
+
+@contextmanager
+def use_page_parts(place: str, parts: Sequence[tuple[str, str]]) -> Iterator[None]:
+    """Swap the parts of `place` for `(template_name, app)` pairs, rendered in the
+    order given, and restore them afterwards. Other places keep theirs."""
+    previous = _parts.get(place)
+    _parts[place] = {
+        template_name: _Part(order, app)
+        for order, (template_name, app) in enumerate(parts)
+    }
+    try:
+        yield
+    finally:
+        if previous is None:
+            del _parts[place]
+        else:
+            _parts[place] = previous
 
 
 def parts_for(place: str) -> list[str]:

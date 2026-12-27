@@ -25,6 +25,7 @@ from django.utils import timezone
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.base.date_display import display_date
+from freedom_ls.base.tests.analytics_fixtures import emitted_events
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -444,7 +445,7 @@ def test_form_fill_page_out_of_range_page_returns_404(
 
 
 # ---------------------------------------------------------------------------
-# GA4 course_started event
+# course_started analytics event
 #
 # view_course_item both stamps started_at and renders the page in the same
 # response, so the event shows up in that response's own HTML rather than
@@ -453,9 +454,8 @@ def test_form_fill_page_out_of_range_page_returns_404(
 
 
 @pytest.mark.django_db
-@override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
 def test_first_visit_to_a_course_emits_the_course_started_event(
-    course_with_nested_structure, authenticated_client
+    course_with_nested_structure, authenticated_client, stand_in_analytics
 ):
     course = course_with_nested_structure["course"]
     url = reverse(
@@ -465,17 +465,22 @@ def test_first_visit_to_a_course_emits_the_course_started_event(
 
     response = authenticated_client.get(url)
 
-    assert (
-        """gtag('event', 'course_started', {"course_slug": "test-course", """
-        f'"course_id": "{course.id}", "access_type": "free", '
-        '"registration_source": "individual"})'
-    ) in response.content.decode()
+    assert emitted_events(response.content.decode()) == [
+        {
+            "name": "course_started",
+            "params": {
+                "course_slug": "test-course",
+                "course_id": str(course.id),
+                "access_type": "free",
+                "registration_source": "individual",
+            },
+        }
+    ]
 
 
 @pytest.mark.django_db
-@override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
 def test_revisiting_the_course_does_not_emit_the_event_again(
-    course_with_nested_structure, authenticated_client
+    course_with_nested_structure, authenticated_client, stand_in_analytics
 ):
     first_url = reverse(
         "learner_interface:view_course_item",
@@ -487,23 +492,24 @@ def test_revisiting_the_course_does_not_emit_the_event_again(
     )
     authenticated_client.get(first_url)
 
-    response = authenticated_client.get(second_url)
+    response = authenticated_client.get(second_url, follow=True)
 
-    assert "gtag('event'" not in response.content.decode()
+    assert emitted_events(response.content.decode()) == []
 
 
 # ---------------------------------------------------------------------------
-# Course completion on the finish page: webhook and GA4 course_completed
+# Course completion on the finish page: webhook and course_completed event
 #
 # course_finish both records the completion and renders in the same response,
-# so the GA4 event shows up in that response's own HTML rather than surviving
+# so the analytics event shows up in that response's own HTML rather than surviving
 # in the session for a later page -- unlike a call site that redirects.
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.django_db
-@override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-def test_completing_a_course_for_the_first_time_announces_it(mock_site_context, client):
+def test_completing_a_course_for_the_first_time_announces_it(
+    mock_site_context, client, stand_in_analytics
+):
     """Finishing fires course.completed and emits the course_completed event.
 
     A consumer has to know which of a learner's records completed.
@@ -527,16 +533,23 @@ def test_completing_a_course_for_the_first_time_announces_it(mock_site_context, 
     assert "completed_time" in payload
     assert payload["organisation_id"] == str(record.learner.organisation_id)
     assert payload["course_progress_id"] == str(record.id)
-    assert (
-        """gtag('event', 'course_completed', {"course_slug": "ga-complete-course", """
-        f'"course_id": "{course.id}", "access_type": "free", '
-        '"registration_source": "individual"})'
-    ) in response.content.decode()
+    assert emitted_events(response.content.decode()) == [
+        {
+            "name": "course_completed",
+            "params": {
+                "course_slug": "ga-complete-course",
+                "course_id": str(course.id),
+                "access_type": "free",
+                "registration_source": "individual",
+            },
+        }
+    ]
 
 
 @pytest.mark.django_db
-@override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-def test_revisiting_the_finish_page_announces_no_completion(mock_site_context, client):
+def test_revisiting_the_finish_page_announces_no_completion(
+    mock_site_context, client, stand_in_analytics
+):
     """If the course is already completed, no webhook or analytics event is fired."""
     user = UserFactory(password="testpass")
     course = CourseFactory(slug="test-course-2")
@@ -548,13 +561,12 @@ def test_revisiting_the_finish_page_announces_no_completion(mock_site_context, c
         response = _finish(client, user, course)
 
     mock_fire.assert_not_called()
-    assert "gtag('event'" not in response.content.decode()
+    assert emitted_events(response.content.decode()) == []
 
 
 @pytest.mark.django_db
-@override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
 def test_an_unread_topic_withholds_the_completion_and_is_named_with_a_link(
-    mock_site_context, client
+    mock_site_context, client, stand_in_analytics
 ):
     """Completion counts every item, not only the quizzes.
 
@@ -574,7 +586,7 @@ def test_an_unread_topic_withholds_the_completion_and_is_named_with_a_link(
         content = _finish(client, user, course).content.decode()
 
     mock_fire.assert_not_called()
-    assert "gtag('event'" not in content
+    assert emitted_events(content) == []
     progress.refresh_from_db()
     assert progress.completed_time is None
     assert 'data-testid="course-finish-complete"' not in content
@@ -590,9 +602,8 @@ def test_an_unread_topic_withholds_the_completion_and_is_named_with_a_link(
 
 
 @pytest.mark.django_db
-@override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
 def test_a_cohort_learner_completing_reports_the_cohort_source(
-    mock_site_context, client
+    mock_site_context, client, stand_in_analytics
 ):
     user = UserFactory(password="testpass")
     course = CourseFactory(slug="ga-cohort-course")
@@ -603,11 +614,47 @@ def test_a_cohort_learner_completing_reports_the_cohort_source(
 
     response = _finish(client, user, course)
 
-    assert '"registration_source": "cohort"})' in response.content.decode()
+    assert emitted_events(response.content.decode()) == [
+        {
+            "name": "course_completed",
+            "params": {
+                "course_slug": "ga-cohort-course",
+                "course_id": str(course.id),
+                "access_type": "free",
+                "registration_source": "cohort",
+            },
+        }
+    ]
+
+
+@pytest.mark.django_db
+def test_a_boosted_request_keeps_the_emitted_event_inside_interface_main(
+    course_with_nested_structure, authenticated_client, stand_in_analytics
+):
+    """A boosted course-player navigation keeps only #interface-main, so an event
+    rendered outside it is lost."""
+    url = reverse(
+        "learner_interface:view_course_item",
+        kwargs={"course_slug": "test-course", "index": 1},
+    )
+    authenticated_client.get(url)
+    session = authenticated_client.session
+    session["google_analytics_events"] = [
+        {"name": "sign_up", "params": {"method": "email"}}
+    ]
+    session.save()
+
+    response = authenticated_client.get(url, HTTP_HX_REQUEST="true")
+
+    page = lxml.html.fromstring(response.content.decode())
+    (main,) = page.cssselect("#interface-main")
+    assert emitted_events(lxml.html.tostring(main, encoding="unicode")) == [
+        {"name": "sign_up", "params": {"method": "email"}}
+    ]
 
 
 # ---------------------------------------------------------------------------
-# GA4 course_registered event from initiate_course_access
+# course_registered analytics event from initiate_course_access
 # ---------------------------------------------------------------------------
 
 
@@ -5242,8 +5289,9 @@ class TestPartialStep:
             ]
             assert json.loads(nav.get("hx-headers")) == {PLAYER_STATE_HEADER: state}
 
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
-    def test_analytics_events_still_render_inside_the_main_column(self, step_course):
+    def test_analytics_events_still_render_inside_the_main_column(
+        self, step_course, stand_in_analytics
+    ):
         course, user, client = step_course
         _complete_all(course, user)
         _ensure_player_course_progress(user, course)
@@ -5254,7 +5302,17 @@ class TestPartialStep:
 
         assert not page.cssselect("#course-toc-region")
         [main] = page.cssselect("#interface-main")
-        assert "course_started" in lxml.html.tostring(main, encoding="unicode")
+        assert emitted_events(lxml.html.tostring(main, encoding="unicode")) == [
+            {
+                "name": "course_started",
+                "params": {
+                    "course_slug": course.slug,
+                    "course_id": str(course.id),
+                    "access_type": "free",
+                    "registration_source": "individual",
+                },
+            }
+        ]
 
     def test_a_partial_step_counts_as_a_navigation(self, step_course):
         course, user, _client = step_course

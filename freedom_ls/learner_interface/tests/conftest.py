@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from freedom_ls.base.tests.analytics_fixtures import stand_in_analytics
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Course
 from freedom_ls.learner_progress.tests.quiz_fixtures import (

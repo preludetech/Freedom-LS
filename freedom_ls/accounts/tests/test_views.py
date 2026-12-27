@@ -53,6 +53,7 @@ from freedom_ls.accounts.tests._completion_view_fixtures import STORED_PHONE_NUM
 from freedom_ls.accounts.tests.password_validators import EMAIL_SIMILARITY_VALIDATORS
 from freedom_ls.accounts.tests.profile_picture_samples import jpeg_bytes
 from freedom_ls.accounts.views import FLSConfirmEmailView, email_confirm_state
+from freedom_ls.base.tests.analytics_fixtures import emitted_events
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.shell_page import assert_renders_one_shell, is_after
 
@@ -627,17 +628,14 @@ def _assert_toast_body(html: str, region_id: str, expected_text: str) -> None:
 
 @pytest.mark.django_db
 def test_signing_up_shows_the_confirmation_toast_and_emits_the_sign_up_event(
-    mock_site_context: object,
+    mock_site_context: object, stand_in_analytics: None
 ) -> None:
     """`save_user` runs before allauth touches the session, and mandatory email
     verification defers login, so the event recorded during signup must survive
     allauth's own redirect chain to the page the new user lands on. Guards
     against a later allauth upgrade changing that chain.
     """
-    with (
-        override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST"),
-        patch("freedom_ls.webhooks.events.attempt_delivery"),
-    ):
+    with patch("freedom_ls.webhooks.events.attempt_delivery"):
         response = Client().post(
             reverse("account_signup"),
             {
@@ -655,7 +653,7 @@ def test_signing_up_shows_the_confirmation_toast_and_emits_the_sign_up_event(
 
     assert response.status_code == 200
     _assert_toast_body(html, "toast-region-polite", "msg-signup@example.com")
-    assert html.count("'sign_up'") == 1
+    assert emitted_events(html) == [{"name": "sign_up", "params": {"method": "email"}}]
 
 
 @pytest.mark.django_db

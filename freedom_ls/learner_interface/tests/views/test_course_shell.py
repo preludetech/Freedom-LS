@@ -13,6 +13,7 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.base.tests.analytics_fixtures import emitted_events
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Course
 from freedom_ls.deadlines.factories import CourseDeadlineConfigFactory
@@ -103,12 +104,11 @@ def test_a_page_with_no_outline_is_mobile_only_and_has_no_toggle(
 
 @pytest.mark.django_db
 def test_a_recorded_event_renders_once_inside_interface_main_on_an_htmx_request(
-    course_and_learner: tuple[Course, User], settings: object
+    course_and_learner: tuple[Course, User], stand_in_analytics: None
 ) -> None:
     course, user = course_and_learner
     client = Client()
     client.force_login(user)
-    settings.GOOGLE_ANALYTICS_MEASUREMENT_ID = "G-TEST"
     session = client.session
     session["google_analytics_events"] = [_PENDING_COURSE_COMPLETED]
     session.save()
@@ -120,11 +120,10 @@ def test_a_recorded_event_renders_once_inside_interface_main_on_an_htmx_request(
         HTTP_HX_TARGET="interface-main",
     )
 
-    page = lxml.html.fromstring(response.content.decode())
-    inside = [
-        script
-        for script in page.cssselect("#interface-main script")
-        if "course_completed" in (script.text or "")
-    ]
-    assert len(inside) == 1
-    assert response.content.decode().count("course_completed") == 1
+    html = response.content.decode()
+    (main,) = lxml.html.fromstring(html).cssselect("#interface-main")
+    main_html = lxml.html.tostring(main, encoding="unicode")
+    # The visit starts the course, so its own event is emitted beside the pending one.
+    for emitted in (emitted_events(main_html), emitted_events(html)):
+        completed = [event for event in emitted if event["name"] == "course_completed"]
+        assert completed == [_PENDING_COURSE_COMPLETED]

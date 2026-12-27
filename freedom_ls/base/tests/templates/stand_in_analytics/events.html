@@ -1,0 +1,4 @@
+{% load fls_base_filters %}
+{% for event in analytics_events %}
+    <script type="application/json" data-analytics-event="{{ event.name }}">{{ event.params|inline_script_json }}</script>
+{% endfor %}

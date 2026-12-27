@@ -11,12 +11,13 @@ import time_machine
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
 
 from django.db import DatabaseError
-from django.test import Client, override_settings
+from django.test import Client
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.tests._auth_page_helpers import _next_param
+from freedom_ls.base.tests.analytics_fixtures import emitted_events
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseVisibility
 from freedom_ls.course_interest.factories import CourseInterestFactory
@@ -40,9 +41,8 @@ def _remove_interest_url(course_slug: str) -> str:
 
 @pytest.mark.django_db
 class TestExpressInterestCreatesRow:
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
     def test_a_first_click_records_the_interest_and_swaps_in_the_interested_state(
-        self, client, mock_site_context
+        self, client, mock_site_context, stand_in_analytics
     ):
         """The partial carries the analytics script, so the event fires at the
         swap and does not wait in the session for the next full page."""
@@ -68,14 +68,21 @@ class TestExpressInterestCreatesRow:
         assert conversion.target == interest
         assert conversion.occurred_at == interest.created_at
         assert conversion.target_label == course.title
-        assert "course_access_requested" in content
-        assert str(course.id) in content
-        assert '"request_kind": "interest"' in content
+        assert emitted_events(content) == [
+            {
+                "name": "course_access_requested",
+                "params": {
+                    "course_slug": course.slug,
+                    "course_id": str(course.id),
+                    "access_type": "free",
+                    "request_kind": "interest",
+                },
+            }
+        ]
         assert "google_analytics_events" not in client.session
 
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
     def test_a_click_on_an_existing_interest_sends_nothing(
-        self, client, mock_site_context
+        self, client, mock_site_context, stand_in_analytics
     ):
         user = UserFactory()
         course = CourseFactory(visibility=CourseVisibility.COMING_SOON)
@@ -86,7 +93,7 @@ class TestExpressInterestCreatesRow:
             _express_interest_url(course.slug), HTTP_HX_REQUEST="true"
         )
 
-        assert "course_access_requested" not in response.content.decode()
+        assert emitted_events(response.content.decode()) == []
         assert not Conversion._base_manager.exists()
 
     def test_second_post_is_no_op(self, client, mock_site_context):
@@ -177,9 +184,8 @@ class TestExpressInterestOnHiddenCourse:
 
 @pytest.mark.django_db
 class TestRemoveInterest:
-    @override_settings(GOOGLE_ANALYTICS_MEASUREMENT_ID="G-TEST")
     def test_remove_interest_deletes_the_row_and_renders_not_interested(
-        self, client, mock_site_context
+        self, client, mock_site_context, stand_in_analytics
     ):
         user = UserFactory()
         course = CourseFactory(visibility=CourseVisibility.COMING_SOON)
@@ -195,7 +201,7 @@ class TestRemoveInterest:
         assert _express_interest_url(course.slug) in content
         assert _remove_interest_url(course.slug) not in content
         assert not CourseInterest.objects.filter(user=user, course=course).exists()
-        assert "course_access_requested" not in content
+        assert emitted_events(content) == []
 
     def test_remove_interest_no_op_when_absent(self, client, mock_site_context):
         user = UserFactory()

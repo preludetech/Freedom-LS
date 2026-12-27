@@ -1,15 +1,24 @@
 from __future__ import annotations
 
-import pytest
+import copy
 
-from django.test import Client, RequestFactory, override_settings
-from django.urls import reverse
+import pytest
+from pytest_django.fixtures import SettingsWrapper
+
+from django.contrib.sites.models import Site
+from django.test import RequestFactory, override_settings
 from django.utils.html import escapejs
 
-from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
-from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
+from freedom_ls.base.page_parts import use_page_parts
+from freedom_ls.base.tests.analytics_fixtures import (
+    STAND_IN_EVENTS_PART,
+    emitted_events,
+)
+from freedom_ls.base.tests.stand_in_renders import (
+    render_course_layout_page,
+    render_page,
+    request_with_session,
+)
 from freedom_ls.meta_pixel.context_processors import meta_pixel_config
 
 _VISITOR_COUNTRY_SETTINGS = {
@@ -42,101 +51,74 @@ class TestMetaPixelConfig:
 class TestMetaPixelSnippetRendering:
     @override_settings(**_VISITOR_COUNTRY_SETTINGS)
     def test_loader_renders_with_autoconfig_set_before_init_for_a_south_african_visitor(
-        self, client: Client, mock_site_context: object
+        self, current_site: Site
     ) -> None:
-        response = client.get("/", HTTP_X_VISITOR_COUNTRY="ZA")
+        content = render_page(request_with_session(headers={"X-Visitor-Country": "ZA"}))
 
-        content = response.content.decode()
         assert "connect.facebook.net/en_US/fbevents.js" in content
         assert f"fbq('init', '{escapejs('123')}');" in content
         assert content.index("fbq('set', 'autoConfig'") < content.index("fbq('init'")
 
     @override_settings(**_VISITOR_COUNTRY_SETTINGS)
-    def test_nothing_renders_for_a_german_visitor(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        response = client.get("/", HTTP_X_VISITOR_COUNTRY="DE")
+    def test_nothing_renders_for_a_german_visitor(self, current_site: Site) -> None:
+        content = render_page(request_with_session(headers={"X-Visitor-Country": "DE"}))
 
-        assert "connect.facebook.net" not in response.content.decode()
+        assert "connect.facebook.net" not in content
 
     @override_settings(META_PIXEL_ID=None, VISITOR_COUNTRY_HEADER="X-Visitor-Country")
-    def test_nothing_renders_with_the_id_unset(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        response = client.get("/", HTTP_X_VISITOR_COUNTRY="ZA")
+    def test_nothing_renders_with_the_id_unset(self, current_site: Site) -> None:
+        content = render_page(request_with_session(headers={"X-Visitor-Country": "ZA"}))
 
-        assert "connect.facebook.net" not in response.content.decode()
-
-
-@pytest.fixture
-def course_player_url_and_learner(mock_site_context: object) -> tuple[str, User]:
-    """A course-player URL (rendered by the course layout) and its registered learner."""
-    course = CourseFactory(slug="meta-events-course")
-    topic = TopicFactory(slug="meta-events-topic")
-    course.items.create(child=topic, order=0)
-    user: User = UserFactory()
-    LearnerCourseRegistrationFactory(learner__user=user, course=course)
-    url = reverse(
-        "learner_interface:view_course_item",
-        kwargs={"course_slug": "meta-events-course", "index": 1},
-    )
-    return url, user
-
-
-def _queue_events(client: Client, events: list[dict[str, object]]) -> None:
-    session = client.session
-    session["google_analytics_events"] = events
-    session.save()
+        assert "connect.facebook.net" not in content
 
 
 @pytest.mark.django_db
 class TestMetaPixelEventsPartial:
     @override_settings(**_VISITOR_COUNTRY_SETTINGS)
-    def test_a_mapped_event_renders_its_meta_call(
-        self, client: Client, mock_site_context: object
-    ) -> None:
-        _queue_events(
-            client,
-            [{"name": "course_registered", "params": {"course_slug": "algebra"}}],
+    def test_a_mapped_event_renders_its_meta_call(self, current_site: Site) -> None:
+        request = request_with_session(
+            events=[
+                {"name": "course_registered", "params": {"course_slug": "algebra"}}
+            ],
+            headers={"X-Visitor-Country": "ZA"},
         )
 
-        response = client.get("/", HTTP_X_VISITOR_COUNTRY="ZA")
+        content = render_page(request)
 
         assert (
             """fbq('track', 'CompleteRegistration', {"course_slug": "algebra"}); """
             "document.currentScript.remove();"
-        ) in response.content.decode()
+        ) in content
 
     @override_settings(**_VISITOR_COUNTRY_SETTINGS)
     def test_an_interest_registration_renders_no_meta_call(
-        self, client: Client, mock_site_context: object
+        self, current_site: Site
     ) -> None:
-        _queue_events(
-            client,
-            [
+        request = request_with_session(
+            events=[
                 {
                     "name": "course_access_requested",
                     "params": {"request_kind": "interest"},
                 }
             ],
+            headers={"X-Visitor-Country": "ZA"},
         )
 
-        response = client.get("/", HTTP_X_VISITOR_COUNTRY="ZA")
+        content = render_page(request)
 
-        assert "SubmitApplication" not in response.content.decode()
+        assert "SubmitApplication" not in content
 
     @override_settings(**_VISITOR_COUNTRY_SETTINGS)
     def test_a_parameter_value_that_would_close_the_script_element_is_escaped(
-        self, client: Client, mock_site_context: object
+        self, current_site: Site
     ) -> None:
-        _queue_events(
-            client,
-            [{"name": "generate_lead", "params": {"lead_form": "</script><b>"}}],
+        request = request_with_session(
+            events=[{"name": "generate_lead", "params": {"lead_form": "</script><b>"}}],
+            headers={"X-Visitor-Country": "ZA"},
         )
 
-        response = client.get("/", HTTP_X_VISITOR_COUNTRY="ZA")
+        content = render_page(request)
 
-        content = response.content.decode()
         assert (
             """fbq('track', 'Lead', {"lead_form": """
             '"\\u003C/script\\u003E\\u003Cb\\u003E"});'
@@ -144,14 +126,57 @@ class TestMetaPixelEventsPartial:
 
     @override_settings(**_VISITOR_COUNTRY_SETTINGS)
     def test_the_event_renders_once_on_a_course_layout_page(
-        self,
-        client: Client,
-        course_player_url_and_learner: tuple[str, User],
+        self, current_site: Site
     ) -> None:
-        url, user = course_player_url_and_learner
-        client.force_login(user)
-        _queue_events(client, [{"name": "sign_up", "params": {"method": "email"}}])
+        request = request_with_session(
+            events=[{"name": "sign_up", "params": {"method": "email"}}],
+            headers={"X-Visitor-Country": "ZA"},
+        )
 
-        response = client.get(url, HTTP_X_VISITOR_COUNTRY="ZA")
+        content = render_course_layout_page(request)
 
-        assert response.content.decode().count("fbq('trackCustom', 'SignUp'") == 1
+        assert content.count("fbq('trackCustom', 'SignUp'") == 1
+
+
+@pytest.mark.django_db
+class TestPagesWithoutMetaPixelInstalled:
+    @override_settings(**_VISITOR_COUNTRY_SETTINGS)
+    def test_the_other_platforms_still_emit(
+        self,
+        settings: SettingsWrapper,
+        current_site: Site,
+        stand_in_analytics: None,
+    ) -> None:
+        settings.INSTALLED_APPS = [
+            app for app in settings.INSTALLED_APPS if app != "freedom_ls.meta_pixel"
+        ]
+        templates = copy.deepcopy(settings.TEMPLATES)
+        templates[0]["OPTIONS"]["context_processors"] = [
+            processor
+            for processor in templates[0]["OPTIONS"]["context_processors"]
+            if processor != "freedom_ls.meta_pixel.context_processors.meta_pixel_config"
+        ]
+        settings.TEMPLATES = templates
+        own_events = (
+            "meta_pixel/partials/shell_analytics_events.html",
+            "freedom_ls.meta_pixel",
+        )
+        own_head = (
+            "meta_pixel/partials/shell_head_pixels.html",
+            "freedom_ls.meta_pixel",
+        )
+        request = request_with_session(
+            events=[{"name": "sign_up", "params": {"method": "email"}}],
+            headers={"X-Visitor-Country": "ZA"},
+        )
+
+        with (
+            use_page_parts("analytics_events", [own_events, STAND_IN_EVENTS_PART]),
+            use_page_parts("head_pixels", [own_head]),
+        ):
+            content = render_page(request)
+
+        assert "fbq(" not in content
+        assert emitted_events(content) == [
+            {"name": "sign_up", "params": {"method": "email"}}
+        ]

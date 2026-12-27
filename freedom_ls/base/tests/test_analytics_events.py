@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 
 import pytest
 
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import HttpRequest, HttpResponse
-from django.test import RequestFactory, modify_settings, override_settings
+from django.test import RequestFactory, override_settings
 from django.urls import ResolverMatch, resolve
 
 from freedom_ls.base.analytics_events import (
@@ -15,12 +16,21 @@ from freedom_ls.base.analytics_events import (
     PixelCall,
     ad_pixels_allowed,
     pixel_call,
+    platform_app_installed,
     pop_analytics_events,
     record_analytics_event,
     record_sign_up,
     register_pixel_free_namespace,
+    use_platform_apps,
     visitor_country,
 )
+
+
+@pytest.fixture(autouse=True)
+def _a_platform_app() -> Iterator[None]:
+    """Count `base` as a platform app, so that recording stores the event."""
+    with use_platform_apps(["freedom_ls.base"]):
+        yield
 
 
 def _request_with_session() -> HttpRequest:
@@ -173,33 +183,39 @@ class TestRecordSignUp:
 
 
 class TestRecordingWithNoPlatformAppInstalled:
-    @modify_settings(
-        INSTALLED_APPS={
-            "remove": [
-                "freedom_ls.google_tag",
-                "freedom_ls.meta_pixel",
-                "freedom_ls.tiktok_pixel",
-            ]
-        }
-    )
     def test_records_nothing_when_no_context_processor_could_pop_it(self) -> None:
         request = _request_with_session()
 
-        record_analytics_event(request, AnalyticsEvent.SIGN_UP)
+        with use_platform_apps(["not_installed"]):
+            record_analytics_event(request, AnalyticsEvent.SIGN_UP)
 
         assert "google_analytics_events" not in request.session
 
 
-class TestRecordingWithOnlyMetaPixelInstalled:
-    @modify_settings(INSTALLED_APPS={"remove": ["freedom_ls.google_tag"]})
-    def test_records_when_only_meta_pixel_can_pop_it(self) -> None:
+class TestRecordingWithOnePlatformAppInstalled:
+    def test_records_when_only_one_registered_app_is_installed(self) -> None:
         request = _request_with_session()
 
-        record_sign_up(request)
+        with use_platform_apps(["not_installed", "freedom_ls.base"]):
+            record_sign_up(request)
 
         assert request.session["google_analytics_events"] == [
             {"name": "sign_up", "params": {"method": "email"}}
         ]
+
+
+class TestUsePlatformApps:
+    def test_the_registered_apps_return_after_the_block(self) -> None:
+        with use_platform_apps(["not_installed"]):
+            assert not platform_app_installed()
+
+        assert platform_app_installed()
+
+    def test_the_registered_apps_return_when_the_block_raises(self) -> None:
+        with pytest.raises(RuntimeError), use_platform_apps(["not_installed"]):
+            raise RuntimeError
+
+        assert platform_app_installed()
 
 
 class TestVisitorCountry:

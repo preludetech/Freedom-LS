@@ -15,7 +15,8 @@ form, with `lead_form` naming the form. Never pass anything a visitor typed.
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from enum import StrEnum
 from typing import NamedTuple, TypedDict, cast
 
@@ -85,6 +86,19 @@ def _is_valid_name(name: str) -> bool:
 def register_platform_app(app: str) -> None:
     """Count `app` (an `AppConfig.name`) as one that emits the recorded events."""
     _platform_apps.add(app)
+
+
+@contextmanager
+def use_platform_apps(app_names: Iterable[str]) -> Iterator[None]:
+    """Swap the registered platform apps for `app_names`, and restore them
+    afterwards."""
+    global _platform_apps
+    previous = _platform_apps
+    _platform_apps = set(app_names)
+    try:
+        yield
+    finally:
+        _platform_apps = previous
 
 
 def platform_app_installed() -> bool:
