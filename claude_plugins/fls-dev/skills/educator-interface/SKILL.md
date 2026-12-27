@@ -271,16 +271,16 @@ The course page has two tabs. Overview holds Course details, Cohort registration
 registrations. Content holds Course content, then Reference.
 
 The educator course page lists the course outline as the panel framework's ordered-list data
-table, with a "Preview" button on every row. Every group starts collapsed, and its rows load when
+table, with a "Preview" button on every row that has a preview. Every group starts collapsed, and its rows load when
 it is opened (`CourseOutlineTable` in `panels/course/content_preview.py`).
 
 - In "Course content", the course details are the table's first row, with the same small
   "Preview" button as every other row, never a button in the panel header.
 - A course part, and a form with more than one page, is a group row with its children under it.
   A form with one page is one row, not a group.
-- A content preview's type chip reads "Topic", "Form", "Form page" or "Course details". The
-  previewed content sits in the learner's reading column (`max-w-reading mx-auto`), as the
-  learner page shows it, never the dialog's full width.
+- A content preview's type chip reads "Topic", "Form", "Form page", "Quiz", "Quiz page" or
+  "Course details". The previewed content sits in the learner's reading column
+  (`max-w-reading mx-auto`), as the learner page shows it, never the dialog's full width.
 - A multi-page form previews one page at a time, each from its own outline row ("Page 2 of 3:
   Tell us more", with its "Shown only if…" line); the form's own row previews the learner's start
   page: title, intro and the question and page counts, with no button.
@@ -289,12 +289,13 @@ it is opened (`CourseOutlineTable` in `panels/course/content_preview.py`).
   (`preview_sequence` in `panels/course/content_preview.py`): Course content runs from Course
   details to the last item or page, Reference stays within itself.
 - A quiz's own preview row shows a facts block (`_quiz_facts`).
-- For a viewer without the question bank viewer role, a quiz row's Preview becomes a disabled
-  button labelled "Needs permission", with no text beside it. This is the one exception to the
-  panel framework's "a row the viewer cannot act on leaves its buttons cell empty"
-  (`partials/course_outline_actions.html`).
-- An outline card reads "<number> <icon> <title>", then "Type: <kind>", then its button in the
-  item footer (`partials/course_outline_card.html`).
+- For a viewer without the question bank viewer role, a quiz's own row shows the muted "Quiz
+  questions hidden" in place of Preview, and its page rows show nothing but a comment count. One
+  line under the table names the role (`CourseContentPanel.withheld_quiz_note`). The text on the
+  quiz's row is the one exception to the panel framework's "a row the viewer cannot act on leaves
+  its buttons cell empty" (`partials/course_outline_actions.html`).
+- An outline card reads "<number> <icon> <title>", then "Type: <kind>", then its button or
+  withheld text in the item footer (`partials/course_outline_card.html`).
 - Every outline table on the course page shares one column layout: the `#`, Type and Actions
   columns have fixed widths and Title takes the rest, so stacked outline panels line their
   numbers, types and Preview buttons up in one column each.
@@ -304,9 +305,9 @@ it is opened (`CourseOutlineTable` in `panels/course/content_preview.py`).
   "No reference material in this course yet." and no count. It shows the same withheld note and
   opens the same preview as "Course content".
 - An outline row's own open comments show as the `comment` icon with a count badge
-  (`partials/course_outline_comment_badge.html`) straight after its Preview button, in the table's
-  last column and in the card's footer. It is a button that opens the same preview, with "2 open
-  comments" as help text. A row with no count to show has no icon.
+  (`partials/course_outline_comment_badge.html`) straight after its Preview button or withheld
+  text, in the table's last column and in the card's footer. It is a button that opens the same
+  preview, with "2 open comments" as help text. A row with no count to show has no icon.
 - A closed group row with open comments on rows inside it shows their total, its own included, in
   place of its own count. That badge opens the row and never a preview: a part has none, and a
   form's shows only the form's own comments (`partials/course_outline_comment_total.html`).
@@ -413,8 +414,9 @@ What QA checks in a screenshot of an educator page, on top of the panel framewor
   shows its own footer count, or "No reference material in this course yet." when empty.
 - Stacked outline tables line up: the `#`, Type and Preview columns start at the same x in every
   outline panel on the course page; at 768 and on a phone every outline shows as cards.
-- A withheld quiz row shows a disabled "Needs permission" button and no sentence beside it; an
-  outline card shows "Type: <kind>" with its button 12px below.
+- A withheld quiz's own row shows the muted "Quiz questions hidden" and no button, its page rows
+  nothing but a comment count, and one line under the table names the role; an outline card shows
+  "Type: <kind>" with its button or withheld text 12px below.
 - A course another organisation owns shows its owner: "(<organisation>)" after the title in a
   picker, filter or dialog title, a muted "Shared by <organisation>" line in a table cell; the
   viewing organisation's own courses show the title alone, and no label wraps out of its control.
