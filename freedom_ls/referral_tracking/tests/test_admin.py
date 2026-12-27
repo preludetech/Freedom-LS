@@ -7,8 +7,6 @@ first two.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-
 import pytest
 
 from django.contrib import admin, messages
@@ -39,7 +37,6 @@ from freedom_ls.referral_tracking.models import (
     ReferralCode,
     SignupAttribution,
 )
-from freedom_ls.site_aware_models.audited_admin import use_admin_recorder
 from freedom_ls.site_aware_models.tests.stub_recorder import Recorded, StubRecorder
 
 APP_LABEL = "freedom_ls_referral_tracking"
@@ -607,13 +604,6 @@ def _post_deactivate(client: Client, *codes) -> None:
             "_selected_action": [str(code.pk) for code in codes],
         },
     )
-
-
-@pytest.fixture
-def recorder() -> Iterator[StubRecorder]:
-    stub = StubRecorder()
-    with use_admin_recorder(stub):
-        yield stub
 
 
 @pytest.mark.django_db

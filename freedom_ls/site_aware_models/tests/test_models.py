@@ -201,7 +201,9 @@ def test_site_of_a_site_is_the_site_itself() -> None:
 
 
 @pytest.mark.django_db
-def test_site_of_a_site_aware_object_is_the_site_it_belongs_to() -> None:
+def test_site_of_a_site_aware_object_is_the_site_it_belongs_to(
+    mock_site_context: Site,
+) -> None:
     site = SiteFactory()
     config = SiteTimeZoneConfigFactory(site=site)
 

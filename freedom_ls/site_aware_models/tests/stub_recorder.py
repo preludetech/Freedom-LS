@@ -7,11 +7,14 @@ from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+import pytest
+
 from django.contrib.sites.models import Site
 from django.db.models import Model
 from django.http import HttpRequest
 
 from freedom_ls.base.json_types import JSONValue
+from freedom_ls.site_aware_models.audited_admin import use_admin_recorder
 
 
 @dataclass
@@ -76,3 +79,10 @@ class StubRecorder:
 
     def default_organisation(self, obj: Model) -> Model | None:
         return None
+
+
+@pytest.fixture
+def recorder() -> Iterator[StubRecorder]:
+    stub = StubRecorder()
+    with use_admin_recorder(stub):
+        yield stub

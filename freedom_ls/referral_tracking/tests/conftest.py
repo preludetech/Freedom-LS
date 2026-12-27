@@ -1,0 +1,1 @@
+from freedom_ls.site_aware_models.tests.stub_recorder import recorder
