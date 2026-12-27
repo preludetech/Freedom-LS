@@ -29,7 +29,6 @@ from freedom_ls.comms.messaging import (
     mark_conversation_read,
     refusal_alert_copy,
 )
-from freedom_ls.comms.messaging_loader import get_messaging_policy
 from freedom_ls.comms.messaging_policy import (
     MessagingDecision,
     MessagingPolicy,
@@ -2272,7 +2271,6 @@ class TestInboxPoll:
     ) -> None:
         user, _, _, state = seen
         settings.MESSAGING_POLICY = f"{__name__}.ClosedPolicy"
-        get_messaging_policy.cache_clear()
 
         response = logged_in_client(user).get(inbox_poll_url(state=state), **HTMX)
 

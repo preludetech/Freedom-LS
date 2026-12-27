@@ -23,4 +23,8 @@ class RegistrationRulesConfig(AppConfig):
         super().import_models()
 
     def ready(self) -> None:
+        from freedom_ls.base.setting_caches import clear_on_setting_change
         from freedom_ls.registration_rules import checks, signals  # noqa: F401
+        from freedom_ls.registration_rules.loader import get_rule_kind
+
+        clear_on_setting_change(get_rule_kind, "REGISTRATION_RULE_KINDS")

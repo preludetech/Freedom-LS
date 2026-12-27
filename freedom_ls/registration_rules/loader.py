@@ -16,10 +16,9 @@ if TYPE_CHECKING:
 
 @functools.cache
 def get_rule_kind(key: str) -> AttributeRuleKind:
-    """The kind class for `key`, instantiated once per process.
+    """The kind class for `key`, instantiated once and cached.
 
-    Tests that override REGISTRATION_RULE_KINDS clear this cache; the autouse
-    fixture in freedom_ls/conftest.py does it around every test.
+    A change to REGISTRATION_RULE_KINDS clears the cache.
     """
     paths = config.REGISTRATION_RULE_KINDS
     if key not in paths:

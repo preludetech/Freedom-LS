@@ -52,10 +52,9 @@ def messaging_policy_path() -> str | None:
 
 @functools.cache
 def get_messaging_policy() -> MessagingPolicy:
-    """The active policy, instantiated once per process.
+    """The active policy, instantiated once and cached.
 
-    Tests that override MESSAGING_POLICY rely on the autouse fixture in
-    freedom_ls/conftest.py clearing this cache before and after each test.
+    A change to MESSAGING_POLICY or INSTALLED_APPS clears the cache.
     """
     path = messaging_policy_path()
     if path is None:

@@ -12,8 +12,27 @@ import pytest
 
 from django.test import override_settings
 
+from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
+from freedom_ls.course_access.loader import get_course_access_backend
+
 DEFAULT_BACKEND = "freedom_ls.course_access.backends.FreeOnlyCourseAccessBackend"
 DEFAULT_VALIDATOR = "freedom_ls.course_access.loader.validate_course_access_config"
+
+
+class CustomBackend(FreeOnlyCourseAccessBackend):
+    pass
+
+
+def test_an_overridden_setting_changes_the_returned_backend() -> None:
+    with override_settings(COURSE_ACCESS_BACKEND=DEFAULT_BACKEND):
+        before = get_course_access_backend()
+
+        with override_settings(COURSE_ACCESS_BACKEND=f"{__name__}.CustomBackend"):
+            inside = get_course_access_backend()
+        after = get_course_access_backend()
+
+    assert inside is not before
+    assert after is not inside
 
 
 def _make_fake_item(tmp_path: Path, slug: str, access_config: dict | None = None):

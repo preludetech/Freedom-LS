@@ -18,9 +18,11 @@ def test_the_default_policy_is_one_shared_layered_policy() -> None:
 
 
 def test_an_overridden_setting_changes_the_returned_policy() -> None:
+    before = get_deadline_policy()
+
     with override_settings(DEADLINE_POLICY=f"{__name__}.CustomPolicy"):
-        get_deadline_policy.cache_clear()
+        inside = get_deadline_policy()
+    after = get_deadline_policy()
 
-        policy = get_deadline_policy()
-
-    assert type(policy) is CustomPolicy
+    assert type(inside) is CustomPolicy
+    assert type(after) is type(before)

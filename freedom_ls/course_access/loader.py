@@ -1,9 +1,7 @@
 """Loader for the active course-access backend.
 
-get_course_access_backend() is cached for the process lifetime. Callers that use
-override_settings(COURSE_ACCESS_BACKEND=...) in tests MUST call
-get_course_access_backend.cache_clear() before and after the test to avoid the
-cached instance bleeding across tests.
+get_course_access_backend() is cached. A change to COURSE_ACCESS_BACKEND clears the
+cache.
 """
 
 from __future__ import annotations
@@ -23,7 +21,7 @@ from freedom_ls.course_access.config import config
 
 @functools.cache
 def get_course_access_backend() -> CourseAccessBackend:
-    """Return the configured course-access backend (cached for the process lifetime).
+    """Return the configured course-access backend (cached).
 
     Always wraps the configured backend in a DeadlineEnforcingBackend, inside a
     VisibilityEnforcingBackend, so that no backend (present or future) can bypass
@@ -31,9 +29,7 @@ def get_course_access_backend() -> CourseAccessBackend:
 
     Resolves config.COURSE_ACCESS_BACKEND via import_string and instantiates it.
 
-    Test caveat: callers using override_settings(COURSE_ACCESS_BACKEND=...) must call
-    get_course_access_backend.cache_clear() before and after the test so that the
-    overridden setting takes effect and the cache is restored afterward.
+    A change to COURSE_ACCESS_BACKEND clears the cache.
     """
     inner_class: type[CourseAccessBackend] = import_string(config.COURSE_ACCESS_BACKEND)
     return VisibilityEnforcingBackend(DeadlineEnforcingBackend(inner_class()))
