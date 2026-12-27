@@ -7,7 +7,6 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
 from django.db.models.signals import post_save
-from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
@@ -20,6 +19,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import self_register
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
@@ -34,27 +34,19 @@ from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
 
 
-# Self-registration through initiate_course_access (the chokepoint for
-# self-service course access) keys on Learner: the Learner it creates, its
-# idempotence, and reactivation of a deactivated learner. The backend-branching
-# coverage (gated vs free, GET vs POST) is in learner_interface views.
-def _initiate_course_access_url(course_slug: str) -> str:
-    return reverse(
-        "learner_interface:initiate_course_access", kwargs={"course_slug": course_slug}
-    )
-
-
+# self_register, the service behind self-service course access, keys on Learner:
+# the Learner it creates, its idempotence, and reactivation of an inactive
+# registration.
 @pytest.mark.django_db
 def test_self_registering_creates_a_learner_on_the_default_organisation(
-    mock_site_context, site, logged_in_client, course_with_topic
+    mock_site_context, site, course_with_topic
 ):
     course = course_with_topic(access_type="free")
     user = UserFactory()
-    client = logged_in_client(user)
-
-    client.post(_initiate_course_access_url(course.slug))
-
     default_organisation = get_default_organisation(site)
+
+    self_register(user, default_organisation, course)
+
     learner = Learner.objects.get(user=user, organisation=default_organisation)
     assert learner.is_active is True
     registration = LearnerCourseRegistration.objects.get(learner=learner, course=course)
@@ -64,17 +56,15 @@ def test_self_registering_creates_a_learner_on_the_default_organisation(
 
 @pytest.mark.django_db
 def test_self_registering_twice_creates_one_learner_and_one_registration(
-    mock_site_context, site, logged_in_client, course_with_topic
+    mock_site_context, site, course_with_topic
 ):
     course = course_with_topic(access_type="free")
     user = UserFactory()
-    client = logged_in_client(user)
-    url = _initiate_course_access_url(course.slug)
-
-    client.post(url)
-    client.post(url)
-
     default_organisation = get_default_organisation(site)
+
+    self_register(user, default_organisation, course)
+    self_register(user, default_organisation, course)
+
     assert (
         Learner.objects.filter(user=user, organisation=default_organisation).count()
         == 1
@@ -89,20 +79,19 @@ def test_self_registering_twice_creates_one_learner_and_one_registration(
 
 @pytest.mark.django_db
 def test_self_registering_reactivates_an_admin_registration_without_claiming_it(
-    mock_site_context, site, logged_in_client, course_with_topic
+    mock_site_context, site, course_with_topic
 ):
     """An admin may deactivate the registration rather than the Learner.
     Re-registering has to restore access: finding the row and leaving it
-    inactive dead-ends the learner, since course_home then bounces them
-    straight back to the course detail page."""
+    inactive dead-ends the learner."""
     course = course_with_topic(access_type="free")
     user = UserFactory()
-    learner = LearnerFactory(user=user, organisation=get_default_organisation(site))
+    organisation = get_default_organisation(site)
+    learner = LearnerFactory(user=user, organisation=organisation)
     LearnerCourseRegistrationFactory(learner=learner, course=course, is_active=False)
-    client = logged_in_client(user)
     assert is_registered_for_course(user, course) is False
 
-    client.post(_initiate_course_access_url(course.slug))
+    self_register(user, organisation, course)
 
     assert is_registered_for_course(user, course) is True
     assert not LearnerCourseRegistration.objects.get(

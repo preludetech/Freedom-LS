@@ -16,8 +16,18 @@ from freedom_ls.learner_management.tests.scenario_world import (
     build_world,
     custom_role_config,
 )
+from freedom_ls.learner_management.tests.stand_in_roles import (
+    stand_in_role_definitions,
+)
+from freedom_ls.role_based_permissions.tests.role_fixtures import use_stand_in_roles
+from freedom_ls.role_based_permissions.types import RoleDefinitions
 from freedom_ls.site_aware_models.models import _thread_locals
 from freedom_ls.site_aware_models.tests.site_context import mock_site_context
+
+
+@pytest.fixture
+def role_definitions() -> RoleDefinitions:
+    return stand_in_role_definitions()
 
 
 @pytest.fixture

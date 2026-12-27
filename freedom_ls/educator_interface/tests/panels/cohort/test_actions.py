@@ -23,10 +23,12 @@ from unittest import mock
 
 import lxml.html
 import pytest
+from guardian.models import UserObjectPermission
 from panel_framework.context import PanelContext
 from panel_framework.events import build_hx_trigger
 
 from django.contrib.auth.models import AbstractBaseUser
+from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.db import connection
 from django.db.models import ProtectedError
@@ -107,6 +109,7 @@ from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.panel_triggers import trigger_url
 
@@ -172,6 +175,30 @@ def test_deleting_an_empty_cohort_navigates_to_the_list_and_logs_its_name(
     assert entry.target_object_id == str(cohort_pk)
     audit_log_page = client.get(_interface_url(organisation.slug, "audit-log"))
     assert "Gone soon" in html.unescape(audit_log_page.content.decode())
+
+
+@pytest.mark.django_db
+def test_deleting_a_cohort_from_the_interface_removes_its_rows(
+    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> None:
+    cohort = CohortFactory(organisation=OrganisationFactory())
+    assign_object_role(UserFactory(), cohort, "cohort_admin")
+    cohort_type = ContentType.objects.get_for_model(cohort)
+    cohort_pk = str(cohort.pk)
+    client = logged_in_client(UserFactory(superuser=True))
+
+    response = client.delete(_delete_url(client, cohort))
+
+    assert response.status_code == 204
+    assert (
+        ObjectRoleAssignment._base_manager.filter(
+            content_type=cohort_type, object_id=cohort_pk
+        ).count()
+        == 0
+    )
+    assert not UserObjectPermission.objects.filter(
+        content_type=cohort_type, object_pk=cohort_pk
+    ).exists()
 
 
 @pytest.mark.django_db

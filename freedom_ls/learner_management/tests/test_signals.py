@@ -14,8 +14,6 @@ from guardian.models import UserObjectPermission
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.db.models import Model
-from django.test import Client
-from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.learner_management.factories import CohortFactory
@@ -139,37 +137,6 @@ def test_deleting_a_cohort_with_no_site_context_removes_its_rows(site: Site) -> 
 
     Cohort._base_manager.get(pk=cohort_pk).delete()
 
-    assert (
-        ObjectRoleAssignment._base_manager.filter(
-            content_type=cohort_type, object_id=cohort_pk
-        ).count()
-        == 0
-    )
-    assert not UserObjectPermission.objects.filter(
-        content_type=cohort_type, object_pk=cohort_pk
-    ).exists()
-
-
-@pytest.mark.django_db
-def test_deleting_a_cohort_from_the_interface_removes_its_rows(
-    mock_site_context, logged_in_client
-) -> None:
-    cohort = CohortFactory(organisation=OrganisationFactory())
-    assign_object_role(UserFactory(), cohort, "cohort_admin")
-    cohort_type = ContentType.objects.get_for_model(cohort)
-    cohort_pk = str(cohort.pk)
-    client: Client = logged_in_client(UserFactory(superuser=True))
-    url = reverse(
-        "educator_interface:interface",
-        kwargs={
-            "organisation_slug": cohort.organisation.slug,
-            "path_string": f"cohorts/{cohort_pk}/__tabs/settings/__panels/status/__actions/delete",
-        },
-    )
-
-    response = client.delete(url)
-
-    assert response.status_code == 204
     assert (
         ObjectRoleAssignment._base_manager.filter(
             content_type=cohort_type, object_id=cohort_pk

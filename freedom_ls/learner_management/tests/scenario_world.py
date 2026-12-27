@@ -67,11 +67,11 @@ def custom_role_config(
     without: frozenset[str] = frozenset(),
     extra_roles: dict[str, Role] | None = None,
 ) -> Iterator[SiteRolesConfig]:
-    """Install a role config for `site` for the duration of the block: BASE_ROLES
-    minus `without`, plus "custom_educator" (grants VIEW_LEARNER) and
-    "custom_bystander" (grants nothing). Caches are cleared on entry and exit so
-    the previous config cannot leak into the next test. `extra_roles` adds
-    further roles to the config."""
+    """Install a role config for `site` for the duration of the block: the
+    registered base roles, which are the stand-ins in tests, minus `without`,
+    plus "custom_educator" (grants VIEW_LEARNER) and "custom_bystander" (grants
+    nothing). Caches are cleared on entry and exit so the previous config cannot
+    leak into the next test. `extra_roles` adds further roles to the config."""
     roles = {
         key: role for key, role in load_base_config().items() if key not in without
     }
