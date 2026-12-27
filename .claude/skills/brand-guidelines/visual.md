@@ -170,6 +170,9 @@ page ends its rows the same way, so an application row ends like a course row. A
 beside it, a second arrow, or a button that appears only in some states makes the list ragged. The
 record's own actions (continue, withdraw, apply again) sit on the record's page.
 
+One exception: a course the learner is registered for ends in "Details" and then a primary "Start"
+or "Continue" button, where the course can be opened (`partials/course_footer_line.html`).
+
 A page for one record shows that record's facts in a definition list: its state, each date it
 has (started, submitted, decided), and what the person still has to do. The actions come after the
 facts. A page whose only content is a heading and a button is unfinished.
@@ -209,7 +212,7 @@ What QA checks in a screenshot of any FLS page.
 - No select's arrow overlaps its option text ("Cohort viewe▾r" is a failure).
 - No Remove button sits beside a select; the select's last option clears the row.
 - A form never mixes controls and plain-text values of one kind in a single list: values the person can't change sit under their own heading, with a sentence saying who can change them.
-- Each row or card in a list ends in one control, in the same place on every row, with one arrow; no row has an extra button.
+- Each row or card in a list ends in one control, in the same place on every row, with one arrow; no row has an extra button. The exception is a registered course's "Details" followed by "Start" or "Continue".
 - A page for one record lists its state, its dates and what is left to do in a definition list above its actions.
 - A marked answer option has a green border and tint when it is the correct one and a red border and tint when it is a wrong pick; no result is shown by an icon alone.
 - Feedback on a single answer (its result and explanation) sits inside a callout in the result's tone, not under a bare heading.
