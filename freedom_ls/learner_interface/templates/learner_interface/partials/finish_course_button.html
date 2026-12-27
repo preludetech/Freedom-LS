@@ -1,0 +1,10 @@
+{% comment %}
+The way on from a completed form that is its course's last item, on the form's start
+page and its results page. `button` is what form_onward_button returned.
+{% endcomment %}
+<c-button loading="true" loading_text="Loading..." href="{% url 'learner_interface:course_finish' course_slug=course.slug %}"
+          data-testid="finish-course-button"
+          icon_left="check"
+          size="small">
+    {{ button.text }}
+</c-button>

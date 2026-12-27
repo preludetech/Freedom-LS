@@ -97,12 +97,7 @@
                             {{ button.text }}
                         </c-button>
                     {% elif button.action == "finish_course" %}
-                        <c-button loading="true" loading_text="Loading..." href="{% url 'learner_interface:course_finish' course_slug=course.slug %}"
-                                  data-testid="finish-course-button"
-                                  icon_left="check"
-                                  size="small">
-                            {{ button.text }}
-                        </c-button>
+                        {% include "learner_interface/partials/finish_course_button.html" %}
                     {% endif %}
                 {% endfor %}
             </c-player-footer>

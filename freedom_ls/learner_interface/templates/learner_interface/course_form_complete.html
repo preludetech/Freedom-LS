@@ -249,7 +249,9 @@
                         </c-button>
                     {% endif %}
                 {% else %}
-                    {% if next_url %}
+                    {% if onward_button.action == "finish_course" %}
+                        {% include "learner_interface/partials/finish_course_button.html" with button=onward_button %}
+                    {% elif next_url %}
                         <c-button loading="true" loading_text="Loading..." href="{{ next_url }}" icon_right="next" size="small" data-testid="results-continue">
                             Next
                         </c-button>

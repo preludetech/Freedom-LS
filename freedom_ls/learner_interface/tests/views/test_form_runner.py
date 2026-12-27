@@ -23,7 +23,10 @@ from django.utils.html import escape
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.factories import TopicFactory
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    TopicFactory,
+)
 from freedom_ls.content_engine.models import Course
 from freedom_ls.content_engine.tests.helpers import collection_item_for
 from freedom_ls.deadlines.factories import (
@@ -1010,12 +1013,22 @@ def test_results_page_with_pass_mark_shows_passed_header(mock_site_context, clie
 
 
 @pytest.mark.django_db
-def test_a_passed_quiz_names_the_way_to_the_next_item_the_same_on_both_its_pages(
-    mock_site_context, client
+@pytest.mark.parametrize(
+    ("items_after", "results_button", "start_button"),
+    [
+        (1, "results-continue", "next-button"),
+        (0, "finish-course-button", "finish-course-button"),
+    ],
+    ids=["next-item", "finish-course"],
+)
+def test_a_passed_quiz_names_the_way_on_the_same_on_both_its_pages(
+    mock_site_context, client, items_after, results_button, start_button
 ):
     form = _make_quiz_form()
     course = course_with_form(form)
-    course.items.create(child=TopicFactory(), order=1)
+    ContentCollectionItemFactory.create_batch(
+        items_after, collection_object=course, child_object=TopicFactory(), order=1
+    )
     user = UserFactory()
     register_user_for_course(course, user)
     form_attempt(
@@ -1032,10 +1045,10 @@ def test_a_passed_quiz_names_the_way_to_the_next_item_the_same_on_both_its_pages
     start = client.get(reverse("learner_interface:view_course_item", kwargs=quiz))
 
     (from_results,) = lxml.html.fromstring(results.content).cssselect(
-        '[data-testid="results-continue"]'
+        f'[data-testid="{results_button}"]'
     )
     (from_start,) = lxml.html.fromstring(start.content).cssselect(
-        '[data-testid="next-button"]'
+        f'[data-testid="{start_button}"]'
     )
     assert from_results.get("href") == from_start.get("href")
     assert from_results.text_content().split() == from_start.text_content().split()
@@ -3406,7 +3419,7 @@ def test_results_page_without_pass_mark_shows_the_score_and_no_verdict(
     assert response.context["percentage"] == 60
     assert 'data-testid="quiz-score"' in content
     assert 'data-testid="retry-quiz-button"' not in content
-    assert 'data-testid="results-continue"' in content
+    assert 'data-testid="finish-course-button"' in content
 
 
 # A question legend has to hold the number, the question and the required

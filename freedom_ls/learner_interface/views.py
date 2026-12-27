@@ -237,6 +237,7 @@ from .utils import (
     current_entry,
     current_entry_status,
     derive_listing_status,
+    form_onward_button,
     form_start_page_buttons,
     get_all_courses,
     get_collection_item_for_index,
@@ -3616,6 +3617,7 @@ def course_form_complete(request, course_slug, index):
             else None
         ),
         "next_url": next_url,
+        "onward_button": form_onward_button(form, form_progress, is_last_item),
         "previous_url": previous_url,
         "retry_url": retry_url,
         "access_ended": access_ended,

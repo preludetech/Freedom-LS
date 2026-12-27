@@ -1172,6 +1172,23 @@ def create_child_dict_with_flattened_index(
     return child_dict, next_status, items_added
 
 
+def form_onward_button(
+    form: Form, completed_attempt: FormProgress, is_last_item: bool
+) -> dict[str, str | bool] | None:
+    """
+    The button that takes a learner on from a form they completed.
+
+    The form's start page and its results page both read it. None for a failed
+    quiz: the item after it is BLOCKED, so a Next button would bounce the learner
+    to the course detail page.
+    """
+    if quiz_verdict(form, completed_attempt) is False:
+        return None
+    if is_last_item:
+        return {"text": "Finish Course", "action": "finish_course"}
+    return {"text": "Next", "action": "next"}
+
+
 def form_start_page_buttons(
     form: Form,
     incomplete_form_progress: FormProgress | None,
@@ -1199,9 +1216,11 @@ def form_start_page_buttons(
     latest_completed = completed_form_progress.first()
 
     if latest_completed:
-        # A failed quiz offers only a retry: the item after it is BLOCKED, so a
-        # Next button here would bounce the learner to the course detail page.
-        if quiz_verdict(form, latest_completed) is False:
+        onward = form_onward_button(form, latest_completed, is_last_item)
+        if onward is not None:
+            buttons.append(onward)
+        else:
+            # A failed quiz offers only a retry.
             refusal = decision.refusal if decision is not None else None
             if refusal == AttemptRefusal.WAITING:
                 buttons.append(
@@ -1209,10 +1228,6 @@ def form_start_page_buttons(
                 )
             elif refusal != AttemptRefusal.NO_ATTEMPTS_LEFT:
                 buttons.append({"text": "Retry quiz", "action": "try_again"})
-        elif is_last_item:
-            buttons.append({"text": "Finish Course", "action": "finish_course"})
-        else:
-            buttons.append({"text": "Next", "action": "next"})
     else:
         # No progress at all - show Start button
         text = "Start quiz" if quiz else "Start"
