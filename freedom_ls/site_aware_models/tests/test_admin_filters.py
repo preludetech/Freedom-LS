@@ -1,9 +1,6 @@
-"""CompletionListFilter: the complete/not-complete filter the progress admins share.
-
-Exercised through the course progress changelist because a SimpleListFilter
-needs a real ModelAdmin to read a queryset from; the filter itself is
-site_aware_models', and form_engine's changelist mounts it too.
-"""
+"""CompletionListFilter, the complete/not-complete filter, and
+InclusiveRangeDateTimeFilter, mounted on a stub model's changelist because a
+list filter needs a real ModelAdmin to read a queryset from."""
 
 from __future__ import annotations
 
@@ -14,20 +11,27 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from freedom_ls.learner_progress.factories import CourseProgressFactory
+from freedom_ls.site_aware_models.tests.admin_export_stubs import StubTimedRow
 
-pytestmark = pytest.mark.django_db
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.urls("freedom_ls.site_aware_models.tests.admin_export_stubs"),
+]
 
-CHANGELIST_URL_NAME = "admin:freedom_ls_learner_progress_courseprogress_changelist"
+CHANGELIST_URL_NAME = (
+    "filtered_stub_admin:freedom_ls_site_aware_models_stubtimedrow_changelist"
+)
+
+
+def _row(completed_time: datetime | None) -> StubTimedRow:
+    row: StubTimedRow = StubTimedRow.objects.create(completed_time=completed_time)
+    return row
 
 
 @pytest.fixture
 def one_of_each(mock_site_context):
-    """A finished course progress record and an unfinished one."""
-    return (
-        CourseProgressFactory(completed_time=timezone.now()),
-        CourseProgressFactory(completed_time=None),
-    )
+    """A finished row and an unfinished one."""
+    return _row(timezone.now()), _row(None)
 
 
 def _visible_pks(response) -> list:
@@ -37,7 +41,9 @@ def _visible_pks(response) -> list:
 def test_complete_keeps_only_the_finished_rows(staff_client, one_of_each) -> None:
     finished, _unfinished = one_of_each
 
-    response = staff_client.get(reverse(CHANGELIST_URL_NAME), {"status": "complete"})
+    response = staff_client.get(
+        reverse(CHANGELIST_URL_NAME), {"completion": "complete"}
+    )
 
     assert _visible_pks(response) == [finished.pk]
 
@@ -45,20 +51,24 @@ def test_complete_keeps_only_the_finished_rows(staff_client, one_of_each) -> Non
 def test_incomplete_keeps_only_the_unfinished_rows(staff_client, one_of_each) -> None:
     _finished, unfinished = one_of_each
 
-    response = staff_client.get(reverse(CHANGELIST_URL_NAME), {"status": "incomplete"})
+    response = staff_client.get(
+        reverse(CHANGELIST_URL_NAME), {"completion": "incomplete"}
+    )
 
     assert _visible_pks(response) == [unfinished.pk]
 
 
 def test_an_unrecognised_value_narrows_nothing(staff_client, one_of_each) -> None:
     """A hand-edited value leaves the list whole rather than emptying it."""
-    response = staff_client.get(reverse(CHANGELIST_URL_NAME), {"status": "nonsense"})
+    response = staff_client.get(
+        reverse(CHANGELIST_URL_NAME), {"completion": "nonsense"}
+    )
 
     assert len(_visible_pks(response)) == 2
 
 
 class TestInclusiveRangeDateTimeFilter:
-    """The date range the progress admins share, driven the way a person drives it.
+    """The date range filter, driven the way a person drives it.
 
     Unfold's own ``RangeDateTimeFilter`` reads a date and a time per bound and
     applies the bound only when *both* are filled, so a person who fills the two
@@ -70,16 +80,10 @@ class TestInclusiveRangeDateTimeFilter:
 
     @pytest.fixture
     def three_days(self, mock_site_context):
-        """Records finished on the 4th (early), the 5th (late), and the 7th."""
-        early_on_the_4th = CourseProgressFactory(
-            completed_time=datetime(2026, 9, 4, 0, 30, tzinfo=UTC)
-        )
-        late_on_the_5th = CourseProgressFactory(
-            completed_time=datetime(2026, 9, 5, 23, 30, tzinfo=UTC)
-        )
-        on_the_7th = CourseProgressFactory(
-            completed_time=datetime(2026, 9, 7, 12, 0, tzinfo=UTC)
-        )
+        """Rows finished on the 4th (early), the 5th (late), and the 7th."""
+        early_on_the_4th = _row(datetime(2026, 9, 4, 0, 30, tzinfo=UTC))
+        late_on_the_5th = _row(datetime(2026, 9, 5, 23, 30, tzinfo=UTC))
+        on_the_7th = _row(datetime(2026, 9, 7, 12, 0, tzinfo=UTC))
         return early_on_the_4th, late_on_the_5th, on_the_7th
 
     def test_dates_with_blank_times_narrow_to_the_whole_of_those_days(

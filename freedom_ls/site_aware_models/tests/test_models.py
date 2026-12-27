@@ -5,25 +5,22 @@ from contextlib import AbstractContextManager, contextmanager
 
 import pytest
 
-from django.contrib.auth import get_user_model
 from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import RequestFactory, override_settings
 
-from freedom_ls.accounts.factories import (
-    SiteSignupPolicyFactory,
-    UserFactory,
-)
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.site_aware_models.models import (
     SiteResolutionError,
+    SiteTimeZoneConfig,
     UnknownSite,
     _thread_locals,
     get_cached_site,
     site_of,
     validate_time_zone,
 )
+from freedom_ls.site_aware_models.tests.admin_export_stubs import StubExportRow
 from freedom_ls.tests.factories import SiteFactory
 
 type AssertNumQueries = Callable[[int], AbstractContextManager[None]]
@@ -121,10 +118,12 @@ class TestGetCachedSiteWithoutARequest:
 def test_rows_belonging_to_another_site_are_filtered_out(
     mock_site_context: Site,
 ) -> None:
-    here = UserFactory()
-    elsewhere = UserFactory(site=Site.objects.create(domain="other.test", name="Other"))
+    here = StubExportRow.objects.create(name="Here")
+    elsewhere = StubExportRow.objects.create(
+        name="Elsewhere", site=Site.objects.create(domain="other.test", name="Other")
+    )
 
-    visible = list(get_user_model().objects.all())
+    visible = list(StubExportRow.objects.all())
 
     assert here in visible
     assert elsewhere not in visible
@@ -137,9 +136,11 @@ def test_the_base_manager_still_reaches_every_site(mock_site_context: Site) -> N
     Admin actions and the report gatherers rely on this, so it is part of the
     contract rather than an accident of Django's manager machinery.
     """
-    elsewhere = UserFactory(site=Site.objects.create(domain="other.test", name="Other"))
+    elsewhere = StubExportRow.objects.create(
+        name="Elsewhere", site=Site.objects.create(domain="other.test", name="Other")
+    )
 
-    assert elsewhere in get_user_model()._base_manager.all()
+    assert elsewhere in StubExportRow._base_manager.all()
 
 
 @contextmanager
@@ -166,15 +167,14 @@ def test_a_rejected_host_leaves_the_queryset_unfiltered(
 ) -> None:
     """Filtering on an UnknownSite raises TypeError deep in the ORM, which
     would turn the 400 page Django is rendering for the rejected host into a
-    500. The manager falls back to its own default, no site filter at all, the
-    way UserManager already does.
+    500. The manager falls back to its own default, no site filter at all.
     """
-    policy = SiteSignupPolicyFactory()
+    config = SiteTimeZoneConfigFactory()
 
     with _rejected_host_request():
-        visible = list(SiteSignupPolicyFactory._meta.model.objects.all())
+        visible = list(SiteTimeZoneConfig.objects.all())
 
-    assert policy in visible
+    assert config in visible
 
 
 @pytest.mark.django_db
@@ -185,10 +185,10 @@ def test_a_rejected_host_leaves_site_unset_rather_than_assigning_it(
     long before anything can report which field is missing.
     """
     with _rejected_host_request():
-        policy = SiteSignupPolicyFactory._meta.model()
+        config = SiteTimeZoneConfig()
 
         with pytest.raises(ValidationError) as error:
-            policy.full_clean(validate_unique=False, validate_constraints=False)
+            config.full_clean(validate_unique=False, validate_constraints=False)
 
     assert "site" in error.value.error_dict
 
@@ -203,9 +203,9 @@ def test_site_of_a_site_is_the_site_itself() -> None:
 @pytest.mark.django_db
 def test_site_of_a_site_aware_object_is_the_site_it_belongs_to() -> None:
     site = SiteFactory()
-    policy = SiteSignupPolicyFactory(site=site)
+    config = SiteTimeZoneConfigFactory(site=site)
 
-    assert site_of(policy) == site
+    assert site_of(config) == site
 
 
 def test_validate_time_zone_accepts_an_iana_name() -> None:
@@ -246,6 +246,6 @@ def test_a_new_timestamped_row_is_not_updated_before_it_is_created(
 ) -> None:
     """Fields stamp in declaration order, so updated_at was once stamped
     microseconds before created_at on every TimestampedModel row."""
-    policy = SiteSignupPolicyFactory()
+    config = SiteTimeZoneConfigFactory()
 
-    assert policy.updated_at >= policy.created_at
+    assert config.updated_at >= config.created_at

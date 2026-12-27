@@ -4,14 +4,13 @@ import pytest
 
 from django.db.models import SlugField
 
-from freedom_ls.content_engine.factories import TopicFactory
-from freedom_ls.content_engine.models import Topic
 from freedom_ls.site_aware_models.slugs import get_unique_slug
+from freedom_ls.site_aware_models.tests.admin_export_stubs import StubSluggedRow
 from freedom_ls.tests.factories import SiteFactory
 
 
-def _topic_slug_length() -> int:
-    field = Topic._meta.get_field("slug")
+def _slug_length() -> int:
+    field = StubSluggedRow._meta.get_field("slug")
     assert isinstance(field, SlugField)
     assert field.max_length is not None
     return field.max_length
@@ -20,46 +19,46 @@ def _topic_slug_length() -> int:
 @pytest.mark.django_db
 class TestGetUniqueSlug:
     def test_base_slug_returned_when_no_collision(self, mock_site_context) -> None:
-        result = get_unique_slug(Topic, mock_site_context, "new-topic")
+        result = get_unique_slug(StubSluggedRow, mock_site_context, "new-row")
 
-        assert result == "new-topic"
+        assert result == "new-row"
 
     def test_suffix_appended_on_collision(self, mock_site_context) -> None:
-        TopicFactory(slug="existing-topic")
+        StubSluggedRow.objects.create(slug="existing-row")
 
-        result = get_unique_slug(Topic, mock_site_context, "existing-topic")
+        result = get_unique_slug(StubSluggedRow, mock_site_context, "existing-row")
 
-        assert result == "existing-topic-2"
+        assert result == "existing-row-2"
 
     def test_suffix_increments_past_multiple_collisions(
         self, mock_site_context
     ) -> None:
-        TopicFactory(slug="existing-topic")
-        TopicFactory(slug="existing-topic-2")
+        StubSluggedRow.objects.create(slug="existing-row")
+        StubSluggedRow.objects.create(slug="existing-row-2")
 
-        result = get_unique_slug(Topic, mock_site_context, "existing-topic")
+        result = get_unique_slug(StubSluggedRow, mock_site_context, "existing-row")
 
-        assert result == "existing-topic-3"
+        assert result == "existing-row-3"
 
     def test_existing_uuid_excluded_from_collision_check(
         self, mock_site_context
     ) -> None:
-        topic = TopicFactory(slug="my-topic")
+        row = StubSluggedRow.objects.create(slug="my-row")
 
         result = get_unique_slug(
-            Topic, mock_site_context, "my-topic", existing_uuid=str(topic.id)
+            StubSluggedRow, mock_site_context, "my-row", existing_uuid=str(row.id)
         )
 
-        assert result == "my-topic"
+        assert result == "my-row"
 
     def test_invalid_existing_uuid_is_ignored(self, mock_site_context) -> None:
-        TopicFactory(slug="my-topic")
+        StubSluggedRow.objects.create(slug="my-row")
 
         result = get_unique_slug(
-            Topic, mock_site_context, "my-topic", existing_uuid="not-a-uuid"
+            StubSluggedRow, mock_site_context, "my-row", existing_uuid="not-a-uuid"
         )
 
-        assert result == "my-topic-2"
+        assert result == "my-row-2"
 
     def test_collision_detected_on_a_non_ambient_site(self, mock_site_context) -> None:
         """A caller may legitimately pass a site other than the ambient one.
@@ -70,35 +69,37 @@ class TestGetUniqueSlug:
         would go undetected.
         """
         other_site = SiteFactory()
-        TopicFactory(slug="shared-slug", site=other_site)
+        StubSluggedRow.objects.create(slug="shared-slug", site=other_site)
 
-        result = get_unique_slug(Topic, other_site, "shared-slug")
+        result = get_unique_slug(StubSluggedRow, other_site, "shared-slug")
 
         assert result == "shared-slug-2"
 
     def test_a_long_base_is_cut_to_the_slug_field_length(
         self, mock_site_context
     ) -> None:
-        max_length = _topic_slug_length()
+        max_length = _slug_length()
 
-        result = get_unique_slug(Topic, mock_site_context, "a" * (max_length + 50))
+        result = get_unique_slug(
+            StubSluggedRow, mock_site_context, "a" * (max_length + 50)
+        )
 
         assert result == "a" * max_length
 
     def test_a_numbered_slug_fits_the_slug_field_length(
         self, mock_site_context
     ) -> None:
-        max_length = _topic_slug_length()
-        TopicFactory(slug="a" * max_length)
+        max_length = _slug_length()
+        StubSluggedRow.objects.create(slug="a" * max_length)
 
-        result = get_unique_slug(Topic, mock_site_context, "a" * max_length)
+        result = get_unique_slug(StubSluggedRow, mock_site_context, "a" * max_length)
 
         assert result == "a" * (max_length - 2) + "-2"
 
     def test_a_cut_does_not_leave_a_trailing_hyphen(self, mock_site_context) -> None:
-        max_length = _topic_slug_length()
+        max_length = _slug_length()
         base = "a" * (max_length - 1) + "-b"
 
-        result = get_unique_slug(Topic, mock_site_context, base)
+        result = get_unique_slug(StubSluggedRow, mock_site_context, base)
 
         assert result == "a" * (max_length - 1)

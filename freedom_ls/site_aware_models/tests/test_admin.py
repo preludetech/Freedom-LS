@@ -12,8 +12,6 @@ from django.http import Http404, HttpRequest
 from django.test import RequestFactory
 from django.urls import reverse
 
-from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.learner_management.models import Cohort
 from freedom_ls.site_aware_models.admin import (
     GuardedSiteAwareModelAdmin,
     ReadOnlyAdminMixin,
@@ -22,13 +20,14 @@ from freedom_ls.site_aware_models.admin import (
 )
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 from freedom_ls.site_aware_models.models import SiteTimeZoneConfig
+from freedom_ls.tests.users import create_user_on
 
 User = get_user_model()
 
 
 @pytest.fixture
 def admin_instance() -> GuardedSiteAwareModelAdmin:
-    return GuardedSiteAwareModelAdmin(Cohort, admin.site)
+    return GuardedSiteAwareModelAdmin(SiteTimeZoneConfig, admin.site)
 
 
 @pytest.mark.django_db
@@ -36,12 +35,12 @@ class TestGuardedSiteAwareModelAdmin:
     def test_site_field_excluded_from_generated_form(
         self, admin_instance: GuardedSiteAwareModelAdmin, mock_site_context
     ) -> None:
-        # Cohort's organisation FK points at a registered ModelAdmin, so
-        # building the form checks that related admin's add permission —
-        # which needs a real request.user, exactly as the admin's own
-        # AuthenticationMiddleware always provides in production.
+        # Building the form can check a related admin's add permission, which
+        # needs a real request.user, as AuthenticationMiddleware provides.
         request = RequestFactory().get("/")
-        request.user = UserFactory(is_staff=True, is_superuser=True)
+        request.user = create_user_on(
+            mock_site_context, is_staff=True, is_superuser=True
+        )
         form_class = admin_instance.get_form(request)
 
         assert "site" not in form_class.base_fields
@@ -51,7 +50,9 @@ class TestGuardedSiteAwareModelAdmin:
     ) -> None:
         url_names = {pattern.name for pattern in admin_instance.get_urls()}
 
-        assert "freedom_ls_learner_management_cohort_permissions" in url_names
+        assert (
+            "freedom_ls_site_aware_models_sitetimezoneconfig_permissions" in url_names
+        )
 
 
 @pytest.mark.django_db
@@ -59,7 +60,9 @@ class TestAdminChangeLink:
     def test_links_to_the_change_page_for_a_superuser(self, mock_site_context) -> None:
         config = SiteTimeZoneConfigFactory(time_zone="Africa/Johannesburg")
         request = RequestFactory().get("/")
-        request.user = UserFactory(is_staff=True, is_superuser=True)
+        request.user = create_user_on(
+            mock_site_context, is_staff=True, is_superuser=True
+        )
 
         link = admin_change_link(request, config, label="Alpha")
 
@@ -75,7 +78,7 @@ class TestAdminChangeLink:
     ) -> None:
         config = SiteTimeZoneConfigFactory()
         request = RequestFactory().get("/")
-        request.user = UserFactory(is_staff=True, is_superuser=False)
+        request.user = create_user_on(mock_site_context, is_staff=True)
 
         link = admin_change_link(request, config, label="<b>Alpha</b>")
 
@@ -86,7 +89,9 @@ class TestAdminChangeLink:
         self, mock_site_context
     ) -> None:
         request = RequestFactory().get("/")
-        request.user = UserFactory(is_staff=True, is_superuser=True)
+        request.user = create_user_on(
+            mock_site_context, is_staff=True, is_superuser=True
+        )
 
         link = admin_change_link(request, Site.objects.get_current())
 
@@ -178,7 +183,7 @@ def test_ids_from_converts_uuid_keys_from_post() -> None:
     first, second = uuid.uuid4(), uuid.uuid4()
     request = RequestFactory().post("/", {"ids": f"{first},{second}"})
 
-    assert ids_from(request, Cohort) == [first, second]
+    assert ids_from(request, SiteTimeZoneConfig) == [first, second]
 
 
 def test_ids_from_ignores_empty_parts() -> None:

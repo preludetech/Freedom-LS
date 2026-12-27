@@ -7,6 +7,8 @@ first two.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 import pytest
 
 from django.contrib import admin, messages
@@ -16,7 +18,6 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.referral_tracking.admin import UNSAVED_MESSAGE, ReferralCodeAdmin
 from freedom_ls.referral_tracking.codes import (
     GENERATED_CODE_ALPHABET,
@@ -38,6 +39,8 @@ from freedom_ls.referral_tracking.models import (
     ReferralCode,
     SignupAttribution,
 )
+from freedom_ls.site_aware_models.audited_admin import use_admin_recorder
+from freedom_ls.site_aware_models.tests.stub_recorder import Recorded, StubRecorder
 
 APP_LABEL = "freedom_ls_referral_tracking"
 
@@ -606,33 +609,41 @@ def _post_deactivate(client: Client, *codes) -> None:
     )
 
 
+@pytest.fixture
+def recorder() -> Iterator[StubRecorder]:
+    stub = StubRecorder()
+    with use_admin_recorder(stub):
+        yield stub
+
+
 @pytest.mark.django_db
 def test_deactivating_writes_an_entry_only_for_the_codes_it_changed(
-    superuser_client, mock_site_context
+    superuser_client, mock_site_context, recorder: StubRecorder
 ):
     active = ReferralCodeFactory(is_active=True)
     inactive = ReferralCodeFactory(is_active=False)
 
     _post_deactivate(superuser_client, active, inactive)
 
-    [entry] = AuditLogEntry.objects.filter(action="record.changed")
-    [summary] = AuditLogEntry.objects.filter(action="bulk_action.completed")
-    assert (entry.target_object_id, entry.run_id, entry.details["fields"]) == (
-        str(active.pk),
-        summary.run_id,
-        [{"field": "is_active", "label": "Is active"}],
-    )
-    assert summary.details["counts"]["changed"] == 1
+    assert recorder.objects == [
+        Recorded(
+            "record.changed",
+            str(active),
+            [{"field": "is_active", "label": "Is active"}],
+            [],
+            in_bulk_run=True,
+        )
+    ]
 
 
 @pytest.mark.django_db
 def test_a_second_deactivation_of_the_same_codes_writes_nothing(
-    superuser_client, mock_site_context
+    superuser_client, mock_site_context, recorder: StubRecorder
 ):
     code = ReferralCodeFactory(is_active=True)
     _post_deactivate(superuser_client, code)
-    written = AuditLogEntry.objects.count()
+    recorder.objects.clear()
 
     _post_deactivate(superuser_client, code)
 
-    assert AuditLogEntry.objects.count() == written
+    assert recorder.objects == []

@@ -231,3 +231,30 @@ class TestEndpointBulkActionAudit:
         _post_endpoint_action(staff_client, "disable_endpoints", endpoint)
 
         assert AuditLogEntry.objects.count() == written
+
+
+@pytest.mark.django_db
+def test_the_entry_names_the_site_and_actor_and_has_no_organisation(
+    staff_client: Client,
+) -> None:
+    """An export's entry: the filters and whether a search was used, never the
+    search text."""
+    user = UserFactory(staff=True, email="sprocket@example.com")
+
+    staff_client.get(
+        reverse("admin:freedom_ls_accounts_user_export"),
+        {"is_staff__exact": "1", "q": "sprocket"},
+    )
+
+    entry = AuditLogEntry.objects.get(action="record.exported")
+    assert (entry.target_label, entry.organisation) == (entry.site.name, None)
+    assert entry.actor is not None
+    assert entry.details == {
+        "via": "django_admin",
+        "model": str(user._meta.verbose_name),
+        "count": 1,
+        "filters": {"is_staff__exact": "1"},
+        "filter_labels": [{"label": "Is staff", "value": "Yes"}],
+        "search": True,
+    }
+    assert "sprocket" not in str([entry.target_label, entry.description])

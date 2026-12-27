@@ -1,5 +1,5 @@
-"""Tests for the shared CSV export format, widgets and resource base, and the
-audit entry an admin export writes."""
+"""Tests for the shared CSV export format, widgets and resource base, and what
+an admin export hands the admin recorder."""
 
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ from tablib import Dataset
 
 from django.urls import reverse
 
-from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.base.csv_safety import FORMULA_TRIGGERS
 from freedom_ls.site_aware_models.admin_exports import (
     FormulaSafeCSV,
@@ -28,6 +27,7 @@ from freedom_ls.site_aware_models.tests.admin_export_stubs import (
     StubExportRowAdmin,
     stub_export_admin_site,
 )
+from freedom_ls.site_aware_models.tests.stub_recorder import Exported, StubRecorder
 
 pytestmark = [
     pytest.mark.django_db,
@@ -52,12 +52,11 @@ def _changelist_url(site: str = "stub_export_admin") -> str:
     return reverse(f"{site}:freedom_ls_site_aware_models_stubexportrow_changelist")
 
 
-def _entry() -> AuditLogEntry:
-    return AuditLogEntry.objects.get(action="record.exported")
+COLOUR_RED_LABELS = [{"label": "Colour", "value": "red"}]
 
 
 def test_export_button_records_declared_filters_and_never_the_search_text(
-    staff_client, rows
+    staff_client, rows, recorder: StubRecorder
 ):
     # `email` narrows the changelist but is not a declared filter.
     StubExportRow.objects.filter(pk=rows[0].pk).update(email="a@example.com")
@@ -66,31 +65,13 @@ def test_export_button_records_declared_filters_and_never_the_search_text(
         _export_url(), {"colour": "red", "q": "Sprocket", "email": "a@example.com"}
     )
 
-    entry = _entry()
-    assert entry.details == {
-        "via": "django_admin",
-        "model": "stub export row",
-        "count": 1,
-        "filters": {"colour": "red"},
-        "filter_labels": [{"label": "Colour", "value": "red"}],
-        "search": True,
-    }
-    assert "Sprocket" not in str([entry.target_label, entry.description])
-
-
-def test_the_entry_names_the_site_and_actor_and_has_no_organisation(staff_client, rows):
-    staff_client.get(_export_url())
-
-    entry = _entry()
-    assert (entry.target_label, entry.organisation) == (
-        entry.site.name,
-        None,
-    )
-    assert entry.actor is not None
+    assert recorder.exports == [
+        Exported(StubExportRow, 1, {"colour": "red"}, COLOUR_RED_LABELS, search=True)
+    ]
 
 
 def test_the_export_action_on_picked_rows_stores_no_filters_or_search(
-    staff_client, rows
+    staff_client, rows, recorder: StubRecorder
 ):
     staff_client.post(
         f"{_changelist_url()}?colour=red&q=o",
@@ -100,18 +81,11 @@ def test_the_export_action_on_picked_rows_stores_no_filters_or_search(
         },
     )
 
-    assert _entry().details == {
-        "via": "django_admin",
-        "model": "stub export row",
-        "count": 2,
-        "filters": {},
-        "filter_labels": [],
-        "search": False,
-    }
+    assert recorder.exports == [Exported(StubExportRow, 2, {}, [], search=False)]
 
 
 def test_the_export_action_over_all_matching_rows_stores_the_filters(
-    staff_client, rows
+    staff_client, rows, recorder: StubRecorder
 ):
     staff_client.post(
         f"{_changelist_url()}?colour=red&q=o",
@@ -122,13 +96,9 @@ def test_the_export_action_over_all_matching_rows_stores_the_filters(
         },
     )
 
-    details = _entry().details
-    assert (
-        details["count"],
-        details["filters"],
-        details["filter_labels"],
-        details["search"],
-    ) == (2, {"colour": "red"}, [{"label": "Colour", "value": "red"}], True)
+    assert recorder.exports == [
+        Exported(StubExportRow, 2, {"colour": "red"}, COLOUR_RED_LABELS, search=True)
+    ]
 
 
 class _RangeFilter:
@@ -171,25 +141,31 @@ def test_a_parameter_left_blank_is_not_a_filter(
     ) == (filters, labels)
 
 
-def test_a_blank_value_that_is_a_selected_choice_is_a_filter(staff_client, rows):
+def test_a_blank_value_that_is_a_selected_choice_is_a_filter(
+    staff_client, rows, recorder: StubRecorder
+):
     StubExportRow.objects.create(name="Plain", colour="")
 
     staff_client.get(_export_url(), {"colour": ""})
 
-    details = _entry().details
-    assert (details["count"], details["filters"]) == (1, {"colour": ""})
+    [export] = recorder.exports
+    assert (export.count, export.filters) == (1, {"colour": ""})
 
 
-def test_an_export_of_zero_rows_still_writes(staff_client, mock_site_context):
+def test_an_export_of_zero_rows_still_writes(
+    staff_client, mock_site_context, recorder: StubRecorder
+):
     staff_client.get(_export_url())
 
-    assert _entry().details["count"] == 0
+    assert [export.count for export in recorder.exports] == [0]
 
 
-def test_a_read_only_export_admin_writes_too(staff_client, rows):
+def test_a_read_only_export_admin_writes_too(
+    staff_client, rows, recorder: StubRecorder
+):
     staff_client.get(_export_url("read_only_stub_export_admin"))
 
-    assert _entry().details["count"] == 3
+    assert [export.count for export in recorder.exports] == [3]
 
 
 class _FormOnlyFilter:
