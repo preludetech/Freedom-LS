@@ -131,6 +131,7 @@ from freedom_ls.learner_management.queries import (
 )
 from freedom_ls.learner_progress.attempts import (
     AttemptDecision,
+    AttemptRefusal,
     AttemptRefused,
     attempt_decision,
     close_left_signed_sitting,
@@ -3596,6 +3597,12 @@ def course_form_complete(request, course_slug, index):
     if item_closed:
         previous_url = _unlocked_previous_url(previous_url, course_index)
 
+    page_decision = _page_attempt_decision(course_progress, collection_item, form)
+    retry_ruled_out = item_closed or (
+        page_decision is not None
+        and page_decision.refusal == AttemptRefusal.NO_ATTEMPTS_LEFT
+    )
+
     context = {
         "course": course,
         "form": form,
@@ -3606,9 +3613,8 @@ def course_form_complete(request, course_slug, index):
         "incorrect_answers": incorrect_answers,
         "stored_score_outdated": score_outdated,
         "quiz_verdict": quiz_verdict,
-        "attempt_decision": _page_attempt_decision(
-            course_progress, collection_item, form
-        ),
+        "attempt_decision": page_decision,
+        "retry_ruled_out": retry_ruled_out,
         "time_expired": form_progress.completion_reason
         == CompletionReason.TIME_EXPIRED,
         "disturbance_duration": (
@@ -3617,7 +3623,9 @@ def course_form_complete(request, course_slug, index):
             else None
         ),
         "next_url": next_url,
-        "onward_button": form_onward_button(form, form_progress, is_last_item),
+        "onward_button": form_onward_button(
+            form, form_progress, is_last_item, retry_ruled_out=retry_ruled_out
+        ),
         "previous_url": previous_url,
         "retry_url": retry_url,
         "access_ended": access_ended,

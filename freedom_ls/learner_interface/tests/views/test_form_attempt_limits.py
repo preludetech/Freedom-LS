@@ -18,6 +18,10 @@ from django.utils import timezone
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.base.templatetags.time_tags import clock
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    TopicFactory,
+)
 from freedom_ls.content_engine.models import Course
 from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.form_engine.declarations import declaration_text_hash
@@ -449,10 +453,21 @@ def test_the_results_page_after_a_fail_with_sittings_left_shows_the_count_and_th
 
 
 @pytest.mark.django_db
-def test_the_results_page_with_no_attempts_left_says_so_and_offers_no_retry(
-    capped_course: tuple[Course, Form, User], client: Client
+@pytest.mark.parametrize(
+    ("items_after", "way_on"),
+    [(1, "return-to-course"), (0, "finish-course-button")],
+    ids=["mid-course", "last-item"],
+)
+def test_the_results_page_with_no_attempts_left_says_so_and_offers_the_way_on_not_a_retry(
+    capped_course: tuple[Course, Form, User],
+    client: Client,
+    items_after: int,
+    way_on: str,
 ) -> None:
     course, form, user = capped_course
+    ContentCollectionItemFactory.create_batch(
+        items_after, collection_object=course, child_object=TopicFactory(), order=1
+    )
     _use_up_sittings(course, user, form, MAX_ATTEMPTS)
 
     response = client.get(_results_url(course))
@@ -460,7 +475,12 @@ def test_the_results_page_with_no_attempts_left_says_so_and_offers_no_retry(
     start_url = reverse("learner_interface:form_start", kwargs=_kwargs(course))
     tree = lxml.html.fromstring(response.content)
     assert "attempt-no-attempts-left" in _testids(response)
-    assert "retry-quiz-button" not in _testids(response)
+    assert _testids(response) & {
+        "finish-course-button",
+        "results-continue",
+        "retry-quiz-button",
+        "return-to-course",
+    } == {way_on}
     assert not tree.xpath(f"//a[@href='{start_url}']")
     assert not tree.xpath("//*[@id='attempt-retry-button']")
 

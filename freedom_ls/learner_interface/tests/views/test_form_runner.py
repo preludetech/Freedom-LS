@@ -4044,7 +4044,7 @@ def test_results_url_without_a_completed_attempt_redirects_to_the_item(
 
 @pytest.mark.django_db
 @time_machine.travel(AFTER_CLOSE, tick=False)
-def test_results_page_of_a_closed_failed_quiz_offers_no_retry(
+def test_results_page_of_a_closed_failed_last_quiz_offers_finish_course_not_a_retry(
     mock_site_context, client
 ):
     course = _closed_quiz_with_failed_sitting(client)
@@ -4056,6 +4056,8 @@ def test_results_page_of_a_closed_failed_quiz_offers_no_retry(
     assert response.context["item_closed"] is True
     assert 'data-testid="results-closed"' in content
     assert 'data-testid="retry-quiz-button"' not in content
+    assert 'data-testid="finish-course-button"' in content
+    assert 'data-testid="results-continue"' not in content
 
 
 @pytest.mark.django_db

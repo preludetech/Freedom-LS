@@ -1173,16 +1173,22 @@ def create_child_dict_with_flattened_index(
 
 
 def form_onward_button(
-    form: Form, completed_attempt: FormProgress, is_last_item: bool
+    form: Form,
+    completed_attempt: FormProgress,
+    is_last_item: bool,
+    *,
+    retry_ruled_out: bool = False,
 ) -> dict[str, str | bool] | None:
     """
     The button that takes a learner on from a form they completed.
 
     The form's start page and its results page both read it. None for a failed
     quiz: the item after it is BLOCKED, so a Next button would bounce the learner
-    to the course detail page.
+    to the course detail page. The exception is a failed last quiz whose caller
+    says `retry_ruled_out`: nothing after it is locked, so the course can finish.
     """
-    if quiz_verdict(form, completed_attempt) is False:
+    failed = quiz_verdict(form, completed_attempt) is False
+    if failed and not (is_last_item and retry_ruled_out):
         return None
     if is_last_item:
         return {"text": "Finish Course", "action": "finish_course"}
