@@ -7,10 +7,20 @@ from django.contrib.sites.models import Site
 from freedom_ls.accounts.tests.fixtures import legal_repo_mock, mock_legal_blobs
 from freedom_ls.accounts.tests.playwright_fixtures import logged_in_page, logged_in_user
 from freedom_ls.content_engine.tests.fixtures import course_with_topic
+from freedom_ls.learner_management.tests.stand_in_roles import (
+    stand_in_role_definitions,
+)
+from freedom_ls.role_based_permissions.tests.role_fixtures import use_stand_in_roles
+from freedom_ls.role_based_permissions.types import RoleDefinitions
 from freedom_ls.site_aware_models.tests.site_context import mock_site_context
 from freedom_ls.tests.app_guards import app_not_installed, ignore_tests_unless_installed
 
 collect_ignore_glob = ignore_tests_unless_installed("freedom_ls.course_applications")
+
+
+@pytest.fixture
+def role_definitions() -> RoleDefinitions:
+    return stand_in_role_definitions()
 
 
 @pytest.fixture(autouse=True)
