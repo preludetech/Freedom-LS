@@ -251,7 +251,7 @@
                 {% else %}
                     {% if next_url %}
                         <c-button loading="true" loading_text="Loading..." href="{{ next_url }}" icon_right="next" size="small" data-testid="results-continue">
-                            Continue
+                            Next
                         </c-button>
                     {% else %}
                         <c-button loading="true" loading_text="Loading..." href="{% url 'learner_interface:view_course_item' course_slug=course.slug index=1 %}"

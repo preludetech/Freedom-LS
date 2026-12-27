@@ -1010,6 +1010,38 @@ def test_results_page_with_pass_mark_shows_passed_header(mock_site_context, clie
 
 
 @pytest.mark.django_db
+def test_a_passed_quiz_names_the_way_to_the_next_item_the_same_on_both_its_pages(
+    mock_site_context, client
+):
+    form = _make_quiz_form()
+    course = course_with_form(form)
+    course.items.create(child=TopicFactory(), order=1)
+    user = UserFactory()
+    register_user_for_course(course, user)
+    form_attempt(
+        course,
+        user,
+        form,
+        completed_time=timezone.now(),
+        scores={"score": 2, "max_score": 2},
+    )
+    client.force_login(user)
+    quiz = {"course_slug": course.slug, "index": 1}
+
+    results = client.get(reverse("learner_interface:course_form_complete", kwargs=quiz))
+    start = client.get(reverse("learner_interface:view_course_item", kwargs=quiz))
+
+    (from_results,) = lxml.html.fromstring(results.content).cssselect(
+        '[data-testid="results-continue"]'
+    )
+    (from_start,) = lxml.html.fromstring(start.content).cssselect(
+        '[data-testid="next-button"]'
+    )
+    assert from_results.get("href") == from_start.get("href")
+    assert from_results.text_content().split() == from_start.text_content().split()
+
+
+@pytest.mark.django_db
 def test_results_page_of_a_failed_quiz(mock_site_context, client):
     """The failed header names the pass mark, a retry is offered and no
     moderation is claimed."""
