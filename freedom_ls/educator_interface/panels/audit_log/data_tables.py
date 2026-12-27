@@ -281,9 +281,15 @@ class AuditLogEntryTable(DataTable):
 
     @classmethod
     def filter_queryset(
-        cls, request: HttpRequest, queryset: QuerySet, query: TableQuery
+        cls,
+        request: HttpRequest,
+        queryset: QuerySet,
+        query: TableQuery,
+        filters: list[TableFilter] | None = None,
     ) -> QuerySet:
-        return super().filter_queryset(request, _with_actor_sort_name(queryset), query)
+        return super().filter_queryset(
+            request, _with_actor_sort_name(queryset), query, filters
+        )
 
     @classmethod
     def get_rows(

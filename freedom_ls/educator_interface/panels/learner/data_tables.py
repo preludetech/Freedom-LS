@@ -245,10 +245,14 @@ class LearnerDataTable(DataTable):
 
     @classmethod
     def filter_queryset(
-        cls, request: HttpRequest, queryset: QuerySet, query: TableQuery
+        cls,
+        request: HttpRequest,
+        queryset: QuerySet,
+        query: TableQuery,
+        filters: list[TableFilter] | None = None,
     ) -> QuerySet:
         return super().filter_queryset(
-            request, annotate_full_name(queryset, "user__"), query
+            request, annotate_full_name(queryset, "user__"), query, filters
         )
 
     @classmethod

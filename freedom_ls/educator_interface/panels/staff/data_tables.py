@@ -100,7 +100,11 @@ class StaffDataTable(DataTable):
 
     @classmethod
     def filter_queryset(
-        cls, request: HttpRequest, queryset: QuerySet, query: TableQuery
+        cls,
+        request: HttpRequest,
+        queryset: QuerySet,
+        query: TableQuery,
+        filters: list[TableFilter] | None = None,
     ) -> QuerySet:
         """Search also matches the names of a person's cohorts, for a viewer who
         may see staff roles. Anyone else gets an empty value there, so a search
@@ -114,7 +118,7 @@ class StaffDataTable(DataTable):
         queryset = annotate_full_name(queryset).annotate(
             **{COHORT_NAMES_ANNOTATION: cohort_names}
         )
-        return super().filter_queryset(request, queryset, query)
+        return super().filter_queryset(request, queryset, query, filters)
 
     @staticmethod
     def get_queryset(request: HttpRequest) -> QuerySet:

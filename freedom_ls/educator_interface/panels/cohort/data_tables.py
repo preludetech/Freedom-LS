@@ -112,17 +112,18 @@ class CohortDataTable(DataTable):
         request: HttpRequest,
         queryset: QuerySet,
         query: TableQuery,
+        filters: list[TableFilter] | None = None,
     ) -> QuerySet:
         # The toggle can only widen, so the table excludes inactive cohorts
         # itself whenever it offers the toggle and the toggle is unset. Another
         # toggle on the table is not this one, so the match is by key.
         offers_toggle = any(
             isinstance(f, ToggleFilter) and f.key == cls.inactive_toggle_key
-            for f in cls.get_filters()
+            for f in (cls.get_filters() if filters is None else filters)
         )
         if offers_toggle and cls.inactive_toggle_key not in query.filters:
             queryset = queryset.filter(is_active=True)
-        return super().filter_queryset(request, queryset, query)
+        return super().filter_queryset(request, queryset, query, filters)
 
 
 class LearnerCohortDataTable(CohortDataTable):
