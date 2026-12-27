@@ -45,7 +45,7 @@ def _message_level_and_count(response) -> tuple[int, str]:
 @pytest.mark.django_db
 @pytest.mark.parametrize(("factory_class", "model_name", "field"), CASES)
 def test_deactivate_action_deactivates_the_entries_and_records_the_run(
-    staff_client, factory_class, model_name, field
+    mock_site_context, staff_client, factory_class, model_name, field
 ):
     # Arrange
     organisation = OrganisationFactory()
@@ -76,7 +76,7 @@ def test_deactivate_action_deactivates_the_entries_and_records_the_run(
 @pytest.mark.django_db
 @pytest.mark.parametrize(("factory_class", "model_name", "field"), CASES)
 def test_activate_action_activates_the_entries_and_records_old_and_new(
-    staff_client, factory_class, model_name, field
+    mock_site_context, staff_client, factory_class, model_name, field
 ):
     # Arrange
     first = factory_class(is_active=False)
@@ -104,7 +104,7 @@ def test_activate_action_activates_the_entries_and_records_old_and_new(
 @pytest.mark.django_db
 @pytest.mark.parametrize(("factory_class", "model_name", "field"), CASES)
 def test_delete_of_a_held_entry_is_refused_and_names_the_attributes_row(
-    staff_client, factory_class, model_name, field
+    mock_site_context, staff_client, factory_class, model_name, field
 ):
     # Arrange
     entry = factory_class()
@@ -122,7 +122,7 @@ def test_delete_of_a_held_entry_is_refused_and_names_the_attributes_row(
 @pytest.mark.django_db
 @pytest.mark.parametrize(("factory_class", "model_name", "field"), CASES)
 def test_add_form_with_a_case_variant_duplicate_creates_no_row(
-    staff_client, factory_class, model_name, field
+    mock_site_context, staff_client, factory_class, model_name, field
 ):
     # Arrange
     existing = factory_class(name="Finance")
@@ -144,7 +144,7 @@ def test_add_form_with_a_case_variant_duplicate_creates_no_row(
 @pytest.mark.django_db
 @pytest.mark.parametrize(("factory_class", "model_name", "field"), CASES)
 def test_change_page_keeps_the_organisation_of_an_existing_entry(
-    staff_client, factory_class, model_name, field
+    mock_site_context, staff_client, factory_class, model_name, field
 ):
     # Arrange
     entry = factory_class(name="Finance")
@@ -167,7 +167,7 @@ def test_change_page_keeps_the_organisation_of_an_existing_entry(
 @pytest.mark.django_db
 @pytest.mark.parametrize(("factory_class", "model_name", "field"), CASES)
 def test_change_page_refuses_renaming_to_a_case_variant_duplicate(
-    staff_client, factory_class, model_name, field
+    mock_site_context, staff_client, factory_class, model_name, field
 ):
     # Arrange
     existing = factory_class(name="Finance")
@@ -190,7 +190,9 @@ ORGANISATION_CHANGE_URL_NAME = "admin:freedom_ls_organisations_organisation_chan
 
 
 @pytest.mark.django_db
-def test_organisation_change_page_carries_no_hr_settings_inline(staff_client):
+def test_organisation_change_page_carries_no_hr_settings_inline(
+    mock_site_context, staff_client
+):
     # Arrange
     organisation = OrganisationFactory()
 
@@ -219,7 +221,7 @@ def _changed_entries() -> list[AuditLogEntry]:
 @pytest.mark.django_db
 @pytest.mark.parametrize(("factory_class", "model_name", "field"), CASES)
 def test_deactivating_writes_an_entry_only_for_the_rows_it_changed(
-    staff_client, factory_class, model_name, field
+    mock_site_context, staff_client, factory_class, model_name, field
 ):
     active = factory_class(is_active=True)
     already_inactive = factory_class(is_active=False)
@@ -238,7 +240,7 @@ def test_deactivating_writes_an_entry_only_for_the_rows_it_changed(
 @pytest.mark.django_db
 @pytest.mark.parametrize(("factory_class", "model_name", "field"), CASES)
 def test_a_second_deactivation_of_the_same_rows_writes_nothing(
-    staff_client, factory_class, model_name, field
+    mock_site_context, staff_client, factory_class, model_name, field
 ):
     entry = factory_class(is_active=True)
     _post_action(staff_client, model_name, "deactivate_selected", entry)

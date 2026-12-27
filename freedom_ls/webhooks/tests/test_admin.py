@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from django.contrib import messages
+from django.contrib.sites.models import Site
 from django.core.exceptions import NON_FIELD_ERRORS
 from django.db import connection
 from django.test import Client, RequestFactory
@@ -130,7 +131,9 @@ def _post_endpoint_action(
 
 @pytest.mark.django_db
 class TestDisableEndpoints:
-    def test_disable_clears_circuit_breaker_state(self, staff_client: Client) -> None:
+    def test_disable_clears_circuit_breaker_state(
+        self, mock_site_context: Site, staff_client: Client
+    ) -> None:
         """Disabling should clear circuit breaker state (disabled_at, failure_count)."""
         endpoint = WebhookEndpointFactory(
             is_active=True,
@@ -148,7 +151,9 @@ class TestDisableEndpoints:
 
 @pytest.mark.django_db
 class TestEnableEndpoints:
-    def test_enabling_clears_circuit_breaker_state(self, staff_client: Client) -> None:
+    def test_enabling_clears_circuit_breaker_state(
+        self, mock_site_context: Site, staff_client: Client
+    ) -> None:
         endpoint = WebhookEndpointFactory(
             is_active=False,
             disabled_at=timezone.now(),
@@ -174,7 +179,7 @@ class TestWebhookSecretAdmin:
         assert admin_instance.masked_value(secret) == "••••••••1234"
 
     def test_edit_page_does_not_opt_in_to_the_show_hide_button(
-        self, staff_client: Client
+        self, mock_site_context: Site, staff_client: Client
     ) -> None:
         secret = WebhookSecretFactory()
 

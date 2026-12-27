@@ -9,6 +9,7 @@ import uuid
 
 import pytest
 
+from django.contrib.sites.models import Site
 from django.template.loader import render_to_string
 from django.test import Client
 
@@ -22,6 +23,7 @@ from freedom_ls.organisations.factories import OrganisationFactory
 
 @pytest.mark.django_db
 def test_a_table_fragment_of_an_unknown_learner_answers_the_dialog(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -38,6 +40,7 @@ def test_a_table_fragment_of_an_unknown_learner_answers_the_dialog(
 
 @pytest.mark.django_db
 def test_the_out_of_scope_dialog_is_byte_equal_to_the_unavailable_template(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -55,6 +58,7 @@ def test_the_out_of_scope_dialog_is_byte_equal_to_the_unavailable_template(
 
 @pytest.mark.django_db
 def test_a_plain_request_for_an_unknown_learner_gets_the_page_404(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()

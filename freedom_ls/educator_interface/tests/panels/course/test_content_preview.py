@@ -83,6 +83,7 @@ if TYPE_CHECKING:
 
 @pytest.mark.django_db
 def test_the_content_tab_offers_only_preview_triggers_and_loads_what_previews_need(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -229,6 +230,7 @@ def _reference_part(course: CourseModel, order: int, topic_count: int) -> Model:
 
 @pytest.mark.django_db
 def test_the_reference_panel_lists_parts_in_order_numbered_within_itself(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -246,6 +248,7 @@ def test_the_reference_panel_lists_parts_in_order_numbered_within_itself(
 
 @pytest.mark.django_db
 def test_reference_parts_sharing_an_order_are_numbered_by_primary_key(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -266,6 +269,7 @@ def test_reference_parts_sharing_an_order_are_numbered_by_primary_key(
 
 @pytest.mark.django_db
 def test_the_reference_numbers_start_at_one_beside_a_learning_path_topic(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -281,6 +285,7 @@ def test_the_reference_numbers_start_at_one_beside_a_learning_path_topic(
 
 @pytest.mark.django_db
 def test_reference_parts_do_not_change_the_course_content_rows_or_count(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -298,7 +303,9 @@ def test_reference_parts_do_not_change_the_course_content_rows_or_count(
 
 
 @pytest.mark.django_db
-def test_the_reference_footer_counts_parts_and_topics(staff_client: Client) -> None:
+def test_the_reference_footer_counts_parts_and_topics(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course = CourseFactory()
     _reference_part(course, order=0, topic_count=2)
 
@@ -309,6 +316,7 @@ def test_the_reference_footer_counts_parts_and_topics(staff_client: Client) -> N
 
 @pytest.mark.django_db
 def test_an_empty_reference_part_shows_its_note_and_counts_as_one_item(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -322,6 +330,7 @@ def test_an_empty_reference_part_shows_its_note_and_counts_as_one_item(
 
 @pytest.mark.django_db
 def test_a_reference_part_holding_a_form_and_a_nested_part_renders(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -342,7 +351,9 @@ def test_a_reference_part_holding_a_form_and_a_nested_part_renders(
 
 
 @pytest.mark.django_db
-def test_course_content_numbers_rows_in_collection_order(staff_client: Client) -> None:
+def test_course_content_numbers_rows_in_collection_order(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course = CourseFactory()
     ContentCollectionItemFactory(
         collection_object=course, child_object=TopicFactory(), order=0
@@ -381,7 +392,9 @@ def test_course_content_numbers_rows_in_collection_order(staff_client: Client) -
 
 
 @pytest.mark.django_db
-def test_course_content_part_rows_are_expandable_buttons(staff_client: Client) -> None:
+def test_course_content_part_rows_are_expandable_buttons(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course = CourseFactory()
     part = CoursePartFactory()
     ContentCollectionItemFactory(collection_object=course, child_object=part, order=0)
@@ -414,6 +427,7 @@ def test_course_content_part_rows_are_expandable_buttons(staff_client: Client) -
 
 @pytest.mark.django_db
 def test_the_course_content_and_reference_tables_start_collapsed(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -431,7 +445,9 @@ def test_the_course_content_and_reference_tables_start_collapsed(
 
 
 @pytest.mark.django_db
-def test_a_multi_page_form_expands_into_one_row_per_page(staff_client: Client) -> None:
+def test_a_multi_page_form_expands_into_one_row_per_page(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course = CourseFactory()
     survey = FormFactory(title="Survey")
     first = FormPageFactory(form=survey, title="About you", order=0)
@@ -477,6 +493,7 @@ def test_a_multi_page_form_expands_into_one_row_per_page(staff_client: Client) -
 
 @pytest.mark.django_db
 def test_a_quiz_row_and_a_survey_row_are_different_types(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -506,7 +523,9 @@ def test_a_quiz_row_and_a_survey_row_are_different_types(
 
 
 @pytest.mark.django_db
-def test_course_content_shows_every_row_on_one_page(staff_client: Client) -> None:
+def test_course_content_shows_every_row_on_one_page(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course = CourseFactory()
     topics = [TopicFactory(title=f"Topic {number:03d}") for number in range(60)]
     for order, topic in enumerate(topics):
@@ -523,6 +542,7 @@ def test_course_content_shows_every_row_on_one_page(staff_client: Client) -> Non
 
 @pytest.mark.django_db
 def test_course_content_counts_nested_rows_but_not_the_details_or_notes(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -542,6 +562,7 @@ def test_course_content_counts_nested_rows_but_not_the_details_or_notes(
 
 @pytest.mark.django_db
 def test_course_content_cards_mirror_the_rows_without_repeating_ids(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -564,6 +585,7 @@ def test_course_content_cards_mirror_the_rows_without_repeating_ids(
 
 @pytest.mark.django_db
 def test_an_empty_course_shows_each_outline_its_note_and_no_count(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """The Actions header cell stays a table cell and only its label is hidden
@@ -595,7 +617,9 @@ def test_an_empty_course_shows_each_outline_its_note_and_no_count(
 
 
 @pytest.mark.django_db
-def test_course_content_empty_part_shows_empty_message(staff_client: Client) -> None:
+def test_course_content_empty_part_shows_empty_message(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course = CourseFactory()
     ContentCollectionItemFactory(
         collection_object=course, child_object=CoursePartFactory(), order=0
@@ -609,7 +633,7 @@ def test_course_content_empty_part_shows_empty_message(staff_client: Client) -> 
 @pytest.mark.django_db
 @pytest.mark.parametrize("in_development", [True, False])
 def test_course_content_callout_shows_only_while_in_development(
-    staff_client: Client, in_development: bool
+    mock_site_context: Site, staff_client: Client, in_development: bool
 ) -> None:
     course = CourseFactory(table_of_contents_in_development=in_development)
 
@@ -620,7 +644,7 @@ def test_course_content_callout_shows_only_while_in_development(
 
 @pytest.mark.django_db
 def test_course_content_query_count_stays_bounded_as_children_grow(
-    staff_client: Client, django_assert_max_num_queries
+    mock_site_context: Site, staff_client: Client, django_assert_max_num_queries
 ) -> None:
     course = CourseFactory()
     part = CoursePartFactory()
@@ -638,6 +662,7 @@ def test_course_content_query_count_stays_bounded_as_children_grow(
 
 @pytest.mark.django_db
 def test_reference_panel_query_count_does_not_grow_with_topics(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -672,6 +697,7 @@ def _comment_counts(
 
 @pytest.mark.django_db
 def test_a_row_shows_the_open_comments_on_its_own_anchor_and_is_blank_at_zero(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, _item = _course_with_topic(TopicFactory(title="Commented"))
@@ -693,6 +719,7 @@ def test_a_row_shows_the_open_comments_on_its_own_anchor_and_is_blank_at_zero(
 
 @pytest.mark.django_db
 def test_the_count_names_its_comments_and_row_for_a_screen_reader(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, _item = _course_with_topic(TopicFactory(title="Welcome"))
@@ -707,6 +734,7 @@ def test_the_count_names_its_comments_and_row_for_a_screen_reader(
 
 @pytest.mark.django_db
 def test_a_course_wide_comment_counts_on_the_course_details_row_only(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, _item = _course_with_topic(TopicFactory(title="Intro"))
@@ -719,7 +747,9 @@ def test_a_course_wide_comment_counts_on_the_course_details_row_only(
 
 
 @pytest.mark.django_db
-def test_a_part_shows_no_count_for_the_comments_inside_it(staff_client: Client) -> None:
+def test_a_part_shows_no_count_for_the_comments_inside_it(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course = cast(CourseModel, CourseFactory())
     part = CoursePartFactory(title="Chapter")
     topic = TopicFactory(title="Inside")
@@ -763,6 +793,7 @@ def test_a_non_holders_quiz_rows_show_their_count(
 
 @pytest.mark.django_db
 def test_a_count_opens_the_same_preview_as_its_rows_preview_button(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, _item = _course_with_topic(TopicFactory(title="Commented"))
@@ -790,7 +821,7 @@ def test_a_count_opens_the_same_preview_as_its_rows_preview_button(
     ("comments", "help_text"), [(1, "1 open comment"), (2, "2 open comments")]
 )
 def test_an_outline_card_shows_its_open_comments_as_an_icon_only_above_zero(
-    staff_client: Client, comments: int, help_text: str
+    mock_site_context: Site, staff_client: Client, comments: int, help_text: str
 ) -> None:
     course, _item = _course_with_topic(TopicFactory(title="Commented"))
     ContentCollectionItemFactory(
@@ -827,6 +858,7 @@ def test_an_outline_card_shows_its_open_comments_as_an_icon_only_above_zero(
 
 @pytest.mark.django_db
 def test_a_child_placed_twice_shows_its_count_on_both_rows(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = cast(CourseModel, CourseFactory())
@@ -848,6 +880,7 @@ def test_a_child_placed_twice_shows_its_count_on_both_rows(
 
 @pytest.mark.django_db
 def test_another_courses_comment_on_the_same_topic_shows_no_count(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, _item = _course_with_topic(TopicFactory(title="Shared"))
@@ -861,6 +894,7 @@ def test_another_courses_comment_on_the_same_topic_shows_no_count(
 
 @pytest.mark.django_db
 def test_the_reference_outline_shows_the_count_of_a_topic(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = cast(CourseModel, CourseFactory())
@@ -876,6 +910,7 @@ def test_the_reference_outline_shows_the_count_of_a_topic(
 
 @pytest.mark.django_db
 def test_both_outline_panels_refresh_when_comments_change(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, _item = _course_with_topic()
@@ -895,6 +930,7 @@ def test_both_outline_panels_refresh_when_comments_change(
 
 @pytest.mark.django_db
 def test_the_content_tab_query_count_does_not_grow_with_children_or_comments(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -948,6 +984,7 @@ def _course_with_topic(topic: Model | None = None) -> tuple[CourseModel, Model]:
 
 @pytest.mark.django_db
 def test_opening_a_topic_preview_renders_it_read_only_in_the_widest_dialog(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1000,7 +1037,9 @@ def test_opening_a_topic_preview_renders_it_read_only_in_the_widest_dialog(
 
 
 @pytest.mark.django_db
-def test_an_activity_previews_without_comments(staff_client: Client) -> None:
+def test_an_activity_previews_without_comments(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     course = CourseFactory()
     item = ContentCollectionItemFactory(
@@ -1019,7 +1058,9 @@ def test_an_activity_previews_without_comments(staff_client: Client) -> None:
 
 
 @pytest.mark.django_db
-def test_a_topic_holding_a_content_link_previews(staff_client: Client) -> None:
+def test_a_topic_holding_a_content_link_previews(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     TopicFactory(file_path="1. welcome/content.md")
     topic = TopicFactory(
@@ -1039,7 +1080,9 @@ def test_a_topic_holding_a_content_link_previews(staff_client: Client) -> None:
 
 
 @pytest.mark.django_db
-def test_opening_a_topic_preview_writes_nothing(staff_client: Client) -> None:
+def test_opening_a_topic_preview_writes_nothing(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     FileFactory(file_path="pic.png", mime_type="image/png")
     FileFactory(file_path="notes.txt")
@@ -1069,7 +1112,9 @@ def test_opening_a_topic_preview_writes_nothing(staff_client: Client) -> None:
 
 
 @pytest.mark.django_db
-def test_a_topic_preview_renders_its_audio_components(staff_client: Client) -> None:
+def test_a_topic_preview_renders_its_audio_components(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     FileFactory(
         file_path="bravo.mp3", file_type=File.FileType.AUDIO, mime_type="audio/mpeg"
@@ -1092,7 +1137,9 @@ def test_a_topic_preview_renders_its_audio_components(staff_client: Client) -> N
 
 
 @pytest.mark.django_db
-def test_a_preview_of_another_courses_item_is_a_404(staff_client: Client) -> None:
+def test_a_preview_of_another_courses_item_is_a_404(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     course, _item = _course_with_topic()
     _other_course, other_item = _course_with_topic()
@@ -1104,7 +1151,9 @@ def test_a_preview_of_another_courses_item_is_a_404(staff_client: Client) -> Non
 
 
 @pytest.mark.django_db
-def test_a_preview_of_an_item_on_another_site_is_a_404(staff_client: Client) -> None:
+def test_a_preview_of_an_item_on_another_site_is_a_404(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     course, _item = _course_with_topic()
     with site_context(SiteFactory()):
@@ -1117,7 +1166,9 @@ def test_a_preview_of_an_item_on_another_site_is_a_404(staff_client: Client) -> 
 
 
 @pytest.mark.django_db
-def test_a_preview_of_a_part_row_is_a_404(staff_client: Client) -> None:
+def test_a_preview_of_a_part_row_is_a_404(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     course, _item = _course_with_topic()
     part_item = ContentCollectionItemFactory(
@@ -1135,7 +1186,7 @@ def test_a_preview_of_a_part_row_is_a_404(staff_client: Client) -> None:
     "item", ["", "not-a-uuid", "6f1c2f0e-3c1b-4a5e-9a57-0d1f6d3a9b11"]
 )
 def test_a_preview_with_a_missing_or_malformed_item_is_a_404(
-    staff_client: Client, item: str
+    mock_site_context: Site, staff_client: Client, item: str
 ) -> None:
     organisation = OrganisationFactory()
     course, _item = _course_with_topic()
@@ -1148,6 +1199,7 @@ def test_a_preview_with_a_missing_or_malformed_item_is_a_404(
 
 @pytest.mark.django_db
 def test_a_preview_by_post_is_a_404(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1161,6 +1213,7 @@ def test_a_preview_by_post_is_a_404(
 
 @pytest.mark.django_db
 def test_a_topic_inside_a_part_nested_in_a_part_can_be_previewed(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """The outline shows a Preview button at every depth, but the preview used
@@ -1245,6 +1298,7 @@ def _course_with_form(form: Model | None = None) -> tuple[CourseModel, Model]:
 
 @pytest.mark.django_db
 def test_a_form_preview_renders_every_question_type_disabled_and_writes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1292,6 +1346,7 @@ def test_a_form_preview_renders_every_question_type_disabled_and_writes_nothing(
 
 @pytest.mark.django_db
 def test_a_form_preview_lists_options_and_the_dropdown_answer_key_as_authored(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1332,6 +1387,7 @@ def _three_page_form(title: str = "Survey") -> tuple[Model, Model]:
 
 @pytest.mark.django_db
 def test_a_page_previews_alone_headed_by_its_place_and_its_condition(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1368,6 +1424,7 @@ def test_a_page_previews_alone_headed_by_its_place_and_its_condition(
 
 @pytest.mark.django_db
 def test_a_page_condition_names_its_question_as_rendered_text(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1393,7 +1450,9 @@ def test_a_page_condition_names_its_question_as_rendered_text(
 
 
 @pytest.mark.django_db
-def test_a_multi_page_form_previews_its_start_page(staff_client: Client) -> None:
+def test_a_multi_page_form_previews_its_start_page(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     form, _second = _three_page_form()
     course, item = _course_with_form(form)
@@ -1450,6 +1509,7 @@ def _drawing_lines(document: lxml.html.HtmlElement) -> list[str]:
     ],
 )
 def test_a_drawing_page_preview_says_what_a_sitting_draws(
+    mock_site_context: Site,
     staff_client: Client,
     group_size: int,
     unit_count: int,
@@ -1480,6 +1540,7 @@ def test_a_drawing_page_preview_says_what_a_sitting_draws(
 
 @pytest.mark.django_db
 def test_the_start_page_counts_only_what_a_sitting_draws(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     form = FormFactory(strategy=FormStrategy.CATEGORY_VALUE_SUM)
@@ -1496,6 +1557,7 @@ def test_the_start_page_counts_only_what_a_sitting_draws(
 
 @pytest.mark.django_db
 def test_a_drawing_quiz_row_states_the_per_sitting_question_count(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     form = FormFactory(strategy=FormStrategy.QUIZ)
@@ -1511,7 +1573,9 @@ def test_a_drawing_quiz_row_states_the_per_sitting_question_count(
 
 
 @pytest.mark.django_db
-def test_a_page_of_another_form_is_not_found(staff_client: Client) -> None:
+def test_a_page_of_another_form_is_not_found(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     form, _second = _three_page_form()
     _other, other_page = _three_page_form(title="Other survey")
@@ -1526,7 +1590,9 @@ def test_a_page_of_another_form_is_not_found(staff_client: Client) -> None:
 
 
 @pytest.mark.django_db
-def test_a_page_on_a_topic_is_not_found(staff_client: Client) -> None:
+def test_a_page_on_a_topic_is_not_found(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     _form, page = _three_page_form()
     course, item = _course_with_topic()
@@ -1540,7 +1606,9 @@ def test_a_page_on_a_topic_is_not_found(staff_client: Client) -> None:
 
 
 @pytest.mark.django_db
-def test_a_preview_of_another_courses_form_is_a_404(staff_client: Client) -> None:
+def test_a_preview_of_another_courses_form_is_a_404(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     course, _item = _course_with_form()
     _other_course, other_item = _course_with_form()
@@ -1552,7 +1620,9 @@ def test_a_preview_of_another_courses_form_is_a_404(staff_client: Client) -> Non
 
 
 @pytest.mark.django_db
-def test_a_preview_of_a_form_on_another_site_is_a_404(staff_client: Client) -> None:
+def test_a_preview_of_a_form_on_another_site_is_a_404(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     course, _item = _course_with_form()
     with site_context(SiteFactory()):
@@ -1582,6 +1652,7 @@ def test_a_form_of_a_course_belonging_only_to_another_organisation_cannot_be_pre
 
 @pytest.mark.django_db
 def test_a_form_preview_by_post_is_a_404(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1613,7 +1684,9 @@ def _marks(document: lxml.html.HtmlElement) -> list[lxml.html.HtmlElement]:
 
 
 @pytest.mark.django_db
-def test_a_quiz_preview_marks_exactly_the_correct_options(staff_client: Client) -> None:
+def test_a_quiz_preview_marks_exactly_the_correct_options(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     form = FormFactory()
     page = FormPageFactory(form=form)
@@ -1654,6 +1727,7 @@ def _course_details_preview_url(organisation: Organisation, course: CourseModel)
 
 @pytest.mark.django_db
 def test_the_course_details_preview_renders_the_learner_page_and_writes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1705,6 +1779,7 @@ def test_the_course_details_preview_renders_the_learner_page_and_writes_nothing(
 
 @pytest.mark.django_db
 def test_the_course_details_preview_by_post_is_a_404(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1885,6 +1960,7 @@ def _reference_preview(
 
 @pytest.mark.django_db
 def test_a_reference_topic_row_carries_a_preview_trigger_on_the_reference_url(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -1900,6 +1976,7 @@ def test_a_reference_topic_row_carries_a_preview_trigger_on_the_reference_url(
 
 @pytest.mark.django_db
 def test_a_reference_topic_preview_renders_and_comments_through_the_reference_actions(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1917,6 +1994,7 @@ def test_a_reference_topic_preview_renders_and_comments_through_the_reference_ac
 
 @pytest.mark.django_db
 def test_a_reference_item_is_a_404_on_the_course_content_url(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1931,6 +2009,7 @@ def test_a_reference_item_is_a_404_on_the_course_content_url(
 
 @pytest.mark.django_db
 def test_a_learning_path_item_is_a_404_on_the_reference_url(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1944,6 +2023,7 @@ def test_a_learning_path_item_is_a_404_on_the_reference_url(
 
 @pytest.mark.django_db
 def test_a_reference_item_listed_only_by_another_course_is_a_404(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1957,7 +2037,9 @@ def test_a_reference_item_listed_only_by_another_course_is_a_404(
 
 
 @pytest.mark.django_db
-def test_a_reference_item_on_another_site_is_a_404(staff_client: Client) -> None:
+def test_a_reference_item_on_another_site_is_a_404(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     course = CourseFactory()
     _reference_topic_item(course)
@@ -1970,7 +2052,9 @@ def test_a_reference_item_on_another_site_is_a_404(staff_client: Client) -> None
 
 
 @pytest.mark.django_db
-def test_a_part_nested_in_a_reference_part_is_a_404(staff_client: Client) -> None:
+def test_a_part_nested_in_a_reference_part_is_a_404(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     course = CourseFactory()
     part = CoursePartFactory()
@@ -1985,7 +2069,9 @@ def test_a_part_nested_in_a_reference_part_is_a_404(staff_client: Client) -> Non
 
 
 @pytest.mark.django_db
-def test_a_reference_part_pk_is_a_404(staff_client: Client) -> None:
+def test_a_reference_part_pk_is_a_404(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     course = CourseFactory()
     part = CoursePartFactory()
@@ -2003,7 +2089,7 @@ def test_a_reference_part_pk_is_a_404(staff_client: Client) -> None:
     "item", ["", "not-a-uuid", "6f1c2f0e-3c1b-4a5e-9a57-0d1f6d3a9b11"]
 )
 def test_a_reference_preview_with_a_missing_or_malformed_item_is_a_404(
-    staff_client: Client, item: str
+    mock_site_context: Site, staff_client: Client, item: str
 ) -> None:
     organisation = OrganisationFactory()
     course = CourseFactory()
@@ -2019,6 +2105,7 @@ def test_a_reference_preview_with_a_missing_or_malformed_item_is_a_404(
 
 @pytest.mark.django_db
 def test_a_reference_preview_by_post_is_a_404(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -2036,7 +2123,7 @@ def test_a_reference_preview_by_post_is_a_404(
 @pytest.mark.django_db
 @pytest.mark.parametrize("listing_course", [0, 1])
 def test_a_topic_in_a_shared_reference_part_previews_through_each_listing_course(
-    staff_client: Client, listing_course: int
+    mock_site_context: Site, staff_client: Client, listing_course: int
 ) -> None:
     organisation = OrganisationFactory()
     courses = [CourseFactory(), CourseFactory()]
@@ -2186,6 +2273,7 @@ def _step_target(button: lxml.html.HtmlElement) -> str:
 
 @pytest.mark.django_db
 def test_the_course_details_preview_has_previous_disabled_and_next_on_the_first_item(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -2203,7 +2291,9 @@ def test_the_course_details_preview_has_previous_disabled_and_next_on_the_first_
 
 @pytest.mark.django_db
 def test_a_topic_preview_steps_across_a_part_boundary_by_swapping_the_dialog(
-    staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
+    mock_site_context: Site,
+    staff_client: Client,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
 ) -> None:
     organisation = OrganisationFactory()
     course, items = _stepping_course()
@@ -2233,6 +2323,7 @@ def test_a_topic_preview_steps_across_a_part_boundary_by_swapping_the_dialog(
 
 @pytest.mark.django_db
 def test_a_multi_page_form_steps_to_its_first_page_and_its_last_page_to_the_next_item(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -2253,7 +2344,9 @@ def test_a_multi_page_form_steps_to_its_first_page_and_its_last_page_to_the_next
 
 
 @pytest.mark.django_db
-def test_the_last_row_has_next_disabled(staff_client: Client) -> None:
+def test_the_last_row_has_next_disabled(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     course, items = _stepping_course()
     url = _content_action_url(organisation, course, "preview_content")
@@ -2268,6 +2361,7 @@ def test_the_last_row_has_next_disabled(staff_client: Client) -> None:
 
 @pytest.mark.django_db
 def test_a_reference_preview_steps_only_within_the_reference_list(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -2318,6 +2412,7 @@ def _quiz_facts_block(document: lxml.html.HtmlElement) -> dict[str, str]:
 
 @pytest.mark.django_db
 def test_a_multi_page_quiz_row_shows_its_facts_in_place_of_the_count_chips(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     form, _pages = _quiz(
@@ -2351,6 +2446,7 @@ def test_a_multi_page_quiz_row_shows_its_facts_in_place_of_the_count_chips(
 
 @pytest.mark.django_db
 def test_a_timed_quiz_row_shows_its_time_limit_in_words(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     form, _pages = _quiz(1, time_limit_minutes=90)
@@ -2370,6 +2466,7 @@ def test_a_timed_quiz_row_shows_its_time_limit_in_words(
     ],
 )
 def test_a_quiz_row_shows_its_attempt_limit_and_waits(
+    mock_site_context: Site,
     staff_client: Client,
     max_attempts: int,
     retry_wait_minutes: list[int],
@@ -2387,7 +2484,9 @@ def test_a_quiz_row_shows_its_attempt_limit_and_waits(
 
 
 @pytest.mark.django_db
-def test_a_quiz_row_shows_its_disturbance_rule(staff_client: Client) -> None:
+def test_a_quiz_row_shows_its_disturbance_rule(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     form, _pages = _quiz(1, disturbance="auto_fail")
 
     facts = _quiz_facts_block(_drawing_page_preview(staff_client, form, None))
@@ -2397,6 +2496,7 @@ def test_a_quiz_row_shows_its_disturbance_rule(staff_client: Client) -> None:
 
 @pytest.mark.django_db
 def test_a_one_page_quiz_row_shows_its_facts_and_then_its_page(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     form, _pages = _quiz(1, quiz_pass_percentage=50)
@@ -2411,6 +2511,7 @@ def test_a_one_page_quiz_row_shows_its_facts_and_then_its_page(
 
 @pytest.mark.django_db
 def test_a_quiz_without_a_pass_mark_or_incorrect_answer_setting_says_so(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     form, _pages = _quiz(2, quiz_pass_percentage=None, quiz_show_incorrect=None)
@@ -2422,7 +2523,9 @@ def test_a_quiz_without_a_pass_mark_or_incorrect_answer_setting_says_so(
 
 
 @pytest.mark.django_db
-def test_a_quiz_page_row_shows_no_facts(staff_client: Client) -> None:
+def test_a_quiz_page_row_shows_no_facts(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     form, pages = _quiz(2)
 
     document = _drawing_page_preview(staff_client, form, pages[1])
@@ -2441,6 +2544,7 @@ def test_a_quiz_page_row_shows_no_facts(staff_client: Client) -> None:
     ],
 )
 def test_a_preview_heading_says_whether_it_shows_a_quiz(
+    mock_site_context: Site,
     staff_client: Client,
     strategy: FormStrategy,
     page_index: int | None,
@@ -2548,6 +2652,7 @@ def test_reference_rows_flag_a_retired_part_and_a_retired_topic(
 
 @pytest.mark.django_db
 def test_the_rendered_outline_badges_exactly_the_retired_rows_and_cards(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -2582,6 +2687,7 @@ def test_the_rendered_outline_badges_exactly_the_retired_rows_and_cards(
 
 @pytest.mark.django_db
 def test_a_form_preview_badges_exactly_the_retired_question_and_option(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -2613,7 +2719,9 @@ def test_a_form_preview_badges_exactly_the_retired_question_and_option(
 
 
 @pytest.mark.django_db
-def test_a_dropdown_preview_badges_a_retired_option(staff_client: Client) -> None:
+def test_a_dropdown_preview_badges_a_retired_option(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     form = FormFactory(title="Intake")
     page = FormPageFactory(form=form, order=0)
@@ -3133,6 +3241,7 @@ def _plain_preview(
 
 @pytest.mark.django_db
 def test_a_plain_content_preview_opens_over_the_course_page_and_closes_back_to_it(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -3151,6 +3260,7 @@ def test_a_plain_content_preview_opens_over_the_course_page_and_closes_back_to_i
 
 @pytest.mark.django_db
 def test_a_plain_preview_steps_with_links_that_carry_the_return_url(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -3175,6 +3285,7 @@ def test_a_plain_preview_steps_with_links_that_carry_the_return_url(
 
 @pytest.mark.django_db
 def test_a_plain_get_of_the_course_details_preview_closes_back_to_the_course_page(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -3218,7 +3329,9 @@ def _posted_with(box: lxml.html.HtmlElement) -> dict[str, str]:
 
 
 @pytest.mark.django_db
-def test_a_form_page_preview_comments_on_the_page(staff_client: Client) -> None:
+def test_a_form_page_preview_comments_on_the_page(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     course = cast(CourseModel, CourseFactory())
     form = FormFactory(title="Survey", strategy=FormStrategy.CATEGORY_VALUE_SUM)
@@ -3239,6 +3352,7 @@ def test_a_form_page_preview_comments_on_the_page(staff_client: Client) -> None:
 
 @pytest.mark.django_db
 def test_the_course_details_preview_comments_on_the_course_itself(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -3364,7 +3478,9 @@ def _rendered_row_counts(document: lxml.html.HtmlElement) -> dict[str, int]:
 
 @pytest.mark.django_db
 def test_the_content_tab_renders_only_top_level_rows_however_much_a_part_holds(
-    staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
+    mock_site_context: Site,
+    staff_client: Client,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
 ) -> None:
     organisation = OrganisationFactory()
     small = course_with_outline_groups(topics_per_part=1)
@@ -3432,6 +3548,7 @@ def _row_numbers(rows: list[lxml.html.HtmlElement]) -> list[str]:
 
 @pytest.mark.django_db
 def test_a_part_placed_twice_opens_each_placement_on_its_own_rows(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = cast(Organisation, OrganisationFactory())
@@ -3452,6 +3569,7 @@ def test_a_part_placed_twice_opens_each_placement_on_its_own_rows(
 
 @pytest.mark.django_db
 def test_a_group_key_of_another_course_or_of_the_other_table_is_a_404(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = cast(Organisation, OrganisationFactory())
@@ -3475,7 +3593,9 @@ def test_a_group_key_of_another_course_or_of_the_other_table_is_a_404(
 
 
 @pytest.mark.django_db
-def test_an_empty_part_fetches_its_note(staff_client: Client) -> None:
+def test_an_empty_part_fetches_its_note(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = cast(Organisation, OrganisationFactory())
     course = cast(CourseModel, CourseFactory())
     _place(course, CoursePartFactory(title="Bare part"))
@@ -3674,7 +3794,9 @@ def test_a_group_row_counts_what_is_inside_it_closed_and_only_itself_open(
 
 
 @pytest.mark.django_db
-def test_comment_totals_add_no_query(staff_client: Client) -> None:
+def test_comment_totals_add_no_query(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     course = course_with_outline_groups(topics_per_part=2)
     url = _interface_url(organisation.slug, f"courses/{course.pk}/__tabs/content")

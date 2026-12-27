@@ -75,6 +75,7 @@ def _assert_form_swapped_in(
 
 @pytest.mark.django_db
 def test_saving_the_bio_stores_it_with_a_toast_and_one_audit_entry(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory(bio="Old bio")
@@ -97,7 +98,9 @@ def test_saving_the_bio_stores_it_with_a_toast_and_one_audit_entry(
 
 
 @pytest.mark.django_db
-def test_a_save_that_changes_nothing_writes_no_entry(staff_client: Client) -> None:
+def test_a_save_that_changes_nothing_writes_no_entry(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory(bio="Same bio")
 
     response = _post(staff_client, _edit_url(organisation), {"bio": "Same bio"})
@@ -108,6 +111,7 @@ def test_a_save_that_changes_nothing_writes_no_entry(staff_client: Client) -> No
 
 @pytest.mark.django_db
 def test_a_bio_over_500_characters_answers_422_with_the_error_and_keeps_the_bio(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory(bio="Old bio")
@@ -125,6 +129,7 @@ def test_a_bio_over_500_characters_answers_422_with_the_error_and_keeps_the_bio(
 
 @pytest.mark.django_db
 def test_a_500_character_bio_with_windows_line_breaks_saves_counted_as_single_characters(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory(bio="")
@@ -138,7 +143,9 @@ def test_a_500_character_bio_with_windows_line_breaks_saves_counted_as_single_ch
 
 
 @pytest.mark.django_db
-def test_a_posted_name_is_ignored(staff_client: Client) -> None:
+def test_a_posted_name_is_ignored(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory(name="Original name", bio="Old bio")
 
     _post(
@@ -226,6 +233,7 @@ def _change_dialog_shows(
 
 @pytest.mark.django_db
 def test_each_change_dialog_lists_the_requirements_and_shows_the_example(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -249,6 +257,7 @@ def test_each_change_dialog_lists_the_requirements_and_shows_the_example(
 
 @pytest.mark.django_db
 def test_the_change_dialog_shows_the_stored_logo_when_there_is_one(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -266,7 +275,7 @@ def test_the_change_dialog_shows_the_stored_logo_when_there_is_one(
 @pytest.mark.django_db
 @pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
 def test_choosing_a_file_stores_it_in_that_logo_field_only_and_records_it(
-    staff_client: Client, field_name: str
+    mock_site_context: Site, staff_client: Client, field_name: str
 ) -> None:
     organisation = OrganisationFactory()
 
@@ -294,6 +303,7 @@ def test_choosing_a_file_stores_it_in_that_logo_field_only_and_records_it(
 @pytest.mark.django_db
 @pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
 def test_replacing_a_logo_with_another_extension_deletes_the_old_object(
+    mock_site_context: Site,
     staff_client: Client,
     django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     field_name: str,
@@ -318,7 +328,7 @@ def test_replacing_a_logo_with_another_extension_deletes_the_old_object(
 @pytest.mark.django_db
 @pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
 def test_a_text_file_answers_422_inside_the_dialog_and_saves_nothing(
-    staff_client: Client, field_name: str
+    mock_site_context: Site, staff_client: Client, field_name: str
 ) -> None:
     organisation = OrganisationFactory()
 
@@ -335,7 +345,9 @@ def test_a_text_file_answers_422_inside_the_dialog_and_saves_nothing(
 
 
 @pytest.mark.django_db
-def test_saving_with_no_file_asks_for_one(staff_client: Client) -> None:
+def test_saving_with_no_file_asks_for_one(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
 
     response = _post_files(staff_client, _change_url(organisation, "logo"), {})
@@ -347,6 +359,7 @@ def test_saving_with_no_file_asks_for_one(staff_client: Client) -> None:
 
 @pytest.mark.django_db
 def test_saving_with_no_file_over_a_stored_logo_asks_for_one_and_records_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -363,7 +376,9 @@ def test_saving_with_no_file_over_a_stored_logo_asks_for_one_and_records_nothing
 
 
 @pytest.mark.django_db
-def test_the_remove_confirm_names_the_logo(staff_client: Client) -> None:
+def test_the_remove_confirm_names_the_logo(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     field_name = "logo"
     organisation = OrganisationFactory()
     _logo_with_stored_file(organisation, field_name)
@@ -380,6 +395,7 @@ def test_the_remove_confirm_names_the_logo(staff_client: Client) -> None:
 @pytest.mark.django_db
 @pytest.mark.parametrize("field_name", LOGO_FIELD_NAMES)
 def test_confirming_remove_clears_the_logo_deletes_its_object_and_records_it(
+    mock_site_context: Site,
     staff_client: Client,
     django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     field_name: str,
@@ -403,6 +419,7 @@ def test_confirming_remove_clears_the_logo_deletes_its_object_and_records_it(
 @pytest.mark.django_db
 @pytest.mark.parametrize("action", ["change", "remove"])
 def test_a_failed_audit_write_keeps_the_stored_logo_and_its_object(
+    mock_site_context: Site,
     staff_client: Client,
     django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     monkeypatch: pytest.MonkeyPatch,
@@ -435,7 +452,9 @@ def test_a_failed_audit_write_keeps_the_stored_logo_and_its_object(
 
 
 @pytest.mark.django_db
-def test_remove_is_not_offered_for_an_empty_logo(staff_client: Client) -> None:
+def test_remove_is_not_offered_for_an_empty_logo(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
 
     page = staff_client.get(
@@ -471,6 +490,7 @@ def test_change_and_remove_refuse_anyone_without_the_organisations_settings(
 
 @pytest.mark.django_db
 def test_the_change_dialog_opened_without_javascript_closes_back_to_the_page(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -504,6 +524,7 @@ def _rename_entries(organisation: Organisation) -> list[AuditLogEntry]:
 
 @pytest.mark.django_db
 def test_renaming_changes_the_name_keeps_the_slug_and_writes_one_entry(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory(name="Old name")
@@ -524,7 +545,9 @@ def test_renaming_changes_the_name_keeps_the_slug_and_writes_one_entry(
 
 
 @pytest.mark.django_db
-def test_saving_the_same_name_writes_no_entry(staff_client: Client) -> None:
+def test_saving_the_same_name_writes_no_entry(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory(name="Same name")
 
     response = _post(staff_client, _name_url(organisation), {"name": "Same name"})
@@ -535,6 +558,7 @@ def test_saving_the_same_name_writes_no_entry(staff_client: Client) -> None:
 
 @pytest.mark.django_db
 def test_a_name_another_organisation_holds_answers_422_with_a_field_error(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     OrganisationFactory(name="Taken")
@@ -550,7 +574,9 @@ def test_a_name_another_organisation_holds_answers_422_with_a_field_error(
 
 
 @pytest.mark.django_db
-def test_a_name_held_on_another_site_saves(staff_client: Client) -> None:
+def test_a_name_held_on_another_site_saves(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     OrganisationFactory(name="Elsewhere", site=SiteFactory())
     organisation = OrganisationFactory(name="Mine")
 

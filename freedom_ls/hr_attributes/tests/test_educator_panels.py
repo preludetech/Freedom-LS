@@ -46,6 +46,7 @@ def _changed_entries() -> list[AuditLogEntry]:
 
 @pytest.mark.django_db
 def test_an_educator_with_the_capability_sees_registration_rules(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -58,7 +59,7 @@ def test_an_educator_with_the_capability_sees_registration_rules(
 
 @pytest.mark.django_db
 def test_switching_on_creates_the_row_records_the_change_and_queues_an_evaluation(
-    staff_client: Client, django_capture_on_commit_callbacks
+    mock_site_context: Site, staff_client: Client, django_capture_on_commit_callbacks
 ) -> None:
     organisation = OrganisationFactory()
 
@@ -87,7 +88,9 @@ def test_switching_on_creates_the_row_records_the_change_and_queues_an_evaluatio
 
 
 @pytest.mark.django_db
-def test_posting_the_same_value_again_writes_no_entry(staff_client: Client) -> None:
+def test_posting_the_same_value_again_writes_no_entry(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     url = _url(organisation, ACTION)
     _post(staff_client, url, {"registration_rules_enabled": "on"})
@@ -100,6 +103,7 @@ def test_posting_the_same_value_again_writes_no_entry(staff_client: Client) -> N
 
 @pytest.mark.django_db
 def test_a_first_save_updates_the_row_another_first_save_just_made(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()

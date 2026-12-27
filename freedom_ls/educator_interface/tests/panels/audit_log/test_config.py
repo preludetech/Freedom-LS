@@ -109,7 +109,9 @@ def test_a_cohort_admin_gets_a_404_on_the_audit_log_and_no_menu_entry(
 
 
 @pytest.mark.django_db
-def test_the_audit_log_export_honours_the_who_filter(staff_client: Client):
+def test_the_audit_log_export_honours_the_who_filter(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     ada = UserFactory(first_name="Ada", last_name="Admin")
     AuditLogEntryFactory(target=organisation, actor=ada, target_label="Match")
@@ -123,7 +125,9 @@ def test_the_audit_log_export_honours_the_who_filter(staff_client: Client):
 
 
 @pytest.mark.django_db
-def test_the_audit_log_export_honours_the_what_filter(staff_client: Client):
+def test_the_audit_log_export_honours_the_what_filter(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     AuditLogEntryFactory(
         target=organisation, action="cohort.created", target_label="Match"
@@ -140,7 +144,9 @@ def test_the_audit_log_export_honours_the_what_filter(staff_client: Client):
 
 
 @pytest.mark.django_db
-def test_the_audit_log_export_honours_the_when_filter(staff_client: Client):
+def test_the_audit_log_export_honours_the_when_filter(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     AuditLogEntryFactory(target=organisation, target_label="Recent")
     AuditLogEntryFactory(
@@ -158,6 +164,7 @@ def test_the_audit_log_export_honours_the_when_filter(staff_client: Client):
 
 @pytest.mark.django_db
 def test_the_audit_log_export_holds_a_runs_summary_and_every_per_object_entry(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -172,6 +179,7 @@ def test_the_audit_log_export_holds_a_runs_summary_and_every_per_object_entry(
 
 @pytest.mark.django_db
 def test_a_what_filter_on_the_per_object_action_drops_the_runs_summary(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -187,6 +195,7 @@ def test_a_what_filter_on_the_per_object_action_drops_the_runs_summary(
 
 @pytest.mark.django_db
 def test_the_audit_log_export_leaves_out_another_organisations_entries(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -200,6 +209,7 @@ def test_the_audit_log_export_leaves_out_another_organisations_entries(
 
 @pytest.mark.django_db
 def test_the_audit_log_export_leaves_out_another_sites_entries(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -214,6 +224,7 @@ def test_the_audit_log_export_leaves_out_another_sites_entries(
 
 @pytest.mark.django_db
 def test_the_audit_log_export_records_its_scope_and_applied_filters(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -237,6 +248,7 @@ def test_the_audit_log_export_records_its_scope_and_applied_filters(
 
 @pytest.mark.django_db
 def test_the_audit_log_export_is_named_for_the_organisation_and_omits_its_own_entry(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -324,6 +336,7 @@ def _export_targets(client: Client, organisation: Organisation) -> list[str]:
 
 @pytest.mark.django_db
 def test_the_export_target_reads_as_the_cells_label_and_the_learners_name(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -347,6 +360,7 @@ def test_the_export_target_reads_as_the_cells_label_and_the_learners_name(
 
 @pytest.mark.django_db
 def test_the_export_target_joins_several_names_with_semicolons(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -365,6 +379,7 @@ def test_the_export_target_joins_several_names_with_semicolons(
 
 @pytest.mark.django_db
 def test_the_export_target_names_a_deleted_learner_and_a_deleted_applicant(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -383,6 +398,7 @@ def test_the_export_target_names_a_deleted_learner_and_a_deleted_applicant(
 
 @pytest.mark.django_db
 def test_the_export_target_neutralises_a_formula_in_the_label_and_keeps_the_name(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -400,6 +416,7 @@ def test_the_export_target_neutralises_a_formula_in_the_label_and_keeps_the_name
 
 @pytest.mark.django_db
 def test_the_export_target_never_names_a_learner_of_another_site(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -422,7 +439,9 @@ def _export_with_entries(client: Client, organisation: Organisation, count: int)
 
 @pytest.mark.django_db
 def test_the_export_target_costs_the_same_queries_for_3_entries_as_for_30(
-    staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
+    mock_site_context: Site,
+    staff_client: Client,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
 ) -> None:
     """One chunk of rows resolves its people with one `Learner` lookup
     (selecting the user) and one `User` lookup, whatever the row count. A
@@ -439,7 +458,9 @@ def test_the_export_target_costs_the_same_queries_for_3_entries_as_for_30(
 
 @pytest.mark.django_db
 def test_the_learner_history_export_target_is_the_stored_label(
-    staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
+    mock_site_context: Site,
+    staff_client: Client,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
 ) -> None:
     """The learner History table does not name people, so its export holds
     the stored target label even for an entry with a learner subject."""

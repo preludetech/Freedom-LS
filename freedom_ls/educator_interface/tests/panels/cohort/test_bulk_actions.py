@@ -92,6 +92,7 @@ def _bulk_cohort(organisation: Organisation, **fields: object) -> Cohort:
 
 @pytest.mark.django_db
 def test_bulk_cohort_deactivate_confirmation_counts_changes_and_skips(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -113,6 +114,7 @@ def test_bulk_cohort_deactivate_confirmation_counts_changes_and_skips(
 
 @pytest.mark.django_db
 def test_bulk_cohort_deactivate_changes_only_active_cohorts(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -131,6 +133,7 @@ def test_bulk_cohort_deactivate_changes_only_active_cohorts(
 
 @pytest.mark.django_db
 def test_bulk_cohort_reactivate_confirmation_counts_changes_and_skips(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -154,6 +157,7 @@ def test_bulk_cohort_reactivate_confirmation_counts_changes_and_skips(
 
 @pytest.mark.django_db
 def test_bulk_cohort_reactivate_activates_inactive_cohorts(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -167,6 +171,7 @@ def test_bulk_cohort_reactivate_activates_inactive_cohorts(
 
 @pytest.mark.django_db
 def test_the_cohort_register_picker_offers_only_registerable_courses(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -182,6 +187,7 @@ def test_the_cohort_register_picker_offers_only_registerable_courses(
 
 @pytest.mark.django_db
 def test_bulk_cohort_register_confirmation_counts_changes_and_skips(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -214,6 +220,7 @@ def test_bulk_cohort_register_confirmation_counts_changes_and_skips(
 
 @pytest.mark.django_db
 def test_bulk_cohort_register_registers_and_announces_only_unregistered_active_cohorts(
+    mock_site_context: Site,
     staff_client: Client,
     django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     mocker: MockerFixture,
@@ -250,6 +257,7 @@ def test_bulk_cohort_register_registers_and_announces_only_unregistered_active_c
 
 @pytest.mark.django_db
 def test_bulk_cohort_register_refreshed_without_a_course_shows_no_error(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -340,6 +348,7 @@ def test_run_skips_a_cohort_that_was_already_inactive_rather_than_failing_it(
 
 @pytest.mark.django_db
 def test_bulk_cohort_unregister_confirmation_counts_changes_and_skips(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -372,6 +381,7 @@ def test_bulk_cohort_unregister_confirmation_counts_changes_and_skips(
 
 @pytest.mark.django_db
 def test_bulk_cohort_unregister_deactivates_the_active_registration(
+    mock_site_context: Site,
     staff_client: Client,
     django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
     mocker: MockerFixture,
@@ -402,6 +412,7 @@ def test_bulk_cohort_unregister_deactivates_the_active_registration(
 
 @pytest.mark.django_db
 def test_the_cohorts_bar_promotes_all_four_actions(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()

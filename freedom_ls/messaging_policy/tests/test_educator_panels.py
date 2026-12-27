@@ -135,6 +135,7 @@ def test_the_panel_renders_a_form_with_a_csrf_token_for_an_organisation_admin(
 
 @pytest.mark.django_db
 def test_the_default_names_the_site_row_that_supplies_the_value(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -148,7 +149,7 @@ def test_the_default_names_the_site_row_that_supplies_the_value(
 
 @pytest.mark.django_db
 def test_the_panel_is_absent_when_messaging_is_off(
-    staff_client: Client, settings: SettingsWrapper
+    mock_site_context: Site, staff_client: Client, settings: SettingsWrapper
 ) -> None:
     settings.MESSAGING_ENABLED = False
     organisation = OrganisationFactory()
@@ -162,7 +163,7 @@ def test_the_panel_is_absent_when_messaging_is_off(
 
 @pytest.mark.django_db
 def test_the_panel_is_absent_under_another_policy(
-    staff_client: Client, settings: SettingsWrapper
+    mock_site_context: Site, staff_client: Client, settings: SettingsWrapper
 ) -> None:
     settings.MESSAGING_POLICY = f"{__name__}.OtherPolicy"
     organisation = OrganisationFactory()
@@ -176,6 +177,7 @@ def test_the_panel_is_absent_under_another_policy(
 
 @pytest.mark.django_db
 def test_posting_the_fields_alone_saves_the_flags_and_logs_the_change(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -199,6 +201,7 @@ def test_posting_the_fields_alone_saves_the_flags_and_logs_the_change(
 
 @pytest.mark.django_db
 def test_a_browser_post_without_javascript_saves_and_redirects(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -219,6 +222,7 @@ def test_a_browser_post_without_javascript_saves_and_redirects(
 
 @pytest.mark.django_db
 def test_a_value_outside_the_choices_answers_422_and_saves_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -238,6 +242,7 @@ def test_a_value_outside_the_choices_answers_422_and_saves_nothing(
 
 @pytest.mark.django_db
 def test_the_organisation_panel_offers_the_roles_it_controls_and_names_the_default(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -263,6 +268,7 @@ def test_the_organisation_panel_offers_the_roles_it_controls_and_names_the_defau
 
 @pytest.mark.django_db
 def test_choosing_roles_stores_them_and_records_the_change(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -292,7 +298,9 @@ def test_choosing_roles_stores_them_and_records_the_change(
 
 
 @pytest.mark.django_db
-def test_inherit_for_the_roles_stores_none(staff_client: Client) -> None:
+def test_inherit_for_the_roles_stores_none(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     OrganisationMessagingConfigFactory(
         organisation=organisation, offered_educator_roles=["cohort_viewer"]
@@ -310,6 +318,7 @@ def test_inherit_for_the_roles_stores_none(staff_client: Client) -> None:
 
 @pytest.mark.django_db
 def test_a_role_the_organisation_does_not_control_is_refused(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -359,6 +368,7 @@ def test_an_admin_of_another_organisation_can_neither_read_nor_post(
 
 @pytest.mark.django_db
 def test_each_rows_select_is_named_for_its_setting_and_shows_the_stored_choice(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -403,6 +413,7 @@ def test_the_cohort_settings_tab_shows_the_panel_to_an_organisation_admin(
 
 @pytest.mark.django_db
 def test_the_cohort_panel_names_the_organisation_default_and_has_no_roles_row(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -420,6 +431,7 @@ def test_the_cohort_panel_names_the_organisation_default_and_has_no_roles_row(
 
 @pytest.mark.django_db
 def test_a_cohort_save_writes_the_cohort_row_and_shows_on_its_history(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory()
@@ -471,6 +483,7 @@ def test_an_admin_of_another_organisation_cannot_reach_a_cohorts_panel(
 
 @pytest.mark.django_db
 def test_an_inactive_cohort_shows_its_values_as_text_with_no_form_or_save(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(is_active=False)
@@ -497,6 +510,7 @@ def test_an_inactive_cohort_shows_its_values_as_text_with_no_form_or_save(
 
 @pytest.mark.django_db
 def test_a_stale_post_to_an_inactive_cohort_is_refused_and_writes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(is_active=False)
@@ -534,6 +548,7 @@ def test_the_learner_settings_tab_shows_the_panel_to_an_organisation_admin(
 
 @pytest.mark.django_db
 def test_the_learner_settings_tab_shows_the_panel_to_a_site_admin(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory()
@@ -546,6 +561,7 @@ def test_the_learner_settings_tab_shows_the_panel_to_a_site_admin(
 
 @pytest.mark.django_db
 def test_a_learner_in_disagreeing_cohorts_sees_a_line_per_cohort(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -578,6 +594,7 @@ def test_a_learner_in_disagreeing_cohorts_sees_a_line_per_cohort(
 
 @pytest.mark.django_db
 def test_a_learner_save_writes_the_learner_row_and_shows_on_their_history(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory()
@@ -633,6 +650,7 @@ def test_an_admin_of_another_organisation_cannot_reach_a_learners_panel(
 
 @pytest.mark.django_db
 def test_an_inactive_learner_shows_their_values_as_text_with_no_form_or_save(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory(is_active=False)
@@ -654,6 +672,7 @@ def test_an_inactive_learner_shows_their_values_as_text_with_no_form_or_save(
 
 @pytest.mark.django_db
 def test_a_stale_post_to_an_inactive_learner_is_refused_and_writes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory(is_active=False)
@@ -731,6 +750,7 @@ def test_a_cohort_admin_does_not_see_the_action_and_is_denied_its_url(
 
 @pytest.mark.django_db
 def test_the_cohort_dialog_names_the_course_and_holds_the_course_peer_row(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     registration = CohortCourseRegistrationFactory(
@@ -753,6 +773,7 @@ def test_the_cohort_dialog_names_the_course_and_holds_the_course_peer_row(
 
 @pytest.mark.django_db
 def test_the_learner_dialog_title_names_the_registrations_course(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     registration = LearnerCourseRegistrationFactory(
@@ -769,6 +790,7 @@ def test_the_learner_dialog_title_names_the_registrations_course(
 
 @pytest.mark.django_db
 def test_a_cohort_registration_override_saves_and_shows_on_the_cohorts_history(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     registration = CohortCourseRegistrationFactory()
@@ -791,6 +813,7 @@ def test_a_cohort_registration_override_saves_and_shows_on_the_cohorts_history(
 
 @pytest.mark.django_db
 def test_inherit_on_a_cohort_registration_stores_inherit(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     registration = CohortCourseRegistrationFactory()
@@ -810,6 +833,7 @@ def test_inherit_on_a_cohort_registration_stores_inherit(
 
 @pytest.mark.django_db
 def test_a_registration_of_another_cohort_or_organisation_is_a_404(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory()
@@ -831,6 +855,7 @@ def test_a_registration_of_another_cohort_or_organisation_is_a_404(
 
 @pytest.mark.django_db
 def test_an_inactive_cohorts_registrations_get_no_trigger_and_a_stale_post_is_refused(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(is_active=False)
@@ -850,7 +875,7 @@ def test_an_inactive_cohorts_registrations_get_no_trigger_and_a_stale_post_is_re
 
 @pytest.mark.django_db
 def test_the_registration_action_is_absent_when_the_gate_is_off(
-    staff_client: Client, settings: SettingsWrapper
+    mock_site_context: Site, staff_client: Client, settings: SettingsWrapper
 ) -> None:
     settings.MESSAGING_ENABLED = False
     registration = CohortCourseRegistrationFactory()
@@ -878,6 +903,7 @@ def test_an_organisation_admin_sees_the_action_on_an_individual_runs_page(
 
 @pytest.mark.django_db
 def test_a_cohort_runs_page_gets_no_messaging_trigger(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory()
@@ -910,6 +936,7 @@ def test_a_cohort_admin_is_denied_the_learner_registration_action(
 
 @pytest.mark.django_db
 def test_a_learner_registration_override_saves_and_shows_on_the_learners_history(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     registration = LearnerCourseRegistrationFactory()
@@ -933,6 +960,7 @@ def test_a_learner_registration_override_saves_and_shows_on_the_learners_history
 
 @pytest.mark.django_db
 def test_a_posted_registration_of_another_learner_is_ignored(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     registration = LearnerCourseRegistrationFactory()
@@ -950,6 +978,7 @@ def test_a_posted_registration_of_another_learner_is_ignored(
 
 @pytest.mark.django_db
 def test_an_inactive_learners_registration_post_is_refused_and_writes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory(is_active=False)
@@ -973,6 +1002,7 @@ def _server_open_dialog(response: HttpResponse) -> lxml.html.HtmlElement:
 
 @pytest.mark.django_db
 def test_the_registration_dialog_opens_closes_and_saves_with_javascript_off(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     registration = CohortCourseRegistrationFactory()

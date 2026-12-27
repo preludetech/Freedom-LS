@@ -9,12 +9,12 @@ from urllib.parse import urlparse
 
 import pytest
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.models import Site
 from django.core.cache import cache
 from django.test import Client, RequestFactory, override_settings
 from django.urls import reverse
 
-from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.tests.current_site import django_current_site
 from freedom_ls.tests.factories import SiteFactory
 
@@ -32,6 +32,7 @@ from freedom_ls.tests.storages import (
     PathlessFileSystemStorage,
     bind_pathless_storage,
 )
+from freedom_ls.tests.users import create_user_on
 
 _ONE_PIXEL_PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
@@ -45,7 +46,6 @@ if TYPE_CHECKING:
     from pytest_django.fixtures import SettingsWrapper
     from pytest_django.live_server_helper import LiveServer
 
-    from freedom_ls.accounts.models import User
     from freedom_ls.content_engine.models import Course
 
 
@@ -265,7 +265,7 @@ def current_site(site: Site) -> Iterator[Site]:
 def logged_in_client():
     """Factory: a Django test client logged in as the given user."""
 
-    def _make(user: "User") -> Client:
+    def _make(user: AbstractBaseUser) -> Client:
         client = Client()
         client.force_login(user)
         return client
@@ -274,10 +274,16 @@ def logged_in_client():
 
 
 @pytest.fixture
-def staff_client(mock_site_context, logged_in_client):
+def staff_client(
+    site: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+) -> Client:
     """The Django admin as a superuser -- admin classes under test here carry
-    no role-based narrowing of their own."""
-    return logged_in_client(UserFactory(superuser=True))
+    no role-based narrowing of their own.
+
+    Sets no site context: a test that needs one asks for `mock_site_context`
+    or `current_site` as well.
+    """
+    return logged_in_client(create_user_on(site, is_staff=True, is_superuser=True))
 
 
 @pytest.fixture

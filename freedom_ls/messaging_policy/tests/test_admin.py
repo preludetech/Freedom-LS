@@ -52,7 +52,9 @@ def _changelist_queries(staff_client: Client, url: str) -> int:
     return len(context.captured_queries)
 
 
-def test_the_changelist_row_costs_no_extra_query(staff_client: Client) -> None:
+def test_the_changelist_row_costs_no_extra_query(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     # A site has at most one row, so the empty changelist is the baseline.
     url = reverse(CHANGELIST_URL)
     with_no_rows = _changelist_queries(staff_client, url)
@@ -61,7 +63,9 @@ def test_the_changelist_row_costs_no_extra_query(staff_client: Client) -> None:
     assert _changelist_queries(staff_client, url) == with_no_rows
 
 
-def test_a_second_post_for_the_site_is_a_form_error(staff_client: Client) -> None:
+def test_a_second_post_for_the_site_is_a_form_error(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     SiteMessagingConfigFactory()
 
     response = staff_client.post(reverse(ADD_URL), POST_DATA)
@@ -87,6 +91,7 @@ def _choice_values(form: SiteMessagingConfigForm) -> set[str]:
 
 
 def test_the_add_page_shows_the_flags_no_site_field_and_the_offerable_roles(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     response = staff_client.get(reverse(ADD_URL))
@@ -133,7 +138,7 @@ def test_a_post_creates_the_sites_row_with_the_chosen_offered_roles(
     ids=["default_and_role", "unknown_key", "role_without_view_learner"],
 )
 def test_a_post_with_an_invalid_offered_roles_choice_is_a_form_error(
-    staff_client: Client, posted: list[str]
+    mock_site_context: Site, staff_client: Client, posted: list[str]
 ) -> None:
     response = staff_client.post(
         reverse(ADD_URL), {**POST_DATA, "offered_educator_roles": posted}
@@ -145,6 +150,7 @@ def test_a_post_with_an_invalid_offered_roles_choice_is_a_form_error(
 
 
 def test_the_change_page_of_a_row_using_the_settings_default_ticks_that_option(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     row = SiteMessagingConfigFactory(offered_educator_roles=None)
@@ -194,6 +200,7 @@ def test_no_other_messaging_config_is_registered_in_the_admin() -> None:
 
 
 def test_the_organisation_admin_page_carries_no_messaging_inline(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -219,6 +226,7 @@ def _site_config_url(row: SiteMessagingConfig) -> str:
 
 
 def test_a_flags_only_change_writes_a_messaging_config_entry_and_no_record_changed(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     row = SiteMessagingConfigFactory(
@@ -251,6 +259,7 @@ def test_a_flags_only_change_writes_a_messaging_config_entry_and_no_record_chang
 
 
 def test_an_add_writes_record_created_naming_no_flags(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     staff_client.post(
@@ -265,6 +274,7 @@ def test_an_add_writes_record_created_naming_no_flags(
 
 
 def test_a_roles_change_writes_record_changed_naming_only_the_roles_field(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     row = SiteMessagingConfigFactory(

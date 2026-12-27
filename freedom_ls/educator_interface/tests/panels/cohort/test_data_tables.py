@@ -267,6 +267,7 @@ def test_cohort_list_learner_count_excludes_a_removed_learner(
 
 @pytest.mark.django_db
 def test_cohort_list_courses_cell_omits_an_inactive_registration(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -286,7 +287,9 @@ def test_cohort_list_courses_cell_omits_an_inactive_registration(
 
 
 @pytest.mark.django_db
-def test_cohort_list_omits_an_inactive_cohort_by_default(staff_client: Client) -> None:
+def test_cohort_list_omits_an_inactive_cohort_by_default(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     CohortFactory(organisation=organisation, name="Running group")
     CohortFactory(organisation=organisation, name="Retired group", is_active=False)
@@ -301,6 +304,7 @@ def test_cohort_list_omits_an_inactive_cohort_by_default(staff_client: Client) -
 
 @pytest.mark.django_db
 def test_cohort_list_show_inactive_chip_reads_the_label_once(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """The applied toggle chip used to read "Show inactive: Show inactive"."""
@@ -320,6 +324,7 @@ def test_cohort_list_show_inactive_chip_reads_the_label_once(
 
 @pytest.mark.django_db
 def test_cohort_list_includes_an_inactive_cohort_with_a_badge_when_asked(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -408,6 +413,7 @@ class TestCohortListQueryCount:
 
 @pytest.mark.django_db
 def test_cohort_list_learners_cell_reads_zero_for_a_cohort_with_no_active_learners(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """The Learners cell showed the empty-value dash instead of 0."""
@@ -427,6 +433,7 @@ def test_cohort_list_learners_cell_reads_zero_for_a_cohort_with_no_active_learne
 
 @pytest.mark.django_db
 def test_the_cohorts_list_shows_created_as_day_month_year_and_24_hour_time(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -443,6 +450,7 @@ def test_the_cohorts_list_shows_created_as_day_month_year_and_24_hour_time(
 
 @pytest.mark.django_db
 def test_a_members_page_renders_an_inactive_cohorts_row_with_no_action_or_move(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     cohort = CohortFactory(
@@ -480,6 +488,7 @@ def test_cohorts_list_names_the_owner_under_the_shared_course_only(
 
 @pytest.mark.django_db
 def test_the_courses_tab_marks_a_retired_course_beside_its_title(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
@@ -498,6 +507,7 @@ def test_the_courses_tab_marks_a_retired_course_beside_its_title(
 
 @pytest.mark.django_db
 def test_cohorts_list_marks_a_retired_course_in_the_courses_column(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """The Courses column of the cohorts list named a retired course with no
@@ -518,6 +528,7 @@ def test_cohorts_list_marks_a_retired_course_in_the_courses_column(
 
 @pytest.mark.django_db
 def test_the_cohort_learners_tab_badges_the_course_with_a_spent_quiz(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -548,6 +559,7 @@ def test_the_cohort_learners_tab_badges_the_course_with_a_spent_quiz(
 
 @pytest.mark.django_db
 def test_the_cohort_learners_tab_query_count_does_not_grow_with_learner_count(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     def tab_query_count(learner_count: int) -> int:
@@ -569,6 +581,7 @@ def test_the_cohort_learners_tab_query_count_does_not_grow_with_learner_count(
 
 @pytest.mark.django_db
 def test_the_cohort_learners_tab_query_count_does_not_grow_with_extra_attempts(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     def tab_query_count(learner_count: int) -> int:

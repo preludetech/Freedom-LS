@@ -11,6 +11,7 @@ from django.contrib import messages
 from django.contrib.admin.models import LogEntry
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
+from django.contrib.sites.models import Site
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -78,7 +79,7 @@ def _bulk_delete(client: Client, repos: list[ContentRepo]) -> None:
 @pytest.mark.django_db
 @pytest.mark.parametrize("token", ["", STORED_TOKEN])
 def test_a_repo_can_be_added_with_or_without_a_token(
-    staff_client: Client, token: str
+    mock_site_context: Site, staff_client: Client, token: str
 ) -> None:
     response = staff_client.post(reverse(ADD_URL), _form_data(token=token))
 
@@ -88,6 +89,7 @@ def test_a_repo_can_be_added_with_or_without_a_token(
 
 @pytest.mark.django_db
 def test_a_duplicate_name_is_an_error_on_the_name_field(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     ContentRepoFactory(name="Algebra")
@@ -101,6 +103,7 @@ def test_a_duplicate_name_is_an_error_on_the_name_field(
 
 @pytest.mark.django_db
 def test_the_edit_page_does_not_contain_the_stored_token(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     repo = ContentRepoFactory(token=STORED_TOKEN)
@@ -113,6 +116,7 @@ def test_the_edit_page_does_not_contain_the_stored_token(
 
 @pytest.mark.django_db
 def test_a_re_render_after_another_field_fails_does_not_contain_the_token(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     repo = ContentRepoFactory(token=STORED_TOKEN)
@@ -128,6 +132,7 @@ def test_a_re_render_after_another_field_fails_does_not_contain_the_token(
 
 @pytest.mark.django_db
 def test_the_change_list_shows_token_status_and_not_the_token(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     ContentRepoFactory(name="With token", token=STORED_TOKEN)
@@ -142,6 +147,7 @@ def test_the_change_list_shows_token_status_and_not_the_token(
 
 @pytest.mark.django_db
 def test_a_view_only_user_sees_the_token_status_and_not_the_token(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     repo = ContentRepoFactory(token=STORED_TOKEN)
@@ -161,6 +167,7 @@ def test_a_view_only_user_sees_the_token_status_and_not_the_token(
 
 @pytest.mark.django_db
 def test_a_blank_token_on_edit_keeps_the_stored_one_and_stays_out_of_the_history(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     repo = ContentRepoFactory(token=STORED_TOKEN)
@@ -179,7 +186,9 @@ def test_a_blank_token_on_edit_keeps_the_stored_one_and_stays_out_of_the_history
 
 
 @pytest.mark.django_db
-def test_a_new_token_on_edit_replaces_the_stored_one(staff_client: Client) -> None:
+def test_a_new_token_on_edit_replaces_the_stored_one(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     repo = ContentRepoFactory(token=STORED_TOKEN)
 
     staff_client.post(
@@ -191,7 +200,9 @@ def test_a_new_token_on_edit_replaces_the_stored_one(staff_client: Client) -> No
 
 
 @pytest.mark.django_db
-def test_the_delete_page_refuses_a_repo_with_live_rows(staff_client: Client) -> None:
+def test_the_delete_page_refuses_a_repo_with_live_rows(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     repo = ContentRepoFactory(name="Algebra")
     _own_live_topic(repo)
     _own_live_topic(repo)
@@ -209,6 +220,7 @@ def test_the_delete_page_refuses_a_repo_with_live_rows(staff_client: Client) -> 
 
 @pytest.mark.django_db
 def test_a_bulk_delete_of_a_repo_with_rows_and_one_without_deletes_neither(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     owning = cast(ContentRepo, ContentRepoFactory())
@@ -221,7 +233,9 @@ def test_a_bulk_delete_of_a_repo_with_rows_and_one_without_deletes_neither(
 
 
 @pytest.mark.django_db
-def test_a_repo_that_owns_only_retired_rows_is_deleted(staff_client: Client) -> None:
+def test_a_repo_that_owns_only_retired_rows_is_deleted(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     repo = ContentRepoFactory()
     _own_retired_topic(repo)
     content_save = ContentSaveFactory(content_repo=repo)
@@ -236,6 +250,7 @@ def test_a_repo_that_owns_only_retired_rows_is_deleted(staff_client: Client) -> 
 
 @pytest.mark.django_db
 def test_the_change_list_shows_only_the_current_sites_repos(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     ContentRepoFactory(name="Ours")
@@ -249,7 +264,9 @@ def test_the_change_list_shows_only_the_current_sites_repos(
 
 
 @pytest.mark.django_db
-def test_another_sites_repo_cannot_be_deleted(staff_client: Client) -> None:
+def test_another_sites_repo_cannot_be_deleted(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     with site_context(SiteFactory(name="Other")):
         theirs = ContentRepoFactory(name="Theirs")
     url = reverse(DELETE_URL, args=[theirs.pk])
@@ -269,6 +286,7 @@ def _stall(save: ContentRepoSave) -> None:
 
 @pytest.mark.django_db
 def test_the_delete_page_refuses_a_repo_with_a_save_in_flight(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     repo = ContentRepoFactory(name="Algebra")
@@ -284,6 +302,7 @@ def test_the_delete_page_refuses_a_repo_with_a_save_in_flight(
 
 @pytest.mark.django_db
 def test_the_bulk_action_refuses_a_repo_with_a_save_in_flight(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     busy = cast(ContentRepo, ContentRepoFactory())
@@ -296,7 +315,9 @@ def test_the_bulk_action_refuses_a_repo_with_a_save_in_flight(
 
 
 @pytest.mark.django_db
-def test_a_repo_with_a_stalled_save_can_be_deleted(staff_client: Client) -> None:
+def test_a_repo_with_a_stalled_save_can_be_deleted(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     repo = ContentRepoFactory()
     _stall(ContentRepoSaveFactory(content_repo=repo))
 
@@ -307,6 +328,7 @@ def test_a_repo_with_a_stalled_save_can_be_deleted(staff_client: Client) -> None
 
 @pytest.mark.django_db
 def test_a_host_change_with_a_blank_token_removes_the_token_and_says_so(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     repo = ContentRepoFactory(token=STORED_TOKEN)
@@ -332,7 +354,7 @@ def test_a_host_change_with_a_blank_token_removes_the_token_and_says_so(
     ],
 )
 def test_a_change_that_keeps_the_host_keeps_the_token(
-    staff_client: Client, clone_url: str
+    mock_site_context: Site, staff_client: Client, clone_url: str
 ) -> None:
     repo = ContentRepoFactory(
         clone_url="https://git.example.com/org/algebra.git", token=STORED_TOKEN
@@ -351,6 +373,7 @@ def test_a_change_that_keeps_the_host_keeps_the_token(
 
 @pytest.mark.django_db
 def test_an_out_of_range_port_is_an_error_on_the_clone_url_field(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     repo = ContentRepoFactory(token=STORED_TOKEN)
@@ -366,6 +389,7 @@ def test_an_out_of_range_port_is_an_error_on_the_clone_url_field(
 
 @pytest.mark.django_db
 def test_correcting_a_stored_url_with_a_bad_port_removes_the_token(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     repo = ContentRepoFactory(
@@ -383,7 +407,9 @@ def test_correcting_a_stored_url_with_a_bad_port_removes_the_token(
 
 
 @pytest.mark.django_db
-def test_a_new_token_with_a_new_host_is_stored(staff_client: Client) -> None:
+def test_a_new_token_with_a_new_host_is_stored(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     repo = ContentRepoFactory(token=STORED_TOKEN)
 
     staff_client.post(

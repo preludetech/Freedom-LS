@@ -61,6 +61,7 @@ from freedom_ls.tests.site_context import drop_ambient_request
 
 @pytest.mark.django_db
 def test_an_active_cohorts_learners_tab_lists_its_members_with_their_controls(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -224,6 +225,7 @@ def test_the_courses_tab_shows_a_cohort_viewer_no_register_trigger(
 
 @pytest.mark.django_db
 def test_an_inactive_cohorts_courses_tab_shows_no_register_trigger(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory(), is_active=False)
@@ -250,6 +252,7 @@ def _deactivate_triggers(document: lxml.html.HtmlElement, cohort: Cohort) -> lis
 
 @pytest.mark.django_db
 def test_the_courses_tab_badges_each_status_and_offers_deactivate_only_when_active(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
@@ -275,6 +278,7 @@ def test_the_courses_tab_badges_each_status_and_offers_deactivate_only_when_acti
 
 @pytest.mark.django_db
 def test_an_inactive_cohorts_courses_tab_shows_no_deactivate_trigger(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory(), is_active=False)
@@ -367,6 +371,7 @@ def test_a_cohort_admin_gets_no_history_on_a_cohort_they_do_not_administer(
 
 @pytest.mark.django_db
 def test_the_courses_tab_lists_a_live_registration_and_names_it_in_its_trigger(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
@@ -392,6 +397,7 @@ def test_the_courses_tab_lists_a_live_registration_and_names_it_in_its_trigger(
 
 @pytest.mark.django_db
 def test_a_cohorts_learners_tab_exports_its_members_as_a_csv_named_for_the_cohort(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -430,6 +436,7 @@ def test_a_cohorts_learners_tab_exports_its_members_as_a_csv_named_for_the_cohor
 
 @pytest.mark.django_db
 def test_the_learners_export_neutralises_a_formula_looking_name_and_leaves_never_active_blank(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -452,6 +459,7 @@ def test_the_learners_export_neutralises_a_formula_looking_name_and_leaves_never
 
 @pytest.mark.django_db
 def test_the_learners_export_stays_scoped_when_the_site_thread_local_is_cleared(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -474,6 +482,7 @@ def test_the_learners_export_stays_scoped_when_the_site_thread_local_is_cleared(
 
 @pytest.mark.django_db
 def test_an_inactive_cohorts_learners_tab_renders_no_remove_or_move_control(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory(), is_active=False)
@@ -495,6 +504,7 @@ def test_an_inactive_cohorts_learners_tab_renders_no_remove_or_move_control(
 
 @pytest.mark.django_db
 def test_an_inactive_cohorts_learners_tab_renders_no_add_learners_control(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory(), is_active=False)
@@ -511,6 +521,7 @@ def test_an_inactive_cohorts_learners_tab_renders_no_add_learners_control(
 
 @pytest.mark.django_db
 def test_an_empty_cohort_history_tab_shows_its_empty_state_and_refreshes_on_member_changes(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """Adding a staff member from the Settings tab writes a role.assigned
@@ -532,6 +543,7 @@ def test_an_empty_cohort_history_tab_shows_its_empty_state_and_refreshes_on_memb
 
 @pytest.mark.django_db
 def test_an_add_shows_on_the_cohort_history_tab_and_not_on_another_cohort(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -554,6 +566,7 @@ def test_an_add_shows_on_the_cohort_history_tab_and_not_on_another_cohort(
 
 @pytest.mark.django_db
 def test_the_cohort_history_who_filter_names_only_this_cohorts_actors(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -594,6 +607,7 @@ def test_a_cohort_viewer_gets_no_cohort_history_tab_and_a_404_on_its_url(
 
 @pytest.mark.django_db
 def test_a_cohort_registration_shows_on_the_cohort_history_tab(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
@@ -610,6 +624,7 @@ def test_a_cohort_registration_shows_on_the_cohort_history_tab(
 
 @pytest.mark.django_db
 def test_the_cohort_history_tab_names_who_each_row_is_about(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -633,6 +648,7 @@ def test_the_cohort_history_tab_names_who_each_row_is_about(
 
 @pytest.mark.django_db
 def test_the_cohort_history_card_names_who_the_row_is_about(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
@@ -651,6 +667,7 @@ def test_the_cohort_history_card_names_who_the_row_is_about(
 
 @pytest.mark.django_db
 def test_the_cohort_history_card_shows_who_the_target_and_the_hidden_reason(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
@@ -684,6 +701,7 @@ def _cohort_entry(cohort: Cohort, **overrides: object) -> AuditLogEntry:
 
 @pytest.mark.django_db
 def test_the_cohort_history_export_holds_only_entries_naming_the_cohort(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -702,6 +720,7 @@ def test_the_cohort_history_export_holds_only_entries_naming_the_cohort(
 
 @pytest.mark.django_db
 def test_the_cohort_history_export_is_named_for_the_cohort_and_logged_in_the_audit_log_only(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -737,7 +756,9 @@ def test_the_cohort_history_export_is_named_for_the_cohort_and_logged_in_the_aud
 
 
 @pytest.mark.django_db
-def test_the_cohort_history_toolbar_offers_the_csv_export(staff_client: Client) -> None:
+def test_the_cohort_history_toolbar_offers_the_csv_export(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
     _cohort_entry(cohort)
 
@@ -770,7 +791,9 @@ def test_a_cohort_admin_exports_the_history_of_a_cohort_they_administer(
 
 @pytest.mark.django_db
 def test_the_cohort_history_names_the_learner_an_entry_is_about(
-    staff_client: Client, django_assert_max_num_queries: DjangoAssertNumQueries
+    mock_site_context: Site,
+    staff_client: Client,
+    django_assert_max_num_queries: DjangoAssertNumQueries,
 ) -> None:
     """Naming the learner an entry is about costs the `Learner` keys lookup
     (with `select_related("user")`) and the visibility query behind the learner
@@ -800,6 +823,7 @@ def test_the_cohort_history_names_the_learner_an_entry_is_about(
 
 @pytest.mark.django_db
 def test_the_cohort_history_export_target_names_the_learner(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()

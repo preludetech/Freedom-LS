@@ -878,7 +878,9 @@ def test_a_learner_config_entry_names_the_learner_without_their_email(
 
 
 @pytest.mark.django_db
-def test_the_organisation_autocomplete_answers(staff_client: Client) -> None:
+def test_the_organisation_autocomplete_answers(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory(name="Acme")
 
     response = staff_client.get(

@@ -11,6 +11,7 @@ from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.transport import Transport
 
 from django.conf import settings
+from django.contrib.sites.models import Site
 from django.core.handlers.wsgi import WSGIHandler
 from django.core.signals import request_finished, request_started
 from django.db import close_old_connections
@@ -90,7 +91,7 @@ def captured_sentry(request: pytest.FixtureRequest) -> Iterator[CapturingTranspo
 @pytest.mark.django_db
 @pytest.mark.urls("freedom_ls.deployment.tests.root_urls")
 def test_an_event_from_a_request_carries_no_authorization_header(
-    staff_client: Client, captured_sentry: CapturingTransport
+    mock_site_context: Site, staff_client: Client, captured_sentry: CapturingTransport
 ) -> None:
     # The Django test client skips the WSGI entry point, which is where the
     # SDK attaches request data to events, so the request goes through

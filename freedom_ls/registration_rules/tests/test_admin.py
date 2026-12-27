@@ -73,7 +73,9 @@ RULE_ADD = "admin:freedom_ls_registration_rules_registrationrule_add"
 
 
 @pytest.mark.django_db
-def test_add_page_offers_only_name_organisation_course_and_outcome(staff_client):
+def test_add_page_offers_only_name_organisation_course_and_outcome(
+    mock_site_context, staff_client
+):
     # Act
     response = staff_client.get(reverse(RULE_ADD))
 
@@ -88,7 +90,9 @@ def test_add_page_offers_only_name_organisation_course_and_outcome(staff_client)
 
 
 @pytest.mark.django_db
-def test_saving_a_new_rule_lands_on_its_change_page_disabled(staff_client):
+def test_saving_a_new_rule_lands_on_its_change_page_disabled(
+    mock_site_context, staff_client
+):
     # Arrange
     organisation = OrganisationFactory()
     course = CourseFactory()
@@ -113,7 +117,9 @@ def test_saving_a_new_rule_lands_on_its_change_page_disabled(staff_client):
 
 
 @pytest.mark.django_db
-def test_organisation_and_course_are_read_only_on_the_change_page(staff_client):
+def test_organisation_and_course_are_read_only_on_the_change_page(
+    mock_site_context, staff_client
+):
     # Arrange
     rule = RegistrationRuleFactory()
 
@@ -134,7 +140,7 @@ def test_organisation_and_course_are_read_only_on_the_change_page(staff_client):
 
 
 @pytest.mark.django_db
-def test_an_enabled_rule_cannot_be_deleted(staff_client):
+def test_an_enabled_rule_cannot_be_deleted(mock_site_context, staff_client):
     # Arrange
     rule = RegistrationRuleFactory(is_enabled=True)
 
@@ -147,7 +153,7 @@ def test_an_enabled_rule_cannot_be_deleted(staff_client):
 
 
 @pytest.mark.django_db
-def test_a_disabled_rule_can_be_deleted(staff_client):
+def test_a_disabled_rule_can_be_deleted(mock_site_context, staff_client):
     # Arrange
     rule = RegistrationRuleFactory(is_enabled=False)
 
@@ -165,7 +171,9 @@ def _mark_run_applied(rule: RegistrationRule) -> None:
 
 
 @pytest.mark.django_db
-def test_deleting_a_disabled_rule_leaves_its_registrations_with_its_name(staff_client):
+def test_deleting_a_disabled_rule_leaves_its_registrations_with_its_name(
+    mock_site_context, staff_client
+):
     # Arrange
     link = RuleRegistrationFactory(rule__is_enabled=False)
     rule_name = link.rule.name
@@ -182,6 +190,7 @@ def test_deleting_a_disabled_rule_leaves_its_registrations_with_its_name(staff_c
 
 @pytest.mark.django_db
 def test_a_disabled_rule_still_holding_active_registrations_cannot_be_deleted_before_its_run(
+    mock_site_context,
     staff_client,
 ):
     """Deleted before the run that retracts them, the rows would stay active
@@ -201,6 +210,7 @@ def test_a_disabled_rule_still_holding_active_registrations_cannot_be_deleted_be
 
 @pytest.mark.django_db
 def test_a_disabled_rule_holding_only_inactive_registrations_can_be_deleted_before_its_run(
+    mock_site_context,
     staff_client,
 ):
     # Arrange
@@ -220,6 +230,7 @@ def test_a_disabled_rule_holding_only_inactive_registrations_can_be_deleted_befo
 
 @pytest.mark.django_db
 def test_bulk_delete_confirmation_names_a_rule_still_retracting_as_protected(
+    mock_site_context,
     staff_client,
 ):
     # Arrange
@@ -238,7 +249,9 @@ def test_bulk_delete_confirmation_names_a_rule_still_retracting_as_protected(
 
 
 @pytest.mark.django_db
-def test_bulk_delete_confirmation_names_an_enabled_rule_as_protected(staff_client):
+def test_bulk_delete_confirmation_names_an_enabled_rule_as_protected(
+    mock_site_context, staff_client
+):
     # Arrange
     enabled = RegistrationRuleFactory(is_enabled=True)
     disabled = RegistrationRuleFactory(is_enabled=False)
@@ -263,6 +276,7 @@ JOB_TITLE_DELETE = "admin:freedom_ls_hr_attributes_jobtitle_delete"
 
 @pytest.mark.django_db
 def test_the_delete_page_of_an_entry_a_rule_names_lists_the_rule_as_protected(
+    mock_site_context,
     staff_client,
 ):
     # Arrange
@@ -281,7 +295,9 @@ def test_the_delete_page_of_an_entry_a_rule_names_lists_the_rule_as_protected(
 
 
 @pytest.mark.django_db
-def test_an_entry_a_rule_names_is_not_deleted_from_the_admin(staff_client):
+def test_an_entry_a_rule_names_is_not_deleted_from_the_admin(
+    mock_site_context, staff_client
+):
     # Arrange
     entry = JobTitleFactory()
     AttributeRuleConditionsFactory(
@@ -320,7 +336,9 @@ def _change_page(client, rule: RegistrationRule):
 
 
 @pytest.mark.django_db
-def test_the_change_page_offers_the_organisations_active_entries(staff_client):
+def test_the_change_page_offers_the_organisations_active_entries(
+    mock_site_context, staff_client
+):
     # Arrange
     rule = RegistrationRuleFactory()
     active = JobTitleFactory(organisation=rule.organisation)
@@ -336,6 +354,7 @@ def test_the_change_page_offers_the_organisations_active_entries(staff_client):
 
 @pytest.mark.django_db
 def test_the_change_page_keeps_labels_and_warns_about_a_held_inactive_entry(
+    mock_site_context,
     staff_client,
 ):
     # Arrange
@@ -354,7 +373,9 @@ def test_the_change_page_keeps_labels_and_warns_about_a_held_inactive_entry(
 
 
 @pytest.mark.django_db
-def test_an_entry_of_another_organisation_is_refused_on_its_picker(staff_client):
+def test_an_entry_of_another_organisation_is_refused_on_its_picker(
+    mock_site_context, staff_client
+):
     # Arrange
     rule = RegistrationRuleFactory()
     foreign = JobTitleFactory()
@@ -372,7 +393,9 @@ def test_an_entry_of_another_organisation_is_refused_on_its_picker(staff_client)
 
 
 @pytest.mark.django_db
-def test_posting_an_organisations_entry_saves_it_on_the_rule(staff_client):
+def test_posting_an_organisations_entry_saves_it_on_the_rule(
+    mock_site_context, staff_client
+):
     # Arrange
     rule = RegistrationRuleFactory()
     entry = DepartmentFactory(organisation=rule.organisation)
@@ -389,7 +412,7 @@ def test_posting_an_organisations_entry_saves_it_on_the_rule(staff_client):
 
 @pytest.mark.django_db
 def test_saving_the_inline_queues_an_evaluation_of_the_rule(
-    staff_client, settings, django_capture_on_commit_callbacks
+    mock_site_context, staff_client, settings, django_capture_on_commit_callbacks
 ):
     # Arrange
     settings.TASKS = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
@@ -409,7 +432,9 @@ def test_saving_the_inline_queues_an_evaluation_of_the_rule(
 
 
 @pytest.mark.django_db
-def test_each_rule_is_offered_only_its_own_organisations_entries(staff_client):
+def test_each_rule_is_offered_only_its_own_organisations_entries(
+    mock_site_context, staff_client
+):
     # Arrange
     first_rule, second_rule = RegistrationRuleFactory.create_batch(2)
     first_entry = JobTitleFactory(organisation=first_rule.organisation)
@@ -425,7 +450,9 @@ def test_each_rule_is_offered_only_its_own_organisations_entries(staff_client):
 
 
 @pytest.mark.django_db
-def test_the_change_page_does_not_warn_when_every_held_entry_is_active(staff_client):
+def test_the_change_page_does_not_warn_when_every_held_entry_is_active(
+    mock_site_context, staff_client
+):
     # Arrange
     rule = RegistrationRuleFactory()
     held = JobTitleFactory(organisation=rule.organisation)
@@ -447,7 +474,7 @@ def test_the_change_page_does_not_warn_when_every_held_entry_is_active(staff_cli
     [(False, True), (True, False)],
 )
 def test_the_changelist_flags_a_rule_that_uses_an_inactive_entry(
-    staff_client, is_active, expected
+    mock_site_context, staff_client, is_active, expected
 ):
     # Arrange
     rule = RegistrationRuleFactory()
@@ -993,6 +1020,7 @@ def _disabled_recommend_rule():
 
 @pytest.mark.django_db
 def test_a_disabled_recommend_rule_still_holding_recommendations_cannot_be_deleted_before_its_run(
+    mock_site_context,
     staff_client,
 ):
     # Arrange
@@ -1010,6 +1038,7 @@ def test_a_disabled_recommend_rule_still_holding_recommendations_cannot_be_delet
 
 @pytest.mark.django_db
 def test_a_disabled_recommend_rule_is_deleted_with_its_sole_recommendation_once_applied(
+    mock_site_context,
     staff_client,
 ):
     # Arrange
@@ -1033,6 +1062,7 @@ def test_a_disabled_recommend_rule_is_deleted_with_its_sole_recommendation_once_
 
 @pytest.mark.django_db
 def test_a_disabled_recommend_rule_holding_nothing_can_be_deleted_before_its_run(
+    mock_site_context,
     staff_client,
 ):
     # Arrange
@@ -1048,6 +1078,7 @@ def test_a_disabled_recommend_rule_holding_nothing_can_be_deleted_before_its_run
 
 @pytest.mark.django_db
 def test_bulk_delete_confirmation_names_a_recommend_rule_still_removing_as_protected(
+    mock_site_context,
     staff_client,
 ):
     # Arrange
@@ -1078,7 +1109,9 @@ def _recommended_count(response) -> int:
 
 
 @pytest.mark.django_db
-def test_the_delete_page_names_the_recommendations_only_the_rule_holds(staff_client):
+def test_the_delete_page_names_the_recommendations_only_the_rule_holds(
+    mock_site_context, staff_client
+):
     # Arrange
     rule = _disabled_recommend_rule()
     other = _disabled_recommend_rule()
@@ -1099,6 +1132,7 @@ def test_the_delete_page_names_the_recommendations_only_the_rule_holds(staff_cli
 
 @pytest.mark.django_db
 def test_the_bulk_delete_confirmation_names_a_recommendation_two_selected_rules_share_once(
+    mock_site_context,
     staff_client,
 ):
     # Arrange
@@ -1126,6 +1160,7 @@ def test_the_bulk_delete_confirmation_names_a_recommendation_two_selected_rules_
 
 @pytest.mark.django_db
 def test_the_delete_page_costs_the_same_queries_however_many_recommendations_the_rule_holds(
+    mock_site_context,
     staff_client,
 ):
     def queries_for(count: int) -> int:
@@ -1140,7 +1175,9 @@ def test_the_delete_page_costs_the_same_queries_however_many_recommendations_the
 
 
 @pytest.mark.django_db
-def test_a_post_to_the_change_page_cannot_change_the_outcome(staff_client):
+def test_a_post_to_the_change_page_cannot_change_the_outcome(
+    mock_site_context, staff_client
+):
     # Arrange
     rule = RegistrationRuleFactory(outcome=RegistrationRule.Outcome.REGISTER)
 
@@ -1511,7 +1548,9 @@ def test_the_made_by_filter_narrows_each_way(staff_client, mock_site_context):
 
 
 @pytest.mark.django_db
-def test_the_delete_page_warns_for_a_rule_made_recommendation(staff_client):
+def test_the_delete_page_warns_for_a_rule_made_recommendation(
+    mock_site_context, staff_client
+):
     # Arrange
     made = RuleRecommendationFactory().recommendation
 
@@ -1523,7 +1562,9 @@ def test_the_delete_page_warns_for_a_rule_made_recommendation(staff_client):
 
 
 @pytest.mark.django_db
-def test_the_delete_page_does_not_warn_for_a_staff_made_recommendation(staff_client):
+def test_the_delete_page_does_not_warn_for_a_staff_made_recommendation(
+    mock_site_context, staff_client
+):
     # Arrange
     row = RecommendedCourseFactory()
 
@@ -1536,6 +1577,7 @@ def test_the_delete_page_does_not_warn_for_a_staff_made_recommendation(staff_cli
 
 @pytest.mark.django_db
 def test_bulk_delete_confirmation_warns_when_any_selected_row_is_rule_made(
+    mock_site_context,
     staff_client,
 ):
     # Arrange
@@ -1556,7 +1598,9 @@ def test_bulk_delete_confirmation_warns_when_any_selected_row_is_rule_made(
 
 
 @pytest.mark.django_db
-def test_bulk_delete_confirmation_does_not_warn_for_staff_made_rows(staff_client):
+def test_bulk_delete_confirmation_does_not_warn_for_staff_made_rows(
+    mock_site_context, staff_client
+):
     # Arrange
     row = RecommendedCourseFactory()
 
@@ -1571,7 +1615,9 @@ def test_bulk_delete_confirmation_does_not_warn_for_staff_made_rows(staff_client
 
 
 @pytest.mark.django_db
-def test_the_warning_is_not_shown_after_the_delete_itself(staff_client):
+def test_the_warning_is_not_shown_after_the_delete_itself(
+    mock_site_context, staff_client
+):
     # Arrange
     made = RuleRecommendationFactory().recommendation
 
@@ -1711,6 +1757,7 @@ def _readonly_field_names(response) -> set[str]:
 
 @pytest.mark.django_db
 def test_the_change_page_of_a_rule_made_recommendation_fixes_its_user_and_course(
+    mock_site_context,
     staff_client,
 ):
     # Arrange
@@ -1727,6 +1774,7 @@ def test_the_change_page_of_a_rule_made_recommendation_fixes_its_user_and_course
 
 @pytest.mark.django_db
 def test_the_change_page_of_a_staff_made_recommendation_leaves_user_and_course_editable(
+    mock_site_context,
     staff_client,
 ):
     # Arrange

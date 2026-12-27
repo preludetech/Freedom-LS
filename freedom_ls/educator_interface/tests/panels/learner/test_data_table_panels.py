@@ -13,6 +13,7 @@ from uuid import uuid4
 import lxml.html
 import pytest
 
+from django.contrib.sites.models import Site
 from django.test import Client
 from django.utils import timezone
 
@@ -69,6 +70,7 @@ from freedom_ls.tests.panel_triggers import trigger_url
 
 @pytest.mark.django_db
 def test_a_cohorts_card_row_shows_the_join_date_and_triggers_naming_the_cohort(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -92,7 +94,9 @@ def test_a_cohorts_card_row_shows_the_join_date_and_triggers_naming_the_cohort(
 
 
 @pytest.mark.django_db
-def test_the_history_tab_renders_its_empty_state(staff_client: Client):
+def test_the_history_tab_renders_its_empty_state(
+    mock_site_context: Site, staff_client: Client
+):
     learner = LearnerFactory(organisation=OrganisationFactory())
 
     response = staff_client.get(
@@ -106,7 +110,9 @@ def test_the_history_tab_renders_its_empty_state(staff_client: Client):
 
 
 @pytest.mark.django_db
-def test_the_history_tab_lists_entries_naming_the_learner_only(staff_client: Client):
+def test_the_history_tab_lists_entries_naming_the_learner_only(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     other = LearnerFactory(organisation=organisation)
@@ -121,7 +127,9 @@ def test_the_history_tab_lists_entries_naming_the_learner_only(staff_client: Cli
 
 
 @pytest.mark.django_db
-def test_the_history_tab_lists_the_newest_entry_first(staff_client: Client):
+def test_the_history_tab_lists_the_newest_entry_first(
+    mock_site_context: Site, staff_client: Client
+):
     learner = LearnerFactory(organisation=OrganisationFactory())
     now = timezone.now()
     _history_entry(learner, reason="older", created_at=now - timedelta(hours=1))
@@ -134,6 +142,7 @@ def test_the_history_tab_lists_the_newest_entry_first(staff_client: Client):
 
 @pytest.mark.django_db
 def test_the_history_tab_pages_stably_when_entries_share_a_timestamp(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     learner = LearnerFactory(organisation=OrganisationFactory())
@@ -156,7 +165,9 @@ def test_the_history_tab_pages_stably_when_entries_share_a_timestamp(
 
 
 @pytest.mark.django_db
-def test_the_history_tab_of_an_entry_with_no_actor_or_reason(staff_client: Client):
+def test_the_history_tab_of_an_entry_with_no_actor_or_reason(
+    mock_site_context: Site, staff_client: Client
+):
     """Read by a superuser, whose list is not narrowed, so it has no scope line."""
     learner = LearnerFactory(organisation=OrganisationFactory())
     when = datetime(2026, 3, 4, 10, 14, tzinfo=UTC)
@@ -183,7 +194,9 @@ def test_the_history_tab_of_an_entry_with_no_actor_or_reason(staff_client: Clien
 
 
 @pytest.mark.django_db
-def test_the_history_tab_escapes_user_derived_text(staff_client: Client):
+def test_the_history_tab_escapes_user_derived_text(
+    mock_site_context: Site, staff_client: Client
+):
     learner = LearnerFactory(organisation=OrganisationFactory())
     _history_entry(learner, actor_label="<b>actor</b>", reason="<b>why</b>")
 
@@ -201,6 +214,7 @@ def test_the_history_tab_escapes_user_derived_text(staff_client: Client):
 
 @pytest.mark.django_db
 def test_a_history_entry_with_a_reason_has_three_cells_a_toggle_and_a_card(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     learner = LearnerFactory(organisation=OrganisationFactory())
@@ -238,6 +252,7 @@ def test_a_history_entry_with_a_reason_has_three_cells_a_toggle_and_a_card(
 
 @pytest.mark.django_db
 def test_the_history_tab_shows_the_code_of_a_deactivated_action(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     learner = LearnerFactory(organisation=OrganisationFactory())
@@ -509,7 +524,7 @@ def test_an_admin_of_another_organisation_gets_a_404_on_the_history_tab(
 
 @pytest.mark.django_db
 def test_the_history_tab_renders_within_a_query_budget(
-    staff_client: Client, django_assert_max_num_queries
+    mock_site_context: Site, staff_client: Client, django_assert_max_num_queries
 ):
     learner = LearnerFactory(organisation=OrganisationFactory())
     for number in range(25):
@@ -524,6 +539,7 @@ def test_the_history_tab_renders_within_a_query_budget(
 
 @pytest.mark.django_db
 def test_the_learner_history_export_holds_every_entry_is_named_and_is_recorded(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -588,6 +604,7 @@ def test_a_cohort_role_gets_a_404_on_the_learner_history_export(
 
 @pytest.mark.django_db
 def test_a_system_entry_export_neutralises_a_formula_and_keeps_unicode(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     learner = LearnerFactory(organisation=OrganisationFactory())
@@ -603,6 +620,7 @@ def test_a_system_entry_export_neutralises_a_formula_and_keeps_unicode(
 
 @pytest.mark.django_db
 def test_the_learner_history_export_leaves_actor_email_empty_for_a_deleted_actor(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     learner = LearnerFactory(organisation=OrganisationFactory())
@@ -619,6 +637,7 @@ def test_the_learner_history_export_leaves_actor_email_empty_for_a_deleted_actor
 
 @pytest.mark.django_db
 def test_the_learner_history_export_omits_its_own_entry_and_a_second_export_adds_another(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     learner = LearnerFactory(organisation=OrganisationFactory())
@@ -636,7 +655,9 @@ def test_the_learner_history_export_omits_its_own_entry_and_a_second_export_adds
 
 
 @pytest.mark.django_db
-def test_a_move_shows_on_the_learner_history_tab_as_from_a_to_b(staff_client: Client):
+def test_a_move_shows_on_the_learner_history_tab_as_from_a_to_b(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     source = CohortFactory(organisation=organisation, name="Alpha")
@@ -651,7 +672,9 @@ def test_a_move_shows_on_the_learner_history_tab_as_from_a_to_b(staff_client: Cl
 
 
 @pytest.mark.django_db
-def test_a_learner_registration_shows_on_the_learner_history_tab(staff_client: Client):
+def test_a_learner_registration_shows_on_the_learner_history_tab(
+    mock_site_context: Site, staff_client: Client
+):
     learner = LearnerFactory(organisation=OrganisationFactory())
     register_for_course(learner, CourseFactory(title="Algebra"))
 
@@ -662,7 +685,9 @@ def test_a_learner_registration_shows_on_the_learner_history_tab(staff_client: C
 
 
 @pytest.mark.django_db
-def test_a_bulk_runs_entry_shows_on_the_learners_history_tab(staff_client: Client):
+def test_a_bulk_runs_entry_shows_on_the_learners_history_tab(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
     _record_run(organisation, [learner], uuid4())
@@ -673,7 +698,9 @@ def test_a_bulk_runs_entry_shows_on_the_learners_history_tab(staff_client: Clien
 
 
 @pytest.mark.django_db
-def test_the_history_tab_names_a_nameless_actor_by_their_email(staff_client: Client):
+def test_the_history_tab_names_a_nameless_actor_by_their_email(
+    mock_site_context: Site, staff_client: Client
+):
     learner = LearnerFactory(organisation=OrganisationFactory())
     actor = UserFactory(first_name="", last_name="", email="nameless@example.com")
     record_entry(
@@ -730,7 +757,9 @@ def _restarted_individual_learner() -> tuple[Learner, LearnerCourseRegistration]
     "dialog_url", [_learner_unregister_url, _learner_reregister_url]
 )
 def test_the_registration_dialogs_answer_404_for_a_superseded_row(
-    staff_client: Client, dialog_url: Callable[[Organisation, Learner], str]
+    mock_site_context: Site,
+    staff_client: Client,
+    dialog_url: Callable[[Organisation, Learner], str],
 ) -> None:
     learner, earlier = _restarted_individual_learner()
 
@@ -784,6 +813,7 @@ def test_a_cohort_admins_learner_courses_tab_stays_within_budget(
 
 @pytest.mark.django_db
 def test_the_history_tab_and_export_name_a_live_actor_by_their_current_name(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     learner = LearnerFactory(organisation=OrganisationFactory())

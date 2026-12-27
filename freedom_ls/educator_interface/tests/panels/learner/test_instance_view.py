@@ -58,6 +58,7 @@ def _action_names(panel: lxml.html.HtmlElement) -> list[str]:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_messaging_on")
 def test_the_learner_page_opens_on_overview_under_the_learners_name_and_email(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory(name="Northside")
@@ -141,6 +142,7 @@ def test_an_organisation_admin_gets_no_edit_for_an_account_used_elsewhere(
 
 @pytest.mark.django_db
 def test_learner_settings_holds_the_account_panel_with_deactivate_and_no_name_form(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -167,7 +169,9 @@ def test_learner_settings_holds_the_account_panel_with_deactivate_and_no_name_fo
 
 
 @pytest.mark.django_db
-def test_an_inactive_learner_header_shows_the_inactive_badge(staff_client: Client):
+def test_an_inactive_learner_header_shows_the_inactive_badge(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation, is_active=False)
 
@@ -183,6 +187,7 @@ def test_an_inactive_learner_header_shows_the_inactive_badge(staff_client: Clien
 
 @pytest.mark.django_db
 def test_the_learners_cohorts_table_shows_as_cards_when_its_panel_is_narrow(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -246,7 +251,7 @@ def test_the_learner_settings_tab_is_hidden_from_a_cohort_viewer(
 
 @pytest.mark.django_db
 def test_the_learner_page_has_no_messages_tab_when_messaging_is_off(
-    staff_client: Client, settings: SettingsWrapper
+    mock_site_context: Site, staff_client: Client, settings: SettingsWrapper
 ):
     settings.MESSAGING_ENABLED = False
     learner = LearnerFactory(organisation=OrganisationFactory())
@@ -265,6 +270,7 @@ def test_the_learner_page_has_no_messages_tab_when_messaging_is_off(
 
 @pytest.mark.django_db
 def test_the_learner_overview_shows_the_last_active_date_and_leaves_name_to_the_header(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory(
@@ -289,6 +295,7 @@ def test_the_learner_overview_shows_the_last_active_date_and_leaves_name_to_the_
 
 @pytest.mark.django_db
 def test_the_learner_overview_last_active_row_reads_never_without_activity(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory(

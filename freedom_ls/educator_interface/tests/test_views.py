@@ -49,6 +49,7 @@ if TYPE_CHECKING:
 
 @pytest.mark.django_db
 def test_an_instance_page_marks_its_section_current_and_links_back_to_the_list(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -70,6 +71,7 @@ def test_an_instance_page_marks_its_section_current_and_links_back_to_the_list(
 
 @pytest.mark.django_db
 def test_a_list_page_has_the_navigation_toggle_in_its_heading_row_and_no_breadcrumb(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -88,6 +90,7 @@ def test_a_list_page_has_the_navigation_toggle_in_its_heading_row_and_no_breadcr
 
 @pytest.mark.django_db
 def test_organisation_root_page_still_offers_the_navigation_toggle(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     """The organisation root used to render a page with no heading of its

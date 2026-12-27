@@ -119,6 +119,7 @@ def _result_counts(response) -> dict[tuple[str, str], int]:
 
 @pytest.mark.django_db
 def test_a_stale_cohort_in_a_bulk_picker_answers_422_without_showing_the_id(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -142,6 +143,7 @@ def test_a_stale_cohort_in_a_bulk_picker_answers_422_without_showing_the_id(
 
 @pytest.mark.django_db
 def test_a_stale_course_in_a_bulk_picker_answers_422_without_showing_the_id(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -165,6 +167,7 @@ def test_a_stale_course_in_a_bulk_picker_answers_422_without_showing_the_id(
 
 @pytest.mark.django_db
 def test_bulk_deactivate_dialog_asks_with_the_count_and_focuses_cancel(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -184,7 +187,9 @@ def test_bulk_deactivate_dialog_asks_with_the_count_and_focuses_cancel(
 
 
 @pytest.mark.django_db
-def test_a_bulk_dialog_title_counts_the_rows_that_will_change(staff_client: Client):
+def test_a_bulk_dialog_title_counts_the_rows_that_will_change(
+    mock_site_context: Site, staff_client: Client
+):
     """The sentence counts the rows the action will change; the title used to
     count the whole selection, so the two disagreed on a mixed selection."""
     organisation = OrganisationFactory()
@@ -200,6 +205,7 @@ def test_a_bulk_dialog_title_counts_the_rows_that_will_change(staff_client: Clie
 
 @pytest.mark.django_db
 def test_a_bulk_dialog_title_is_the_action_label_when_nothing_will_change(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -215,6 +221,7 @@ def test_a_bulk_dialog_title_is_the_action_label_when_nothing_will_change(
 
 @pytest.mark.django_db
 def test_bulk_deactivate_confirmation_says_what_changes_and_what_is_skipped(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -235,6 +242,7 @@ def test_bulk_deactivate_confirmation_says_what_changes_and_what_is_skipped(
 
 @pytest.mark.django_db
 def test_bulk_confirm_with_every_learner_skipped_names_why_it_is_disabled(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -307,6 +315,7 @@ def test_bulk_deactivate_changes_the_learners_and_records_the_run_and_who_ran_it
 
 @pytest.mark.django_db
 def test_bulk_reactivate_changes_inactive_learners_and_skips_active_ones(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -446,7 +455,7 @@ def test_a_run_changes_a_member_of_the_cohort_the_user_may_change(
 
 @pytest.mark.django_db
 def test_a_run_reads_who_is_permitted_once_rather_than_per_learner(
-    staff_client: Client, mocker: MockerFixture
+    mock_site_context: Site, staff_client: Client, mocker: MockerFixture
 ):
     """`apply` asked `can` about every learner, four or five queries each, so
     an inline run over 250 learners cost over a thousand queries."""
@@ -506,6 +515,7 @@ def test_the_picker_offers_only_active_cohorts_the_user_may_add_to(
 
 @pytest.mark.django_db
 def test_refresh_with_a_cohort_shows_what_the_cohort_would_change(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -552,6 +562,7 @@ def _assert_the_picker_waits_without_a_prompt(response) -> None:
 
 @pytest.mark.django_db
 def test_a_bulk_picker_with_no_cohort_chosen_shows_no_prompt(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -568,6 +579,7 @@ def test_a_bulk_picker_with_no_cohort_chosen_shows_no_prompt(
 
 @pytest.mark.django_db
 def test_a_bulk_picker_confirmed_with_no_cohort_shows_the_field_error(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -593,6 +605,7 @@ def test_a_bulk_picker_confirmed_with_no_cohort_shows_the_field_error(
 
 @pytest.mark.django_db
 def test_a_bulk_picker_refreshed_without_a_cohort_shows_no_prompt(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -610,6 +623,7 @@ def test_a_bulk_picker_refreshed_without_a_cohort_shows_no_prompt(
 
 @pytest.mark.django_db
 def test_without_javascript_a_picked_cohort_can_be_confirmed(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -682,7 +696,7 @@ def test_classify_all_skips_every_learner_for_a_cohort_the_user_cannot_change(
 
 @pytest.mark.django_db
 def test_bulk_add_to_cohort_adds_only_the_learners_who_are_not_members(
-    staff_client: Client, mocker: MockerFixture
+    mock_site_context: Site, staff_client: Client, mocker: MockerFixture
 ):
     fire = mocker.patch("freedom_ls.learner_management.learner_actions._fire")
     organisation = OrganisationFactory()
@@ -748,6 +762,7 @@ def test_a_saved_target_in_another_organisation_does_not_resolve(
 
 @pytest.mark.django_db
 def test_bulk_remove_from_cohort_confirmation_names_the_courses_lost(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -807,6 +822,7 @@ def test_bulk_remove_from_cohort_wording_costs_the_same_for_any_selection_size(
 
 @pytest.mark.django_db
 def test_bulk_remove_from_cohort_deletes_memberships_and_skips_non_members(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -828,6 +844,7 @@ def test_bulk_remove_from_cohort_deletes_memberships_and_skips_non_members(
 
 @pytest.mark.django_db
 def test_the_register_picker_before_a_choice_offers_registerable_courses_only(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -844,7 +861,9 @@ def test_the_register_picker_before_a_choice_offers_registerable_courses_only(
 
 
 @pytest.mark.django_db
-def test_bulk_register_confirmation_counts_changes_and_skips(staff_client: Client):
+def test_bulk_register_confirmation_counts_changes_and_skips(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     course = CourseFactory(title="Algebra")
     registered = _bulk_learner(organisation=organisation)
@@ -872,6 +891,7 @@ def test_bulk_register_confirmation_counts_changes_and_skips(staff_client: Clien
 
 @pytest.mark.django_db
 def test_bulk_register_refreshed_without_a_course_shows_no_prompt(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -888,6 +908,7 @@ def test_bulk_register_refreshed_without_a_course_shows_no_prompt(
 
 @pytest.mark.django_db
 def test_bulk_register_registers_only_learners_without_an_active_registration(
+    mock_site_context: Site,
     staff_client: Client,
     django_capture_on_commit_callbacks,
     mocker: MockerFixture,
@@ -947,6 +968,7 @@ def test_a_cohort_admin_registers_only_learners_in_their_own_cohorts(
 
 @pytest.mark.django_db
 def test_bulk_unregister_confirmation_counts_learners_who_keep_access_through_a_cohort(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1012,7 +1034,9 @@ def test_bulk_unregister_wording_costs_the_same_for_any_selection_size(
 
 
 @pytest.mark.django_db
-def test_bulk_unregister_deactivates_individual_registrations(staff_client: Client):
+def test_bulk_unregister_deactivates_individual_registrations(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     course = CourseFactory()
     registered = _bulk_learner(organisation=organisation)
@@ -1035,6 +1059,7 @@ def test_bulk_unregister_deactivates_individual_registrations(staff_client: Clie
 
 @pytest.mark.django_db
 def test_bulk_unregister_skips_a_superseded_registration_and_deactivates_the_restart(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1068,6 +1093,7 @@ def test_bulk_unregister_skips_a_superseded_registration_and_deactivates_the_res
 
 @pytest.mark.django_db
 def test_bulk_resend_confirmation_skips_learners_who_set_up_their_account(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1086,6 +1112,7 @@ def test_bulk_resend_confirmation_skips_learners_who_set_up_their_account(
 
 @pytest.mark.django_db
 def test_bulk_resend_confirmation_counts_set_up_accounts_in_the_plural(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1103,7 +1130,7 @@ def test_bulk_resend_confirmation_counts_set_up_accounts_in_the_plural(
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_clear_resend_guard")
 def test_bulk_resend_counts_several_learners_already_set_up(
-    staff_client: Client, django_capture_on_commit_callbacks
+    mock_site_context: Site, staff_client: Client, django_capture_on_commit_callbacks
 ):
     organisation = OrganisationFactory()
     pending = _bulk_pending_learner(organisation)
@@ -1126,7 +1153,7 @@ def test_bulk_resend_counts_several_learners_already_set_up(
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_clear_resend_guard")
 def test_bulk_resend_skips_a_learner_emailed_inside_the_resend_window(
-    staff_client: Client, django_capture_on_commit_callbacks
+    mock_site_context: Site, staff_client: Client, django_capture_on_commit_callbacks
 ):
     organisation = OrganisationFactory()
     recent = _bulk_pending_learner(organisation)
@@ -1190,7 +1217,7 @@ def _plain_post(client: Client, path: str, **extra: str):
     ["learners/__actions/unregister_from_course", "cohorts/__actions/unregister"],
 )
 def test_a_retired_bulk_action_slug_answers_the_unavailable_dialog_for_htmx(
-    staff_client: Client, path_template: str
+    mock_site_context: Site, staff_client: Client, path_template: str
 ):
     organisation = OrganisationFactory()
 
@@ -1212,7 +1239,7 @@ def test_a_retired_bulk_action_slug_answers_the_unavailable_dialog_for_htmx(
     ["learners/__actions/unregister_from_course", "cohorts/__actions/unregister"],
 )
 def test_a_retired_bulk_action_slug_answers_404_for_a_plain_request(
-    staff_client: Client, path_template: str
+    mock_site_context: Site, staff_client: Client, path_template: str
 ):
     organisation = OrganisationFactory()
 
@@ -1225,6 +1252,7 @@ def test_a_retired_bulk_action_slug_answers_404_for_a_plain_request(
 
 @pytest.mark.django_db
 def test_the_learners_bar_promotes_four_ghost_actions_and_lists_the_rest_under_more(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     """The destructive action is listed last in the menu."""

@@ -8,6 +8,7 @@ import pytest
 
 from django.contrib import messages
 from django.contrib.auth.models import Permission
+from django.contrib.sites.models import Site
 from django.http import HttpResponse
 from django.test import Client
 from django.urls import reverse
@@ -57,6 +58,7 @@ def view_only_client(
 
 
 def test_get_shows_the_form_prefilled_with_the_default_branch(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     # Arrange
@@ -75,7 +77,9 @@ def test_get_shows_the_form_prefilled_with_the_default_branch(
     assert "novalidate" in form.attrib
 
 
-def test_a_blank_branch_rerenders_with_an_error(staff_client: Client) -> None:
+def test_a_blank_branch_rerenders_with_an_error(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     # Arrange
     repo = ContentRepoFactory()
     # Act
@@ -87,6 +91,7 @@ def test_a_blank_branch_rerenders_with_an_error(staff_client: Client) -> None:
 
 
 def test_a_valid_post_starts_the_save_and_redirects_with_a_message(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     # Arrange
@@ -109,6 +114,7 @@ def test_a_valid_post_starts_the_save_and_redirects_with_a_message(
 
 
 def test_the_repo_page_lists_its_saves_under_one_status_line(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     # Arrange
@@ -130,7 +136,9 @@ def test_the_repo_page_lists_its_saves_under_one_status_line(
     assert "release" in status.text_content()
 
 
-def test_the_repo_page_says_when_nothing_was_saved(staff_client: Client) -> None:
+def test_the_repo_page_says_when_nothing_was_saved(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     # Arrange
     repo = ContentRepoFactory()
     # Act
@@ -139,7 +147,9 @@ def test_the_repo_page_says_when_nothing_was_saved(staff_client: Client) -> None
     assert _by_testid(response, "content-repo-saves-empty")
 
 
-def test_the_add_page_has_no_saves_section(staff_client: Client) -> None:
+def test_the_add_page_has_no_saves_section(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     # Act
     response = staff_client.get(
         reverse("admin:freedom_ls_content_engine_contentrepo_add")
@@ -179,6 +189,7 @@ def test_a_view_only_user_cannot_open_or_post_the_confirmation_page(
 
 
 def test_another_sites_repo_is_a_404_on_both_custom_urls(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     # Arrange
@@ -190,6 +201,7 @@ def test_another_sites_repo_is_a_404_on_both_custom_urls(
 
 
 def test_the_list_shows_the_counts_of_a_succeeded_save_and_dashes_for_others(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     # Arrange
@@ -219,6 +231,7 @@ def test_the_list_shows_the_counts_of_a_succeeded_save_and_dashes_for_others(
 
 
 def test_the_list_shows_a_failed_saves_error_with_its_line_breaks(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     # Arrange
@@ -235,6 +248,7 @@ def test_the_list_shows_a_failed_saves_error_with_its_line_breaks(
 
 
 def test_a_post_while_another_repos_save_runs_starts_nothing_and_names_it(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     # Arrange
@@ -263,7 +277,7 @@ def _age(save: ContentRepoSave, **fields: datetime) -> None:
     "status", [ContentRepoSave.Status.PENDING, ContentRepoSave.Status.RUNNING]
 )
 def test_the_region_polls_while_a_save_is_in_flight(
-    staff_client: Client, status: ContentRepoSave.Status
+    mock_site_context: Site, staff_client: Client, status: ContentRepoSave.Status
 ) -> None:
     # Arrange
     repo = ContentRepoFactory()
@@ -282,7 +296,7 @@ def test_the_region_polls_while_a_save_is_in_flight(
     "status", [ContentRepoSave.Status.SUCCEEDED, ContentRepoSave.Status.FAILED]
 )
 def test_the_region_stops_polling_once_the_save_has_finished(
-    staff_client: Client, status: ContentRepoSave.Status
+    mock_site_context: Site, staff_client: Client, status: ContentRepoSave.Status
 ) -> None:
     # Arrange
     repo = ContentRepoFactory()
@@ -294,6 +308,7 @@ def test_the_region_stops_polling_once_the_save_has_finished(
 
 
 def test_a_stalled_save_offers_check_again_and_does_not_poll(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     # Arrange
@@ -313,6 +328,7 @@ def test_a_stalled_save_offers_check_again_and_does_not_poll(
 
 
 def test_the_status_line_is_sent_out_of_band_only_when_the_status_changed(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     # Arrange

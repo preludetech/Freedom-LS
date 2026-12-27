@@ -12,6 +12,7 @@ import pytest
 from panel_framework.actions import REFRESH_SUBMIT_NAME
 from pytest_django.asserts import assertTemplateUsed
 
+from django.contrib.sites.models import Site
 from django.db import transaction
 from django.test import Client
 
@@ -110,6 +111,7 @@ def _create_cohort_request(organisation: Organisation) -> tuple[str, dict[str, s
     ],
 )
 def test_a_failure_after_the_write_leaves_no_entry(
+    mock_site_context: Site,
     staff_client: Client,
     build_request: Callable[[Organisation], tuple[str, dict[str, str]]],
 ) -> None:
@@ -193,7 +195,9 @@ def _reason_post(
 @pytest.mark.django_db
 @pytest.mark.parametrize("build_url", REASON_DIALOGS)
 def test_a_confirm_dialog_renders_the_optional_reason_field(
-    staff_client: Client, build_url: Callable[[Organisation], _DialogRequest]
+    mock_site_context: Site,
+    staff_client: Client,
+    build_url: Callable[[Organisation], _DialogRequest],
 ) -> None:
     organisation = OrganisationFactory()
     url, params = build_url(organisation)
@@ -209,7 +213,9 @@ def test_a_confirm_dialog_renders_the_optional_reason_field(
 @pytest.mark.django_db
 @pytest.mark.parametrize("build_url", REASON_DIALOGS)
 def test_a_reason_posted_with_a_confirm_dialog_reaches_the_entry(
-    staff_client: Client, build_url: Callable[[Organisation], _DialogRequest]
+    mock_site_context: Site,
+    staff_client: Client,
+    build_url: Callable[[Organisation], _DialogRequest],
 ) -> None:
     organisation = OrganisationFactory()
 
@@ -224,7 +230,9 @@ def test_a_reason_posted_with_a_confirm_dialog_reaches_the_entry(
 @pytest.mark.django_db
 @pytest.mark.parametrize("build_url", REASON_DIALOGS)
 def test_a_confirm_dialog_allows_an_empty_reason(
-    staff_client: Client, build_url: Callable[[Organisation], _DialogRequest]
+    mock_site_context: Site,
+    staff_client: Client,
+    build_url: Callable[[Organisation], _DialogRequest],
 ) -> None:
     organisation = OrganisationFactory()
 
@@ -237,7 +245,9 @@ def test_a_confirm_dialog_allows_an_empty_reason(
 @pytest.mark.django_db
 @pytest.mark.parametrize("build_url", REASON_DIALOGS)
 def test_a_reason_over_500_characters_answers_422_and_changes_nothing(
-    staff_client: Client, build_url: Callable[[Organisation], _DialogRequest]
+    mock_site_context: Site,
+    staff_client: Client,
+    build_url: Callable[[Organisation], _DialogRequest],
 ) -> None:
     organisation = OrganisationFactory()
 
@@ -252,6 +262,7 @@ def test_a_reason_over_500_characters_answers_422_and_changes_nothing(
 
 @pytest.mark.django_db
 def test_a_stale_cohort_in_the_add_to_cohort_picker_answers_422_without_the_id(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -269,6 +280,7 @@ def test_a_stale_cohort_in_the_add_to_cohort_picker_answers_422_without_the_id(
 
 @pytest.mark.django_db
 def test_a_stale_destination_in_the_move_picker_answers_422_without_the_id(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -386,7 +398,9 @@ def _expected_dialog_state(name: str) -> tuple[int, list[str], int, list[str]]:
 
 
 @pytest.mark.django_db
-def test_single_row_dialog_focus_and_confirm_button_weight(staff_client: Client):
+def test_single_row_dialog_focus_and_confirm_button_weight(
+    mock_site_context: Site, staff_client: Client
+):
     wrong = {
         name: state
         for name in _SINGLE_ROW_DIALOG_VARIANTS
@@ -399,6 +413,7 @@ def test_single_row_dialog_focus_and_confirm_button_weight(staff_client: Client)
 
 @pytest.mark.django_db
 def test_a_row_action_on_a_learner_from_another_organisation_answers_the_dialog(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -414,7 +429,9 @@ def test_a_row_action_on_a_learner_from_another_organisation_answers_the_dialog(
 
 
 @pytest.mark.django_db
-def test_a_row_action_on_an_unknown_learner_answers_the_dialog(staff_client: Client):
+def test_a_row_action_on_an_unknown_learner_answers_the_dialog(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
 
     response = staff_client.get(
@@ -429,7 +446,9 @@ def test_a_row_action_on_an_unknown_learner_answers_the_dialog(staff_client: Cli
 
 
 @pytest.mark.django_db
-def test_a_bulk_action_that_does_not_exist_answers_the_dialog(staff_client: Client):
+def test_a_bulk_action_that_does_not_exist_answers_the_dialog(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
 
     response = staff_client.post(
@@ -443,7 +462,9 @@ def test_a_bulk_action_that_does_not_exist_answers_the_dialog(staff_client: Clie
 
 
 @pytest.mark.django_db
-def test_an_already_changed_learner_refusal_is_a_message_dialog(staff_client: Client):
+def test_an_already_changed_learner_refusal_is_a_message_dialog(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation, is_active=True)
 
@@ -459,7 +480,7 @@ def test_an_already_changed_learner_refusal_is_a_message_dialog(staff_client: Cl
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_clear_resend_guard")
 def test_a_recently_sent_setup_email_refusal_is_a_message_dialog(
-    staff_client: Client, django_capture_on_commit_callbacks
+    mock_site_context: Site, staff_client: Client, django_capture_on_commit_callbacks
 ):
     organisation = OrganisationFactory()
     learner = _pending_learner(organisation)
@@ -481,7 +502,7 @@ def test_a_recently_sent_setup_email_refusal_is_a_message_dialog(
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_clear_resend_guard")
 def test_an_already_set_up_account_refusal_is_a_message_dialog(
-    staff_client: Client, django_capture_on_commit_callbacks
+    mock_site_context: Site, staff_client: Client, django_capture_on_commit_callbacks
 ):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)

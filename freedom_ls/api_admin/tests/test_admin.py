@@ -27,12 +27,12 @@ ADD_URL = "admin:freedom_ls_api_apikey_add"
 
 
 @pytest.fixture
-def admin_user(staff_client):
+def admin_user(mock_site_context, staff_client):
     return get_user_model().objects.get(pk=staff_client.session["_auth_user_id"])
 
 
 @pytest.fixture
-def issue(staff_client):
+def issue(mock_site_context, staff_client):
     def _issue(name: str = "Reporting"):
         return staff_client.post(
             reverse(ADD_URL),
@@ -105,7 +105,9 @@ def test_the_changelist_offers_revoke_and_shows_no_key_text_or_hash(
     assert key.key_hash.encode() not in response.content
 
 
-def test_an_invalid_add_issues_no_key_and_writes_no_audit_entry(staff_client):
+def test_an_invalid_add_issues_no_key_and_writes_no_audit_entry(
+    mock_site_context, staff_client
+):
     # Act
     response = staff_client.post(reverse(ADD_URL), {"name": "Reporting"})
 
@@ -180,7 +182,9 @@ def test_the_detail_action_redirects_to_the_revoke_url_with_its_id(
     )
 
 
-def test_a_malformed_id_on_the_change_page_is_not_found(staff_client):
+def test_a_malformed_id_on_the_change_page_is_not_found(
+    mock_site_context, staff_client
+):
     response = staff_client.get(
         reverse("admin:freedom_ls_api_apikey_change", args=["not-a-uuid"])
     )

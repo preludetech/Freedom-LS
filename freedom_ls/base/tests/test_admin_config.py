@@ -9,7 +9,7 @@ from django.urls import reverse
     "url_name",
     ["admin:index", "admin:password_change"],
 )
-def test_an_admin_page_loads_only_unfolds_htmx(staff_client, url_name):
+def test_an_admin_page_loads_only_unfolds_htmx(current_site, staff_client, url_name):
     response = staff_client.get(reverse(url_name))
 
     htmx_scripts = html.fromstring(response.content).xpath(

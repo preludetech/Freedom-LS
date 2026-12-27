@@ -84,7 +84,9 @@ def _text(element: lxml.html.HtmlElement) -> str:
     return " ".join(element.text_content().split())
 
 
-def test_change_page_offers_force_delete_to_a_superuser(staff_client: Client) -> None:
+def test_change_page_offers_force_delete_to_a_superuser(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     user = UserFactory()
 
     response = staff_client.get(
@@ -107,7 +109,9 @@ def test_change_page_hides_force_delete_from_staff(
     assert _force_delete_one_url(user) not in response.content.decode()
 
 
-def test_detail_action_redirects_to_the_confirmation_page(staff_client: Client) -> None:
+def test_detail_action_redirects_to_the_confirmation_page(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     user = UserFactory()
 
     response = staff_client.get(
@@ -131,6 +135,7 @@ def test_staff_without_superuser_get_403(
 
 
 def test_page_for_one_user_links_deactivate_and_cancel_to_the_change_page(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     user = UserFactory()
@@ -144,6 +149,7 @@ def test_page_for_one_user_links_deactivate_and_cancel_to_the_change_page(
 
 
 def test_page_counts_each_model_once_and_lists_it_in_a_labelled_scrollable_region(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     user = UserFactory()
@@ -167,7 +173,7 @@ def test_page_counts_each_model_once_and_lists_it_in_a_labelled_scrollable_regio
     ids=["blank", "long"],
 )
 def test_invalid_reason_rerenders_with_422_and_deletes_nothing(
-    staff_client: Client, reason: str, code: str
+    mock_site_context: Site, staff_client: Client, reason: str, code: str
 ) -> None:
     user = UserFactory()
 
@@ -179,7 +185,7 @@ def test_invalid_reason_rerenders_with_422_and_deletes_nothing(
 
 
 def test_blocking_model_is_named_and_no_form_is_offered(
-    staff_client: Client, monkeypatch: pytest.MonkeyPatch
+    mock_site_context: Site, staff_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     user = UserFactory()
     LegalConsentFactory(user=user)
@@ -194,7 +200,7 @@ def test_blocking_model_is_named_and_no_form_is_offered(
 
 
 def test_blocked_post_deletes_nothing(
-    staff_client: Client, monkeypatch: pytest.MonkeyPatch
+    mock_site_context: Site, staff_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     user = UserFactory()
     LegalConsentFactory(user=user)
@@ -207,7 +213,9 @@ def test_blocked_post_deletes_nothing(
     assert User.objects.filter(pk=user.pk).exists()
 
 
-def test_another_sites_user_is_a_404_on_get(staff_client: Client) -> None:
+def test_another_sites_user_is_a_404_on_get(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     with site_context(SiteFactory()):
         other = UserFactory()
 
@@ -216,7 +224,9 @@ def test_another_sites_user_is_a_404_on_get(staff_client: Client) -> None:
     assert response.status_code == 404
 
 
-def test_another_sites_user_is_a_404_on_post_and_survives(staff_client: Client) -> None:
+def test_another_sites_user_is_a_404_on_post_and_survives(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     with site_context(SiteFactory()):
         other = UserFactory()
 
@@ -226,13 +236,15 @@ def test_another_sites_user_is_a_404_on_post_and_survives(staff_client: Client) 
     assert User._base_manager.filter(pk=other.pk).exists()
 
 
-def test_malformed_id_is_a_404(staff_client: Client) -> None:
+def test_malformed_id_is_a_404(mock_site_context: Site, staff_client: Client) -> None:
     response = staff_client.get(f"{reverse(FORCE_DELETE)}?ids=not-a-number")
 
     assert response.status_code == 404
 
 
-def test_post_deletes_the_user_and_records_the_reason(staff_client: Client) -> None:
+def test_post_deletes_the_user_and_records_the_reason(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     user = UserFactory()
     user_pk = user.pk
 
@@ -250,6 +262,7 @@ def test_post_deletes_the_user_and_records_the_reason(staff_client: Client) -> N
 
 
 def test_changelist_action_redirects_to_the_confirmation_page_with_the_ids(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     first, second = UserFactory(), UserFactory()
@@ -269,6 +282,7 @@ def test_changelist_action_redirects_to_the_confirmation_page_with_the_ids(
 
 
 def test_changelist_offers_force_delete_and_export_to_a_superuser(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     response = staff_client.get(reverse("admin:freedom_ls_accounts_user_changelist"))
@@ -290,6 +304,7 @@ def test_changelist_hides_force_delete_from_staff(
 
 
 def test_cancel_returns_to_the_changelist_for_several_users(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     first, second = UserFactory(), UserFactory()
@@ -302,6 +317,7 @@ def test_cancel_returns_to_the_changelist_for_several_users(
 
 
 def test_several_users_each_get_an_entry_with_the_same_reason(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     first, second = UserFactory(), UserFactory()
@@ -318,7 +334,9 @@ def test_several_users_each_get_an_entry_with_the_same_reason(
     assert not User._base_manager.filter(pk__in=[first.pk, second.pk]).exists()
 
 
-def test_another_superuser_can_be_force_deleted(staff_client: Client) -> None:
+def test_another_superuser_can_be_force_deleted(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     other = UserFactory(superuser=True)
 
     response = staff_client.post(
@@ -361,6 +379,7 @@ def test_a_superuser_force_deleting_their_own_account_gets_a_redirect(
 
 
 def test_page_counts_a_course_form_attempt_once_and_post_deletes_it(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     attempt = CourseFormAttemptFactory()
@@ -378,7 +397,7 @@ def test_page_counts_a_course_form_attempt_once_and_post_deletes_it(
 
 
 def test_page_lists_unlinked_rows_with_their_count(
-    staff_client: Client, monkeypatch: pytest.MonkeyPatch
+    mock_site_context: Site, staff_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     user = UserFactory()
     calls = stub_unlinked(monkeypatch, 4)
@@ -393,7 +412,7 @@ def test_page_lists_unlinked_rows_with_their_count(
 
 
 def test_page_does_not_list_an_unlinked_model_with_a_zero_count(
-    staff_client: Client, monkeypatch: pytest.MonkeyPatch
+    mock_site_context: Site, staff_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     user = UserFactory()
     stub_unlinked(monkeypatch, 0)
@@ -404,7 +423,7 @@ def test_page_does_not_list_an_unlinked_model_with_a_zero_count(
 
 
 def test_post_records_the_unlinked_counts_in_the_entry(
-    staff_client: Client, monkeypatch: pytest.MonkeyPatch
+    mock_site_context: Site, staff_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     user = UserFactory()
     stub_unlinked(monkeypatch, 4)
@@ -438,6 +457,7 @@ def staff_with_every_learner_permission(
 
 
 def test_learner_page_says_what_stays_and_links_to_the_learner_and_change_pages(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory()
@@ -464,7 +484,9 @@ def test_learner_page_says_what_stays_and_links_to_the_learner_and_change_pages(
     )
 
 
-def test_learner_page_counts_the_learners_course_progress(staff_client: Client) -> None:
+def test_learner_page_counts_the_learners_course_progress(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     learner = LearnerFactory()
     CourseProgressFactory(learner=learner)
 
@@ -489,7 +511,9 @@ def test_staff_without_superuser_get_403_on_the_learner_view(
     assert Learner._base_manager.filter(pk=learner.pk).exists()
 
 
-def test_another_sites_learner_is_a_404_and_survives(staff_client: Client) -> None:
+def test_another_sites_learner_is_a_404_and_survives(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     with site_context(SiteFactory()):
         other = LearnerFactory()
 
@@ -502,6 +526,7 @@ def test_another_sites_learner_is_a_404_and_survives(staff_client: Client) -> No
 
 
 def test_learner_post_removes_the_learner_and_keeps_the_user(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory()
@@ -525,6 +550,7 @@ def test_learner_post_removes_the_learner_and_keeps_the_user(
 
 
 def test_learner_invalid_reason_is_422_and_deletes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     learner = LearnerFactory()
@@ -539,6 +565,7 @@ def test_learner_invalid_reason_is_422_and_deletes_nothing(
 
 
 def test_model_rows_read_in_sentence_case_and_sort_regardless_of_case(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """Rows used to show the raw lower case model name and sort capitals first."""
@@ -559,6 +586,7 @@ def test_model_rows_read_in_sentence_case_and_sort_regardless_of_case(
 
 
 def test_learner_page_queries_do_not_grow_with_the_selection(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     one = [LearnerFactory()]
@@ -573,7 +601,7 @@ def test_learner_page_queries_do_not_grow_with_the_selection(
 
 
 def test_changelist_action_refuses_a_selection_over_the_cap(
-    staff_client: Client, monkeypatch: pytest.MonkeyPatch
+    mock_site_context: Site, staff_client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(force_delete_admin, "FORCE_DELETE_MAX_SELECTION", 2)
     users = [UserFactory() for _ in range(3)]

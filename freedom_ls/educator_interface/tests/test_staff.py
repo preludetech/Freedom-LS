@@ -293,6 +293,7 @@ def _staff_page(
 
 @pytest.mark.django_db
 def test_a_members_row_sits_in_the_staff_members_table_with_its_triggers(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -321,6 +322,7 @@ def test_a_members_row_sits_in_the_staff_members_table_with_its_triggers(
 
 @pytest.mark.django_db
 def test_a_staff_member_with_no_roles_says_so_and_offers_deactivate(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -363,7 +365,9 @@ def _card_role_groups(
 
 
 @pytest.mark.django_db
-def test_a_staff_card_groups_roles_under_their_headings(staff_client: Client) -> None:
+def test_a_staff_card_groups_roles_under_their_headings(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     member = UserFactory(email="both@example.com")
     assign_role(UserFactory(superuser=True), member, "organisation_admin", organisation)
@@ -380,6 +384,7 @@ def test_a_staff_card_groups_roles_under_their_headings(staff_client: Client) ->
 
 @pytest.mark.django_db
 def test_a_staff_card_leaves_out_a_role_group_with_nothing_in_it(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -409,6 +414,7 @@ def _staff_quick_view(
 
 @pytest.mark.django_db
 def test_the_staff_quick_view_says_when_and_by_whom_each_role_was_added(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -432,6 +438,7 @@ def test_the_staff_quick_view_says_when_and_by_whom_each_role_was_added(
 
 @pytest.mark.django_db
 def test_the_staff_quick_view_of_an_account_with_no_name_has_no_subtitle(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """An account with no name had its email as both the heading and the subtitle."""
@@ -447,6 +454,7 @@ def test_the_staff_quick_view_of_an_account_with_no_name_has_no_subtitle(
 
 @pytest.mark.django_db
 def test_the_staff_quick_view_is_a_404_for_someone_not_on_the_staff(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -462,7 +470,7 @@ def test_the_staff_quick_view_is_a_404_for_someone_not_on_the_staff(
 @pytest.mark.django_db
 class TestMembersEmptyState:
     def test_the_add_member_action_is_offered_to_an_admin_in_the_header_and_the_empty_table(
-        self, staff_client: Client
+        self, mock_site_context: Site, staff_client: Client
     ) -> None:
         document = _staff_page(staff_client, OrganisationFactory())
 
@@ -496,7 +504,7 @@ class TestMembersEmptyState:
         assert "staff/__actions/add_staff_member" not in response.content.decode()
 
     def test_clear_filters_drops_the_search_and_filters(
-        self, staff_client: Client
+        self, mock_site_context: Site, staff_client: Client
     ) -> None:
         document = _staff_page(
             staff_client,
@@ -522,7 +530,9 @@ def _row_triggers(document: lxml.html.HtmlElement, user: User) -> list[str]:
 
 
 @pytest.mark.django_db
-def test_an_inactive_staff_members_row_offers_reactivate(staff_client: Client) -> None:
+def test_an_inactive_staff_members_row_offers_reactivate(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     member = UserFactory()
     assign_role(UserFactory(superuser=True), member, "organisation_admin", organisation)
@@ -545,6 +555,7 @@ def test_an_inactive_staff_members_row_offers_reactivate(staff_client: Client) -
 
 @pytest.mark.django_db
 def test_a_site_level_admins_row_offers_edit_roles_and_no_state_trigger(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()

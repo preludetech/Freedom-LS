@@ -43,7 +43,9 @@ def _entries_since(mark: set[object]) -> list[str]:
     )
 
 
-def test_a_superuser_opens_the_page(staff_client: Client) -> None:
+def test_a_superuser_opens_the_page(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     assert staff_client.get(reverse(CHANGELIST)).status_code == 200
 
 
@@ -142,6 +144,7 @@ def test_changing_your_own_role_shows_a_form_error_and_writes_nothing(
 
 
 def test_assigning_to_an_inactive_user_is_not_offered_and_writes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     inactive = UserFactory(is_active=False)
@@ -155,6 +158,7 @@ def test_assigning_to_an_inactive_user_is_not_offered_and_writes_nothing(
 
 
 def test_the_user_field_lists_the_sites_active_users_by_name_and_no_others(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     UserFactory(first_name="Zed", last_name="Last", email="zed@example.com")
@@ -173,6 +177,7 @@ def test_the_user_field_lists_the_sites_active_users_by_name_and_no_others(
 
 
 def test_the_user_field_is_alphabetical_by_label_when_a_user_has_no_name(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """A user with no name is labelled by email, yet was listed above every named
@@ -194,6 +199,7 @@ def test_the_user_field_is_alphabetical_by_label_when_a_user_has_no_name(
 
 
 def test_a_posted_role_is_ignored_and_the_row_is_a_content_maintainer(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     person = UserFactory()

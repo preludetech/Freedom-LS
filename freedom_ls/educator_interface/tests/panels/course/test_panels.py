@@ -70,6 +70,7 @@ def _label(field: str) -> str:
 
 @pytest.mark.django_db
 def test_course_details_show_each_set_field_with_the_learner_label(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory(
@@ -113,6 +114,7 @@ def test_course_details_show_each_set_field_with_the_learner_label(
 
 @pytest.mark.django_db
 def test_course_details_list_each_learning_outcome_on_its_own(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """An outcome can hold a comma, so joining them with commas would lose
@@ -132,7 +134,9 @@ def test_course_details_list_each_learning_outcome_on_its_own(
 
 
 @pytest.mark.django_db
-def test_course_details_leave_out_rows_without_a_value(staff_client: Client) -> None:
+def test_course_details_leave_out_rows_without_a_value(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course = CourseFactory(
         subtitle="",
         estimated_duration=None,
@@ -154,6 +158,7 @@ def test_course_details_leave_out_rows_without_a_value(staff_client: Client) -> 
 
 @pytest.mark.django_db
 def test_course_details_lesson_count_reads_the_number_of_topics(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()

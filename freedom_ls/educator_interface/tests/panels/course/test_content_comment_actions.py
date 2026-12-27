@@ -108,6 +108,7 @@ def _preview(
 
 
 def test_a_comment_answers_with_the_column_and_fires_the_event(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, item = _topic_course()
@@ -126,6 +127,7 @@ def test_a_comment_answers_with_the_column_and_fires_the_event(
 
 
 def test_a_comment_stores_the_selection_the_text_around_it_and_the_tags(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, item = _topic_course()
@@ -154,6 +156,7 @@ def test_a_comment_stores_the_selection_the_text_around_it_and_the_tags(
 
 
 def test_a_refused_comment_answers_422_and_keeps_the_text_the_quote_and_the_tags(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, item = _topic_course()
@@ -174,6 +177,7 @@ def test_a_refused_comment_answers_422_and_keeps_the_text_the_quote_and_the_tags
 
 
 def test_without_javascript_a_saved_comment_leads_back_to_the_preview(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, item = _topic_course()
@@ -191,6 +195,7 @@ def test_without_javascript_a_saved_comment_leads_back_to_the_preview(
 
 
 def test_without_javascript_a_course_comment_leads_back_to_the_course_details(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, _item = _topic_course()
@@ -201,6 +206,7 @@ def test_without_javascript_a_course_comment_leads_back_to_the_course_details(
 
 
 def test_without_javascript_a_refused_comment_shows_the_typed_text_again(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, item = _topic_course()
@@ -212,6 +218,7 @@ def test_without_javascript_a_refused_comment_shows_the_typed_text_again(
 
 
 def test_the_reference_panel_comments_on_a_topic_in_a_reference_part(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = cast(Course, CourseFactory())
@@ -233,7 +240,9 @@ def test_the_reference_panel_comments_on_a_topic_in_a_reference_part(
 
 
 @pytest.mark.parametrize("item", ["not-a-uuid", "6f1f2c1e-8d0a-4c53-9a53-0d6f0d1c2b3a"])
-def test_a_malformed_or_unknown_item_is_a_404(staff_client: Client, item: str) -> None:
+def test_a_malformed_or_unknown_item_is_a_404(
+    mock_site_context: Site, staff_client: Client, item: str
+) -> None:
     course, _item = _topic_course()
 
     response = staff_client.post(_url(course), _valid(item), **HTMX)
@@ -242,7 +251,9 @@ def test_a_malformed_or_unknown_item_is_a_404(staff_client: Client, item: str) -
     assert ContentComment.objects.count() == 0
 
 
-def test_a_placement_in_another_course_is_a_404(staff_client: Client) -> None:
+def test_a_placement_in_another_course_is_a_404(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course, _item = _topic_course()
     _other, foreign_item = _topic_course("Elsewhere")
 
@@ -252,7 +263,9 @@ def test_a_placement_in_another_course_is_a_404(staff_client: Client) -> None:
     assert ContentComment.objects.count() == 0
 
 
-def test_a_course_part_takes_no_comments(staff_client: Client) -> None:
+def test_a_course_part_takes_no_comments(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course = cast(Course, CourseFactory())
     part_item = ContentCollectionItemFactory(
         collection_object=course, child_object=CoursePartFactory(), order=0
@@ -286,7 +299,9 @@ def _stored_anchor(comment: ContentComment) -> tuple[int | None, uuid.UUID | Non
     return comment.content_type_id, comment.object_id
 
 
-def test_a_comment_with_no_item_is_on_the_course_itself(staff_client: Client) -> None:
+def test_a_comment_with_no_item_is_on_the_course_itself(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course, _item = _topic_course()
 
     response = staff_client.post(_url(course), {"text": "Wrong dates."}, **HTMX)
@@ -297,6 +312,7 @@ def test_a_comment_with_no_item_is_on_the_course_itself(staff_client: Client) ->
 
 
 def test_a_comment_on_a_form_is_stored_on_the_form_and_on_a_page_on_the_page(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, form, item, pages = _form_course()
@@ -313,7 +329,9 @@ def test_a_comment_on_a_form_is_stored_on_the_form_and_on_a_page_on_the_page(
     assert _stored_anchor(on_page) == (types.get_for_model(FormPage).pk, pages[1].pk)
 
 
-def test_a_page_the_item_does_not_hold_is_a_404(staff_client: Client) -> None:
+def test_a_page_the_item_does_not_hold_is_a_404(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course, _form, item, pages = _form_course()
     _other_course, _other_form, _other_item, other_pages = _form_course()
     topic_course, topic_item = _topic_course()
@@ -440,6 +458,7 @@ def _reply_url(course: Course, panel: str = "content") -> str:
 
 
 def test_a_reply_answers_with_the_column_and_leaves_the_open_count_alone(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, item = _topic_course()
@@ -460,6 +479,7 @@ def test_a_reply_answers_with_the_column_and_leaves_the_open_count_alone(
 
 
 def test_a_refused_reply_answers_422_with_its_box_open_and_the_text_kept(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = cast(Course, CourseFactory())
@@ -484,7 +504,7 @@ def test_a_refused_reply_answers_422_with_its_box_open_and_the_text_kept(
     "comment", ["", "not-a-uuid", "6f1f2c1e-8d0a-4c53-9a53-0d6f0d1c2b3a"]
 )
 def test_a_missing_malformed_or_unknown_comment_is_a_404(
-    staff_client: Client, comment: str
+    mock_site_context: Site, staff_client: Client, comment: str
 ) -> None:
     course = cast(Course, CourseFactory())
 
@@ -495,7 +515,9 @@ def test_a_missing_malformed_or_unknown_comment_is_a_404(
     assert response.status_code == 404
 
 
-def test_a_comment_of_another_course_is_a_404(staff_client: Client) -> None:
+def test_a_comment_of_another_course_is_a_404(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course = cast(Course, CourseFactory())
     foreign = ContentCommentFactory(course=CourseFactory())
 
@@ -516,6 +538,7 @@ def _course_with_topic() -> tuple[Course, Topic, uuid.UUID]:
 
 
 def test_a_card_shows_a_named_author_by_name_without_email_or_organisation(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
@@ -552,6 +575,7 @@ def test_a_card_shows_a_named_author_by_name_without_email_or_organisation(
 
 
 def test_an_open_untagged_comment_shows_no_tags_and_no_resolved_tick_box(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
@@ -565,6 +589,7 @@ def test_an_open_untagged_comment_shows_no_tags_and_no_resolved_tick_box(
 
 
 def test_an_author_with_no_name_or_picture_shows_as_email_and_initials(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
@@ -579,7 +604,9 @@ def test_an_author_with_no_name_or_picture_shows_as_email_and_initials(
     assert entry.cssselect("svg[data-icon='user']") == []
 
 
-def test_a_deleted_author_shows_as_deleted_user(staff_client: Client) -> None:
+def test_a_deleted_author_shows_as_deleted_user(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course, topic, item = _course_with_topic()
     ContentCommentFactory(course=course, anchor=topic, author=None)
 
@@ -589,6 +616,7 @@ def test_a_deleted_author_shows_as_deleted_user(staff_client: Client) -> None:
 
 
 def test_a_comment_carries_its_quote_and_the_text_around_it_for_the_highlight(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
@@ -616,7 +644,10 @@ def test_a_comment_carries_its_quote_and_the_text_around_it_for_the_highlight(
     ],
 )
 def test_a_comment_says_when_its_content_changed_or_was_retired(
-    staff_client: Client, change: dict[str, object], marker: str
+    mock_site_context: Site,
+    staff_client: Client,
+    change: dict[str, object],
+    marker: str,
 ) -> None:
     course, topic, item = _course_with_topic()
     ContentCommentFactory(course=course, anchor=topic, content_hash=content_hash(topic))
@@ -635,6 +666,7 @@ def test_a_comment_says_when_its_content_changed_or_was_retired(
 
 
 def test_markup_in_a_text_or_quote_is_escaped_and_line_breaks_kept(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
@@ -653,7 +685,9 @@ def test_markup_in_a_text_or_quote_is_escaped_and_line_breaks_kept(
     assert "<b>bold</b>" not in body
 
 
-def test_an_empty_column_says_no_one_has_commented(staff_client: Client) -> None:
+def test_an_empty_column_says_no_one_has_commented(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course, item = _topic_course()
 
     document = _document(_preview(staff_client, course, item))
@@ -662,6 +696,7 @@ def test_an_empty_column_says_no_one_has_commented(staff_client: Client) -> None
 
 
 def test_a_preview_shows_only_the_comments_on_its_own_content_in_its_own_course(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
@@ -675,6 +710,7 @@ def test_a_preview_shows_only_the_comments_on_its_own_content_in_its_own_course(
 
 
 def test_a_preview_costs_the_same_queries_however_many_comments_and_replies(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
@@ -749,7 +785,9 @@ def test_an_educator_of_another_organisation_sees_a_resolved_comment_and_its_not
     assert "Fixed in the new draft." in entry.text_content()
 
 
-def test_the_column_counts_its_resolved_comments(staff_client: Client) -> None:
+def test_the_column_counts_its_resolved_comments(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     course, topic, item = _course_with_topic()
     _resolved_comment(course, topic)
     _resolved_comment(course, topic)
@@ -764,6 +802,7 @@ def test_the_column_counts_its_resolved_comments(staff_client: Client) -> None:
 
 
 def test_a_column_of_only_resolved_comments_says_no_open_ones_and_takes_no_reply(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
@@ -779,6 +818,7 @@ def test_a_column_of_only_resolved_comments_says_no_open_ones_and_takes_no_reply
 
 
 def test_a_reopened_comment_shows_its_earlier_resolve_note_and_keeps_its_reply_form(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
@@ -798,6 +838,7 @@ def test_a_reopened_comment_shows_its_earlier_resolve_note_and_keeps_its_reply_f
 
 
 def test_the_thread_lists_replies_and_status_changes_in_date_order(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
@@ -817,6 +858,7 @@ def test_the_thread_lists_replies_and_status_changes_in_date_order(
 
 
 def test_resolving_lowers_the_open_count_for_its_content_and_reopening_raises_it(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, topic, _item = _course_with_topic()
@@ -832,6 +874,7 @@ def test_resolving_lowers_the_open_count_for_its_content_and_reopening_raises_it
 
 
 def test_a_reply_to_a_comment_resolved_since_the_preview_opened_answers_422_with_the_text(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, topic, item = _course_with_topic()
@@ -852,7 +895,7 @@ def test_a_reply_to_a_comment_resolved_since_the_preview_opened_answers_422_with
 
 @pytest.mark.parametrize("posted", ["1", ""])
 def test_the_column_echoes_show_resolved_back_after_a_save(
-    staff_client: Client, posted: str
+    mock_site_context: Site, staff_client: Client, posted: str
 ) -> None:
     course, topic, item = _course_with_topic()
     _resolved_comment(course, topic)
@@ -887,6 +930,7 @@ def _content_tab_opener(
 
 
 def test_a_link_to_a_comment_on_a_topic_opens_its_preview_over_the_tab(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course, item = _topic_course()
@@ -901,6 +945,7 @@ def test_a_link_to_a_comment_on_a_topic_opens_its_preview_over_the_tab(
 
 
 def test_a_link_to_a_comment_on_a_reference_topic_opens_the_reference_preview(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -918,6 +963,7 @@ def test_a_link_to_a_comment_on_a_reference_topic_opens_the_reference_preview(
 
 
 def test_a_link_to_a_comment_on_a_form_page_opens_that_page(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()
@@ -933,6 +979,7 @@ def test_a_link_to_a_comment_on_a_form_page_opens_that_page(
 
 
 def test_a_link_to_a_comment_on_the_course_opens_the_course_details(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     comment = ContentCommentFactory(course=CourseFactory())
@@ -943,6 +990,7 @@ def test_a_link_to_a_comment_on_the_course_opens_the_course_details(
 
 
 def test_a_refresh_of_the_tab_does_not_open_the_preview_again(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     comment = ContentCommentFactory(course=CourseFactory())
@@ -951,6 +999,7 @@ def test_a_refresh_of_the_tab_does_not_open_the_preview_again(
 
 
 def test_a_link_to_a_comment_on_another_course_opens_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     comment = ContentCommentFactory(course=CourseFactory())
@@ -977,7 +1026,7 @@ def test_a_link_to_a_quiz_comment_opens_nothing_for_a_viewer_it_is_withheld_from
     [(ContentComment.Status.OPEN, ""), (ContentComment.Status.RESOLVED, "1")],
 )
 def test_the_preview_marks_the_linked_comment_and_shows_a_resolved_one(
-    staff_client: Client, status: str, ticked: str
+    mock_site_context: Site, staff_client: Client, status: str, ticked: str
 ) -> None:
     course, item = _topic_course()
     topic = Topic.objects.get()

@@ -188,7 +188,7 @@ def test_another_sites_key_is_not_found(staff_client, mock_site_context):
     assert response.status_code == 404
 
 
-def test_a_malformed_id_is_not_found(staff_client):
+def test_a_malformed_id_is_not_found(mock_site_context, staff_client):
     # Act
     response = staff_client.get(f"{reverse(REVOKE_URL)}?ids=not-a-uuid")
 

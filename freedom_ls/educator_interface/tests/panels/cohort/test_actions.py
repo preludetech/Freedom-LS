@@ -556,6 +556,7 @@ def test_a_posted_delete_of_a_non_empty_cohort_is_refused_as_before(
 
 @pytest.mark.django_db
 def test_renaming_a_cohort_onto_a_sibling_name_answers_422_and_keeps_the_name(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -580,6 +581,7 @@ def test_renaming_a_cohort_onto_a_sibling_name_answers_422_and_keeps_the_name(
 
 @pytest.mark.django_db
 def test_the_rename_dialog_holds_the_current_name_with_no_field_error(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -599,6 +601,7 @@ def test_the_rename_dialog_holds_the_current_name_with_no_field_error(
 
 @pytest.mark.django_db
 def test_an_empty_cohort_name_shows_the_bare_message_as_an_announced_field_error(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """A field error used to repeat the field's label, carry no role and leave
@@ -664,7 +667,7 @@ def test_a_rename_closes_the_dialog_retitles_the_page_toasts_and_is_logged(
     ("is_active", "action_name"), [(True, "deactivate"), (False, "reactivate")]
 )
 def test_a_cohort_state_dialog_names_the_cohort_and_posts_to_its_action(
-    staff_client: Client, is_active: bool, action_name: str
+    mock_site_context: Site, staff_client: Client, is_active: bool, action_name: str
 ) -> None:
     organisation = OrganisationFactory()
     cohort = _cohort_with_courses(
@@ -681,6 +684,7 @@ def test_a_cohort_state_dialog_names_the_cohort_and_posts_to_its_action(
 
 @pytest.mark.django_db
 def test_stale_deactivate_on_an_inactive_cohort_answers_422_and_changes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -750,6 +754,7 @@ def test_a_cohort_state_change_locks_the_row_writes_an_entry_and_reloads_the_pag
 
 @pytest.mark.django_db
 def test_reactivate_post_from_a_tab_navigates_back_to_that_tab(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -767,6 +772,7 @@ def test_reactivate_post_from_a_tab_navigates_back_to_that_tab(
 
 @pytest.mark.django_db
 def test_stale_reactivate_on_an_active_cohort_answers_422_and_changes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -785,6 +791,7 @@ def test_stale_reactivate_on_an_active_cohort_answers_422_and_changes_nothing(
 
 @pytest.mark.django_db
 def test_a_reason_posted_to_a_dialog_without_a_reason_field_is_ignored(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """Reactivate takes no reason, so a hand-made POST carrying one, however
@@ -861,6 +868,7 @@ def test_not_empty_sentence_is_empty_for_an_empty_cohort(
 
 @pytest.mark.django_db
 def test_editing_an_inactive_cohort_answers_422_and_keeps_its_name(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -904,7 +912,9 @@ def _register_url(organisation: Organisation, cohort: Cohort) -> str:
 
 
 @pytest.mark.django_db
-def test_register_fragment_title_names_the_cohort(staff_client: Client) -> None:
+def test_register_fragment_title_names_the_cohort(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     cohort = _cohort_with_courses(organisation, 0, name="Evening group")
     url = _register_url(organisation, cohort)
@@ -918,6 +928,7 @@ def test_register_fragment_title_names_the_cohort(staff_client: Client) -> None:
 
 @pytest.mark.django_db
 def test_the_cohort_register_dialog_names_the_chosen_course(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -980,6 +991,7 @@ def test_register_post_creates_the_registration_and_logs_the_user(
 
 @pytest.mark.django_db
 def test_register_post_for_a_course_closed_to_the_organisation_answers_422(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1000,6 +1012,7 @@ def test_register_post_for_a_course_closed_to_the_organisation_answers_422(
 
 @pytest.mark.django_db
 def test_register_post_on_an_inactive_cohort_answers_422_and_creates_no_row(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1044,6 +1057,7 @@ def _consequence(document: lxml.html.HtmlElement, testid: str) -> str:
 
 @pytest.mark.django_db
 def test_unregister_fragment_title_names_the_cohort_and_course(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1062,6 +1076,7 @@ def test_unregister_fragment_title_names_the_cohort_and_course(
 
 @pytest.mark.django_db
 def test_unregister_fragment_counts_members_who_lose_access(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1084,6 +1099,7 @@ def test_unregister_fragment_counts_members_who_lose_access(
 
 @pytest.mark.django_db
 def test_unregister_fragment_names_a_member_kept_by_an_individual_registration(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1102,6 +1118,7 @@ def test_unregister_fragment_names_a_member_kept_by_an_individual_registration(
 
 @pytest.mark.django_db
 def test_unregister_fragment_names_a_member_kept_by_another_cohort(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1120,6 +1137,7 @@ def test_unregister_fragment_names_a_member_kept_by_another_cohort(
 
 @pytest.mark.django_db
 def test_unregister_fragment_names_the_first_ten_keepers_and_counts_the_rest(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1142,6 +1160,7 @@ def test_unregister_fragment_names_the_first_ten_keepers_and_counts_the_rest(
 
 @pytest.mark.django_db
 def test_unregister_fragment_omits_the_keepers_sentence_when_nobody_keeps_access(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1202,6 +1221,7 @@ def test_a_cohort_admin_can_unregister_on_their_own_cohort(
 
 @pytest.mark.django_db
 def test_unregister_with_a_registration_from_another_cohort_answers_404(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1217,6 +1237,7 @@ def test_unregister_with_a_registration_from_another_cohort_answers_404(
 
 @pytest.mark.django_db
 def test_unregister_with_a_registration_from_another_cohort_changes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1235,6 +1256,7 @@ def test_unregister_with_a_registration_from_another_cohort_changes_nothing(
 
 @pytest.mark.django_db
 def test_unregister_with_an_inactive_registration_is_refused_in_the_dialog(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1251,6 +1273,7 @@ def test_unregister_with_an_inactive_registration_is_refused_in_the_dialog(
 
 @pytest.mark.django_db
 def test_unregister_with_a_malformed_registration_answers_404(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1265,6 +1288,7 @@ def test_unregister_with_a_malformed_registration_answers_404(
 
 @pytest.mark.django_db
 def test_the_courses_tab_footer_offers_register_but_no_unregister_button(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1291,6 +1315,7 @@ def test_the_courses_tab_footer_offers_register_but_no_unregister_button(
 
 @pytest.mark.django_db
 def test_unregister_post_on_an_inactive_cohort_answers_422_and_changes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1408,6 +1433,7 @@ def test_the_learner_picker_post_adds_announces_and_logs_each_learner(
 
 @pytest.mark.django_db
 def test_a_stale_learner_picker_post_on_an_inactive_cohort_answers_422(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1435,6 +1461,7 @@ def _add_learners_tab_url(organisation: Organisation, cohort: Cohort) -> str:
 
 @pytest.mark.django_db
 def test_add_learner_post_on_a_cohort_tab_adds_to_that_cohort(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1451,7 +1478,9 @@ def test_add_learner_post_on_a_cohort_tab_adds_to_that_cohort(
 
 
 @pytest.mark.django_db
-def test_the_cohort_tab_title_names_the_cohort(staff_client: Client) -> None:
+def test_the_cohort_tab_title_names_the_cohort(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     cohort = cast(Cohort, CohortFactory(organisation=organisation, name="Wave One"))
     url = _add_learners_tab_url(organisation, cohort)
@@ -1484,7 +1513,9 @@ def test_an_organisation_admins_cohort_tab_offers_add_learners_not_the_picker(
 
 
 @pytest.mark.django_db
-def test_an_inactive_cohorts_tab_offers_no_add_learners(staff_client: Client) -> None:
+def test_an_inactive_cohorts_tab_offers_no_add_learners(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     cohort = cast(Cohort, CohortFactory(organisation=organisation, is_active=False))
 
@@ -1497,6 +1528,7 @@ def test_an_inactive_cohorts_tab_offers_no_add_learners(staff_client: Client) ->
 
 @pytest.mark.django_db
 def test_a_stale_add_learners_post_on_an_inactive_cohort_answers_422_and_adds_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1553,6 +1585,7 @@ def test_a_stale_learner_picker_post_naming_a_member_answers_422_and_adds_nothin
 
 @pytest.mark.django_db
 def test_saving_a_cohort_under_its_own_name_writes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1570,6 +1603,7 @@ def test_saving_a_cohort_under_its_own_name_writes_nothing(
 
 @pytest.mark.django_db
 def test_a_stale_learner_in_the_learner_picker_answers_422_without_the_id(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1590,7 +1624,7 @@ def test_a_stale_learner_in_the_learner_picker_answers_422_without_the_id(
 @pytest.mark.django_db
 @pytest.mark.parametrize(("row", "registered"), REGISTERABLE_ROWS)
 def test_registering_a_cohort_for_a_course_works_only_when_it_is_registerable(
-    staff_client: Client, row: str, registered: bool
+    mock_site_context: Site, staff_client: Client, row: str, registered: bool
 ) -> None:
     organisation = OrganisationFactory()
     courses = course_per_reach_row(organisation)

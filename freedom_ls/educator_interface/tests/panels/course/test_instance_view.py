@@ -8,6 +8,7 @@ from typing import cast
 import lxml.html
 import pytest
 
+from django.contrib.sites.models import Site
 from django.test import Client
 
 from freedom_ls.content_engine.factories import CourseFactory
@@ -39,6 +40,7 @@ def _details_rows(document: lxml.html.HtmlElement) -> dict[str, str]:
 
 @pytest.mark.django_db
 def test_a_live_course_page_opens_on_overview_of_two_tabs_with_no_retired_marks(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -63,6 +65,7 @@ def test_a_live_course_page_opens_on_overview_of_two_tabs_with_no_retired_marks(
 
 @pytest.mark.django_db
 def test_the_content_tab_shows_course_content_then_reference(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -78,6 +81,7 @@ def test_the_content_tab_shows_course_content_then_reference(
 
 @pytest.mark.django_db
 def test_a_retired_course_page_has_a_retired_header_badge_and_a_retired_on_row(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = retire(cast(Course, CourseFactory()), at=datetime(2026, 3, 5, tzinfo=UTC))

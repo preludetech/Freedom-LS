@@ -6,6 +6,7 @@ import pytest
 
 from django.contrib import admin
 from django.contrib.auth.models import Permission
+from django.contrib.sites.models import Site
 from django.core.exceptions import ValidationError
 from django.test import Client
 from django.urls import reverse
@@ -51,7 +52,7 @@ class TestFormProgressChangelist:
     CHANGELIST_URL_NAME = "admin:freedom_ls_form_engine_formprogress_changelist"
 
     def test_the_completion_filter_separates_finished_from_unfinished(
-        self, staff_client
+        self, mock_site_context, staff_client
     ) -> None:
         finished = FormProgressFactory(completed_time=timezone.now())
         unfinished = FormProgressFactory(completed_time=None)
@@ -129,7 +130,7 @@ def _answer_url(model_name: str, view: str, *args: object) -> str:
 @pytest.mark.django_db
 @pytest.mark.parametrize("model_name", ANSWER_MODELS)
 def test_the_answer_change_page_has_no_save_button(
-    staff_client: Client, model_name: str
+    mock_site_context: Site, staff_client: Client, model_name: str
 ) -> None:
     row = ANSWER_FACTORIES[model_name]()
 
@@ -142,7 +143,7 @@ def test_the_answer_change_page_has_no_save_button(
 @pytest.mark.django_db
 @pytest.mark.parametrize("model_name", ANSWER_MODELS)
 def test_a_superuser_cannot_open_the_answer_add_page(
-    staff_client: Client, model_name: str
+    mock_site_context: Site, staff_client: Client, model_name: str
 ) -> None:
     response = staff_client.get(_answer_url(model_name, "add"))
 
@@ -152,7 +153,7 @@ def test_a_superuser_cannot_open_the_answer_add_page(
 @pytest.mark.django_db
 @pytest.mark.parametrize("model_name", ANSWER_MODELS)
 def test_a_superuser_cannot_change_an_answer_row(
-    staff_client: Client, model_name: str
+    mock_site_context: Site, staff_client: Client, model_name: str
 ) -> None:
     row = ANSWER_FACTORIES[model_name]()
     before = type(row)._base_manager.values().get(pk=row.pk)
@@ -168,7 +169,7 @@ def test_a_superuser_cannot_change_an_answer_row(
 @pytest.mark.django_db
 @pytest.mark.parametrize("model_name", ANSWER_MODELS)
 def test_a_superuser_cannot_delete_an_answer_row(
-    staff_client: Client, model_name: str
+    mock_site_context: Site, staff_client: Client, model_name: str
 ) -> None:
     """Django's delete view consults only has_delete_permission, so not even a
     superuser may destroy an applicant's ID scan."""
@@ -185,7 +186,7 @@ def test_a_superuser_cannot_delete_an_answer_row(
 @pytest.mark.django_db
 @pytest.mark.parametrize("model_name", ANSWER_MODELS)
 def test_the_answer_admin_offers_no_delete_selected_and_posting_it_deletes_nothing(
-    staff_client: Client, model_name: str
+    mock_site_context: Site, staff_client: Client, model_name: str
 ) -> None:
     row = ANSWER_FACTORIES[model_name]()
 
@@ -203,6 +204,7 @@ def test_the_answer_admin_offers_no_delete_selected_and_posting_it_deletes_nothi
 
 @pytest.mark.django_db
 def test_the_form_progress_change_page_renders_each_questions_text(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     form = FormFactory()
@@ -447,6 +449,7 @@ def test_a_valid_bound_passes_the_model_check(mock_site_context) -> None:
 
 @pytest.mark.django_db
 def test_the_change_page_marks_a_retired_question_and_a_chosen_retired_option(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     form = FormFactory()
@@ -468,6 +471,7 @@ def test_the_change_page_marks_a_retired_question_and_a_chosen_retired_option(
 
 @pytest.mark.django_db
 def test_the_change_page_marks_nothing_retired_for_live_content(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     form = FormFactory()
@@ -495,6 +499,7 @@ def _change_page(client, progress) -> str:
 
 @pytest.mark.django_db
 def test_the_change_page_walks_the_pages_in_form_order_and_marks_skips(
+    mock_site_context,
     staff_client,
 ) -> None:
     form = FormFactory()
@@ -512,6 +517,7 @@ def test_the_change_page_walks_the_pages_in_form_order_and_marks_skips(
 
 @pytest.mark.django_db
 def test_the_change_page_shows_options_dates_and_filenames_as_a_reader_sees_them(
+    mock_site_context,
     staff_client,
 ) -> None:
     form = FormFactory()
@@ -541,6 +547,7 @@ def test_the_change_page_shows_options_dates_and_filenames_as_a_reader_sees_them
 
 @pytest.mark.django_db
 def test_the_final_group_heading_appears_only_with_an_off_page_answer(
+    mock_site_context,
     staff_client,
 ) -> None:
     form = FormFactory()
@@ -555,7 +562,9 @@ def test_the_final_group_heading_appears_only_with_an_off_page_answer(
 
 
 @pytest.mark.django_db
-def test_the_change_page_shows_the_furthest_page(staff_client) -> None:
+def test_the_change_page_shows_the_furthest_page(
+    mock_site_context, staff_client
+) -> None:
     form = FormFactory()
     page = FormPageFactory(form=form, title="Medical history")
     progress = FormProgressFactory(form=form, furthest_page=page)
@@ -578,7 +587,9 @@ def _progress_with_file_answer(filename: str = "id-scan.png"):
 
 
 @pytest.mark.django_db
-def test_a_superuser_sees_the_filename_and_a_download_link(staff_client) -> None:
+def test_a_superuser_sees_the_filename_and_a_download_link(
+    mock_site_context, staff_client
+) -> None:
     progress, answer_file = _progress_with_file_answer()
 
     body = _change_page(staff_client, progress)
@@ -608,6 +619,7 @@ def test_a_reader_without_file_permission_sees_the_filename_but_no_link(
 
 @pytest.mark.django_db
 def test_the_change_page_of_a_sitting_with_no_application_has_no_summary_rows(
+    mock_site_context,
     staff_client,
 ) -> None:
     progress = FormProgressFactory()
@@ -635,7 +647,9 @@ def test_applicant_label_for_a_user_less_sitting_with_no_application(
 
 
 @pytest.mark.django_db
-def test_the_change_page_shows_the_declaration_read_only(staff_client: Client) -> None:
+def test_the_change_page_shows_the_declaration_read_only(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     progress = FormProgressFactory()
     FormDeclarationFactory(
         form_progress=progress,
@@ -705,6 +719,7 @@ def _file_row(
 
 @pytest.mark.django_db
 def test_a_quiz_sitting_change_page_shows_a_note_and_no_question_or_option_text(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     progress, _ = _quiz_answer()
@@ -718,6 +733,7 @@ def test_a_quiz_sitting_change_page_shows_a_note_and_no_question_or_option_text(
 
 @pytest.mark.django_db
 def test_a_survey_sitting_change_page_still_shows_each_question_and_answer(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     progress, _ = _survey_answer()
@@ -732,7 +748,7 @@ def test_a_survey_sitting_change_page_still_shows_each_question_and_answer(
 @pytest.mark.django_db
 @pytest.mark.parametrize("model_name", ["questionanswer", "questionanswerfile"])
 def test_the_answer_changelists_list_survey_rows_and_not_quiz_rows(
-    staff_client: Client, model_name: str
+    mock_site_context: Site, staff_client: Client, model_name: str
 ) -> None:
     _file_row(model_name, _quiz_answer()[1])
     survey_row = _file_row(model_name, _survey_answer()[1])
@@ -745,7 +761,7 @@ def test_the_answer_changelists_list_survey_rows_and_not_quiz_rows(
 @pytest.mark.django_db
 @pytest.mark.parametrize("model_name", ["questionanswer", "questionanswerfile"])
 def test_a_quiz_answers_change_url_does_not_open(
-    staff_client: Client, model_name: str
+    mock_site_context: Site, staff_client: Client, model_name: str
 ) -> None:
     quiz_row = _file_row(model_name, _quiz_answer()[1])
 
@@ -756,6 +772,7 @@ def test_a_quiz_answers_change_url_does_not_open(
 
 @pytest.mark.django_db
 def test_searching_for_a_quiz_questions_text_finds_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     _quiz_answer("Which planet is largest?")
@@ -770,7 +787,7 @@ def test_searching_for_a_quiz_questions_text_finds_nothing(
 @pytest.mark.django_db
 @pytest.mark.parametrize("model_name", ["questionanswer", "questionanswerfile"])
 def test_the_answer_changelists_load_with_the_form_filter_and_a_search(
-    staff_client: Client, model_name: str
+    mock_site_context: Site, staff_client: Client, model_name: str
 ) -> None:
     progress, answer = _survey_answer()
     listed = _file_row(model_name, answer)
@@ -786,6 +803,7 @@ def test_the_answer_changelists_load_with_the_form_filter_and_a_search(
 
 @pytest.mark.django_db
 def test_the_moderated_scores_are_read_only_on_the_change_page(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     progress = FormProgressFactory(moderated_scores={"score": 1, "max_score": 2})

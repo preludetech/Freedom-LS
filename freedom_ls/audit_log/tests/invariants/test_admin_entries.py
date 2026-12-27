@@ -6,6 +6,7 @@ import secrets
 
 import pytest
 
+from django.contrib.sites.models import Site
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -46,6 +47,7 @@ _NO_CONSENT_ROWS = {
 
 @pytest.mark.django_db
 def test_a_user_admin_is_staff_flip_stores_old_and_new_under_the_display_name(
+    mock_site_context,
     staff_client,
 ):
     """The entry's `target_label` is the display name: it used to be the email."""
@@ -71,7 +73,9 @@ def test_a_user_admin_is_staff_flip_stores_old_and_new_under_the_display_name(
 
 
 @pytest.mark.django_db
-def test_a_user_admin_name_change_stores_the_field_name_only(staff_client):
+def test_a_user_admin_name_change_stores_the_field_name_only(
+    mock_site_context, staff_client
+):
     user = UserFactory(staff=False, first_name="Ann")
     url = reverse("admin:freedom_ls_accounts_user_change", args=[user.pk])
 
@@ -92,7 +96,9 @@ def test_a_user_admin_name_change_stores_the_field_name_only(staff_client):
 
 
 @pytest.mark.django_db
-def test_a_password_change_saves_it_and_logs_the_field_with_no_value(staff_client):
+def test_a_password_change_saves_it_and_logs_the_field_with_no_value(
+    mock_site_context, staff_client
+):
     user = UserFactory(staff=False)
     new_password = secrets.token_urlsafe(16)
 
@@ -123,6 +129,7 @@ def _post_make_verified(client: Client, *addresses) -> None:
 
 @pytest.mark.django_db
 def test_make_verified_writes_an_entry_only_for_the_addresses_it_changed(
+    mock_site_context,
     staff_client,
 ):
     unverified = EmailAddressFactory(verified=False)
@@ -141,7 +148,9 @@ def test_make_verified_writes_an_entry_only_for_the_addresses_it_changed(
 
 
 @pytest.mark.django_db
-def test_a_second_make_verified_on_the_same_addresses_writes_nothing(staff_client):
+def test_a_second_make_verified_on_the_same_addresses_writes_nothing(
+    mock_site_context, staff_client
+):
     address = EmailAddressFactory(verified=False)
     _post_make_verified(staff_client, address)
     written = AuditLogEntry.objects.count()
@@ -152,7 +161,9 @@ def test_a_second_make_verified_on_the_same_addresses_writes_nothing(staff_clien
 
 
 @pytest.mark.django_db
-def test_disabling_a_users_password_writes_an_entry_naming_the_field(staff_client):
+def test_disabling_a_users_password_writes_an_entry_naming_the_field(
+    mock_site_context, staff_client
+):
     user = UserFactory()
 
     staff_client.post(
@@ -182,6 +193,7 @@ def _post_endpoint_action(
 
 @pytest.mark.django_db
 def test_enabling_an_endpoint_logs_the_changed_fields_without_their_values(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     endpoint = WebhookEndpointFactory(
@@ -203,7 +215,7 @@ def test_enabling_an_endpoint_logs_the_changed_fields_without_their_values(
 @pytest.mark.django_db
 class TestEndpointBulkActionAudit:
     def test_only_the_endpoints_the_action_changed_get_an_entry(
-        self, staff_client: Client
+        self, mock_site_context: Site, staff_client: Client
     ) -> None:
         changed = WebhookEndpointFactory(is_active=False, failure_count=0)
         unchanged = WebhookEndpointFactory(
@@ -222,7 +234,7 @@ class TestEndpointBulkActionAudit:
         assert summary.details["counts"]["changed"] == 1
 
     def test_a_second_run_on_the_same_endpoints_writes_nothing(
-        self, staff_client: Client
+        self, mock_site_context: Site, staff_client: Client
     ) -> None:
         endpoint = WebhookEndpointFactory(is_active=True, failure_count=3)
         _post_endpoint_action(staff_client, "disable_endpoints", endpoint)
@@ -235,6 +247,7 @@ class TestEndpointBulkActionAudit:
 
 @pytest.mark.django_db
 def test_the_entry_names_the_site_and_actor_and_has_no_organisation(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """An export's entry: the filters and whether a search was used, never the

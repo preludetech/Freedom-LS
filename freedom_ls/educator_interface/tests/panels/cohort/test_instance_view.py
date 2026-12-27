@@ -40,6 +40,7 @@ from freedom_ls.tests.panel_triggers import trigger_url
 
 @pytest.mark.django_db
 def test_the_cohort_page_opens_on_its_overview_tab_under_a_bare_header(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """Active is the default, the tabs already count learners and courses, and
@@ -92,7 +93,9 @@ def test_the_cohort_page_opens_on_its_overview_tab_under_a_bare_header(
 
 
 @pytest.mark.django_db
-def test_the_learners_tab_count_excludes_a_removed_member(staff_client: Client) -> None:
+def test_the_learners_tab_count_excludes_a_removed_member(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     cohort = CohortFactory(organisation=organisation)
     CohortMembershipFactory(
@@ -155,6 +158,7 @@ def test_the_header_offers_a_cohort_viewer_no_edit(
 
 @pytest.mark.django_db
 def test_an_inactive_cohorts_header_shows_the_inactive_badge_and_no_edit(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory(), is_active=False)
@@ -185,7 +189,9 @@ def test_settings_tab_answers_404_for_a_cohort_viewer(
 
 
 @pytest.mark.django_db
-def test_a_header_refresh_gets_the_header_alone(staff_client: Client) -> None:
+def test_a_header_refresh_gets_the_header_alone(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
     _add_member(cohort)
 

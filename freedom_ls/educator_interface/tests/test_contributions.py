@@ -75,6 +75,7 @@ def nothing_contributed(restore_children: None) -> None:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("nothing_contributed")
 def test_with_nothing_contributed_the_page_has_only_the_profile_tab(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -107,7 +108,9 @@ def test_a_contributed_panel_renders_on_the_settings_tab(
 
 @pytest.mark.django_db
 @pytest.mark.usefixtures("restore_children")
-def test_a_contributed_panel_is_addressed_by_its_name(staff_client: Client) -> None:
+def test_a_contributed_panel_is_addressed_by_its_name(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     contribute_panel(OrganisationSettingsStack, "stub", _VisibleStubPanel)
     organisation = OrganisationFactory()
 
@@ -124,6 +127,7 @@ def test_a_contributed_panel_is_addressed_by_its_name(staff_client: Client) -> N
 @pytest.mark.django_db
 @pytest.mark.usefixtures("restore_children")
 def test_a_contributed_panel_hidden_by_its_own_has_permission_is_not_rendered(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     contribute_panel(OrganisationSettingsStack, "hidden", _HiddenStubPanel)
@@ -202,6 +206,7 @@ def _course_page(client: Client, record: CourseProgress) -> str:
 @pytest.mark.django_db
 @pytest.mark.usefixtures("row_actions")
 def test_with_nothing_contributed_only_the_hosts_own_actions_render(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory()
@@ -219,6 +224,7 @@ def test_with_nothing_contributed_only_the_hosts_own_actions_render(
 @pytest.mark.django_db
 @pytest.mark.usefixtures("row_actions")
 def test_a_contributed_cohort_row_action_renders_per_active_row_naming_its_course(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     COHORT_REGISTRATION_ROW_ACTIONS.append(_StubRowAction)
@@ -244,6 +250,7 @@ def test_a_contributed_cohort_row_action_renders_per_active_row_naming_its_cours
 @pytest.mark.django_db
 @pytest.mark.usefixtures("row_actions")
 def test_a_contributed_action_renders_in_the_course_pages_registration_panel(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     LEARNER_COURSE_REGISTRATION_ACTIONS.append(_StubPageAction)

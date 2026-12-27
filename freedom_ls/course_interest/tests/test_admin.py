@@ -15,6 +15,7 @@ from __future__ import annotations
 import pytest
 
 from django.contrib.admin.widgets import AutocompleteSelect
+from django.contrib.sites.models import Site
 from django.core.exceptions import NON_FIELD_ERRORS
 from django.forms import Select
 from django.test import Client
@@ -32,7 +33,9 @@ CHANGELIST_URL_NAME = "admin:freedom_ls_course_interest_courseinterest_changelis
 
 @pytest.mark.django_db
 class TestCourseInterestAdminChangelist:
-    def test_changelist_excludes_interest_expressed_on_another_site(self, staff_client):
+    def test_changelist_excludes_interest_expressed_on_another_site(
+        self, mock_site_context, staff_client
+    ):
         own_site_interest = CourseInterestFactory(
             course=CourseFactory(title="Advanced Piloting")
         )
@@ -44,7 +47,9 @@ class TestCourseInterestAdminChangelist:
 
         assert list(response.context["cl"].result_list) == [own_site_interest]
 
-    def test_changelist_search_finds_interest_by_course_title(self, staff_client):
+    def test_changelist_search_finds_interest_by_course_title(
+        self, mock_site_context, staff_client
+    ):
         course = CourseFactory(title="Advanced Piloting")
         matching = CourseInterestFactory(course=course)
         CourseInterestFactory(course=CourseFactory(title="Beginner Navigation"))
@@ -79,7 +84,9 @@ def test_admin_form_rejects_duplicate_user_course_pair(
 
 
 @pytest.mark.django_db
-def test_add_form_picks_the_course_with_a_plain_select(staff_client: Client) -> None:
+def test_add_form_picks_the_course_with_a_plain_select(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     response = staff_client.get(
         reverse("admin:freedom_ls_course_interest_courseinterest_add")
     )
@@ -91,6 +98,7 @@ def test_add_form_picks_the_course_with_a_plain_select(staff_client: Client) -> 
 
 @pytest.mark.django_db
 def test_add_post_saves_the_interest_for_the_posted_course_pk(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     course = CourseFactory()

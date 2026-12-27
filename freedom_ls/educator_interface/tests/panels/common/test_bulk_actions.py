@@ -231,7 +231,7 @@ def test_the_summary_counts_in_the_actions_own_noun(mock_site_context: Site):
 @pytest.mark.django_db
 @pytest.mark.parametrize("action_name", ["register_for_course", "add_to_cohort"])
 def test_a_bulk_action_on_rows_that_left_the_scope_answers_the_unavailable_dialog(
-    staff_client: Client, action_name: str
+    mock_site_context: Site, staff_client: Client, action_name: str
 ):
     """Ticked rows the educator can no longer see are a 404, like a single-row
     action on them, with the same body as for a row that never existed."""
@@ -258,7 +258,7 @@ def _task_rows() -> QuerySet[DBTaskResult]:
 
 @pytest.mark.django_db
 def test_bulk_confirmation_above_the_threshold_shows_only_the_total_and_runs_in_background(
-    staff_client: Client, settings: SettingsWrapper
+    mock_site_context: Site, staff_client: Client, settings: SettingsWrapper
 ) -> None:
     settings.BULK_BACKGROUND_THRESHOLD = 2
     organisation = OrganisationFactory()
@@ -277,6 +277,7 @@ def test_bulk_confirmation_above_the_threshold_shows_only_the_total_and_runs_in_
 
 @pytest.mark.django_db
 def test_bulk_confirm_above_the_threshold_enqueues_one_task_and_keeps_the_reader_on_the_table(
+    mock_site_context: Site,
     staff_client: Client,
     settings: SettingsWrapper,
     database_task_backend: None,
@@ -309,7 +310,10 @@ def test_bulk_confirm_above_the_threshold_enqueues_one_task_and_keeps_the_reader
 
 @pytest.mark.django_db
 def test_bulk_confirm_above_the_threshold_without_javascript_returns_to_the_list(
-    staff_client: Client, settings: SettingsWrapper, database_task_backend: None
+    mock_site_context: Site,
+    staff_client: Client,
+    settings: SettingsWrapper,
+    database_task_backend: None,
 ) -> None:
     settings.BULK_BACKGROUND_THRESHOLD = 2
     organisation = OrganisationFactory()
@@ -344,6 +348,7 @@ def test_bulk_confirm_above_the_threshold_without_javascript_returns_to_the_list
 
 @pytest.mark.django_db
 def test_bulk_confirm_at_the_threshold_still_runs_inline(
+    mock_site_context: Site,
     staff_client: Client,
     settings: SettingsWrapper,
     database_task_backend: None,

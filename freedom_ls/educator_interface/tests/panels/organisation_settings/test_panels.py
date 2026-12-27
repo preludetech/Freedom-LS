@@ -5,6 +5,7 @@ from __future__ import annotations
 import lxml.html
 import pytest
 
+from django.contrib.sites.models import Site
 from django.core.files.base import ContentFile
 from django.test import Client
 
@@ -57,6 +58,7 @@ def _empty_logo_shows(
 
 @pytest.mark.django_db
 def test_the_page_opens_on_the_profile_tab_with_each_empty_logo_offering_upload(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -105,6 +107,7 @@ def _filled_logo_shows(
 
 @pytest.mark.django_db
 def test_each_filled_logo_shows_its_image_and_offers_change_and_remove(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()

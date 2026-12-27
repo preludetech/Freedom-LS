@@ -62,6 +62,7 @@ from freedom_ls.tests.retire import retire
 
 @pytest.mark.django_db
 def test_an_active_cohorts_settings_tab_offers_deactivate_and_add_staff_member(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -100,7 +101,9 @@ def test_an_active_cohorts_settings_tab_offers_deactivate_and_add_staff_member(
 
 
 @pytest.mark.django_db
-def test_settings_offers_reactivate_on_an_inactive_cohort(staff_client: Client) -> None:
+def test_settings_offers_reactivate_on_an_inactive_cohort(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     cohort = CohortFactory(organisation=organisation, is_active=False)
     page_url = _interface_url(organisation.slug, f"cohorts/{cohort.pk}")
@@ -164,6 +167,7 @@ def completion_scenario() -> tuple[Cohort, CohortCourseRegistration, Learner]:
 
 @pytest.mark.django_db
 def test_course_completion_reads_one_of_two_completed_at_fifty_percent(
+    mock_site_context: Site,
     staff_client: Client,
     completion_scenario: tuple[Cohort, CohortCourseRegistration, Learner],
 ) -> None:
@@ -181,6 +185,7 @@ def test_course_completion_reads_one_of_two_completed_at_fifty_percent(
 
 @pytest.mark.django_db
 def test_course_completion_falls_when_the_completed_member_leaves(
+    mock_site_context: Site,
     staff_client: Client,
     completion_scenario: tuple[Cohort, CohortCourseRegistration, Learner],
 ) -> None:
@@ -255,6 +260,7 @@ def test_the_completion_panel_query_count_is_fixed_whatever_the_restarts(
 
 @pytest.mark.django_db
 def test_an_inactive_cohort_still_shows_completion_for_active_registrations(
+    mock_site_context: Site,
     staff_client: Client,
     completion_scenario: tuple[Cohort, CohortCourseRegistration, Learner],
 ) -> None:
@@ -269,6 +275,7 @@ def test_an_inactive_cohort_still_shows_completion_for_active_registrations(
 
 @pytest.mark.django_db
 def test_course_completion_leaves_out_an_inactive_registration(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     cohort = CohortFactory(organisation=OrganisationFactory())
@@ -670,6 +677,7 @@ def test_cohort_course_completion_names_the_owner_of_a_shared_course_only(
 
 @pytest.mark.django_db
 def test_cohort_course_completion_marks_a_retired_course(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     """The cohort overview's course completion listed a retired course with no

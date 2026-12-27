@@ -532,6 +532,7 @@ def _settings_triggers(
 
 @pytest.mark.django_db
 def test_an_active_set_up_learners_settings_tab_offers_only_deactivate(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -546,6 +547,7 @@ def test_an_active_set_up_learners_settings_tab_offers_only_deactivate(
 
 @pytest.mark.django_db
 def test_a_removed_learners_settings_tab_offers_reactivate_not_deactivate(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -585,6 +587,7 @@ def test_deactivating_a_learner_answers_204_with_their_page_and_logs_the_actor(
 
 @pytest.mark.django_db
 def test_learner_header_state_action_from_a_tab_navigates_back_to_that_tab(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     """Deactivating from the history tab used to land on the Overview tab."""
@@ -604,7 +607,9 @@ def test_learner_header_state_action_from_a_tab_navigates_back_to_that_tab(
 
 
 @pytest.mark.django_db
-def test_reactivate_post_sets_the_learner_active(staff_client: Client):
+def test_reactivate_post_sets_the_learner_active(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation, is_active=False)
 
@@ -616,6 +621,7 @@ def test_reactivate_post_sets_the_learner_active(staff_client: Client):
 
 @pytest.mark.django_db
 def test_deactivating_a_removed_learner_answers_422_and_changes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -632,6 +638,7 @@ def test_deactivating_a_removed_learner_answers_422_and_changes_nothing(
 
 @pytest.mark.django_db
 def test_reactivating_an_active_learner_answers_422_and_changes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -658,6 +665,7 @@ def _remove_triggers(client: Client, url: str) -> list[str]:
 
 @pytest.mark.django_db
 def test_remove_fragment_from_the_learner_page_names_the_courses_lost(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -676,6 +684,7 @@ def test_remove_fragment_from_the_learner_page_names_the_courses_lost(
 
 @pytest.mark.django_db
 def test_remove_fragment_says_the_learner_keeps_every_course_through_another_registration(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -718,6 +727,7 @@ def test_removing_from_the_learner_page_deletes_the_membership_and_logs_the_acto
 
 @pytest.mark.django_db
 def test_a_stale_remove_naming_an_inactive_cohort_answers_422_and_changes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -784,6 +794,7 @@ def test_a_forged_remove_on_an_unassigned_cohort_answers_403(
 
 @pytest.mark.django_db
 def test_add_to_cohort_offers_only_active_cohorts_the_learner_is_not_in(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -798,6 +809,7 @@ def test_add_to_cohort_offers_only_active_cohorts_the_learner_is_not_in(
 
 @pytest.mark.django_db
 def test_the_add_to_cohort_dialog_asks_and_re_renders_when_a_cohort_is_chosen(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -819,6 +831,7 @@ def test_the_add_to_cohort_dialog_asks_and_re_renders_when_a_cohort_is_chosen(
 
 @pytest.mark.django_db
 def test_the_add_to_cohort_dialog_names_the_chosen_cohort_and_keeps_it_selected(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -863,6 +876,7 @@ def test_adding_to_a_cohort_saves_the_membership_and_logs_the_actor(
 
 @pytest.mark.django_db
 def test_add_to_cohort_post_naming_an_inactive_cohort_answers_422_and_adds_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -958,6 +972,7 @@ def test_the_learners_list_offers_no_add_learners_to_a_cohort_admin(
 
 @pytest.mark.django_db
 def test_add_learners_offers_only_active_cohorts_the_user_may_add_to(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -971,7 +986,9 @@ def test_add_learners_offers_only_active_cohorts_the_user_may_add_to(
 
 
 @pytest.mark.django_db
-def test_add_learners_renders_a_preset_cohort_as_a_hidden_input(staff_client: Client):
+def test_add_learners_renders_a_preset_cohort_as_a_hidden_input(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     cohort = cast(Cohort, CohortFactory(organisation=organisation))
 
@@ -988,6 +1005,7 @@ def test_add_learners_renders_a_preset_cohort_as_a_hidden_input(staff_client: Cl
 
 @pytest.mark.django_db
 def test_add_learner_post_without_an_email_answers_422_and_adds_nobody(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1001,6 +1019,7 @@ def test_add_learner_post_without_an_email_answers_422_and_adds_nobody(
 
 @pytest.mark.django_db
 def test_add_learner_post_with_an_invalid_address_answers_422_and_adds_nobody(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1047,6 +1066,7 @@ def test_adding_a_learner_answers_the_outcome_with_add_another_and_logs_the_acto
 
 @pytest.mark.django_db
 def test_the_add_learner_result_without_javascript_closes_and_adds_another_by_link(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1074,6 +1094,7 @@ def test_the_add_learner_result_without_javascript_closes_and_adds_another_by_li
 
 @pytest.mark.django_db
 def test_add_learner_post_for_an_existing_learner_is_titled_not_added(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1091,6 +1112,7 @@ def test_add_learner_post_for_an_existing_learner_is_titled_not_added(
 
 @pytest.mark.django_db
 def test_add_and_add_another_returns_an_empty_form_with_the_outcome_above_it(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1116,6 +1138,7 @@ def test_add_and_add_another_returns_an_empty_form_with_the_outcome_above_it(
 
 @pytest.mark.django_db
 def test_add_learner_post_with_a_cohort_sends_the_cohort_changed_trigger_and_adds_them(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1133,6 +1156,7 @@ def test_add_learner_post_with_a_cohort_sends_the_cohort_changed_trigger_and_add
 
 @pytest.mark.django_db
 def test_a_pending_learners_settings_tab_offers_resend_and_change_email(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1145,7 +1169,9 @@ def test_a_pending_learners_settings_tab_offers_resend_and_change_email(
 
 
 @pytest.mark.django_db
-def test_resend_fragment_names_the_address(staff_client: Client):
+def test_resend_fragment_names_the_address(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner = _pending_learner(organisation)
 
@@ -1182,7 +1208,7 @@ def test_resending_sends_one_message_closes_the_dialog_and_logs_the_actor(
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_clear_resend_guard")
 def test_a_second_resend_answers_422_with_the_minutes_to_wait(
-    staff_client: Client, django_capture_on_commit_callbacks
+    mock_site_context: Site, staff_client: Client, django_capture_on_commit_callbacks
 ):
     organisation = OrganisationFactory()
     learner = _pending_learner(organisation)
@@ -1207,7 +1233,7 @@ def test_a_second_resend_answers_422_with_the_minutes_to_wait(
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_clear_resend_guard")
 def test_resend_for_a_learner_who_has_set_up_answers_422_and_sends_nothing(
-    staff_client: Client, django_capture_on_commit_callbacks
+    mock_site_context: Site, staff_client: Client, django_capture_on_commit_callbacks
 ):
     organisation = OrganisationFactory()
     learner = LearnerFactory(organisation=organisation)
@@ -1250,6 +1276,7 @@ def _move_options(client: Client, url: str) -> set[str]:
 
 @pytest.mark.django_db
 def test_move_fragment_offers_only_active_cohorts_the_learner_is_not_in(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1268,6 +1295,7 @@ def test_move_fragment_offers_only_active_cohorts_the_learner_is_not_in(
 
 @pytest.mark.django_db
 def test_move_fragment_names_courses_lost_gained_and_where_progress_continues(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1378,6 +1406,7 @@ def test_a_cohort_admin_can_move_between_two_assigned_cohorts(
 
 @pytest.mark.django_db
 def test_move_post_naming_an_inactive_source_answers_422_and_changes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1401,6 +1430,7 @@ def test_move_post_naming_an_inactive_source_answers_422_and_changes_nothing(
 
 @pytest.mark.django_db
 def test_move_post_naming_an_inactive_destination_answers_422_and_changes_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1424,6 +1454,7 @@ def test_move_post_naming_an_inactive_destination_answers_422_and_changes_nothin
 
 @pytest.mark.django_db
 def test_move_422_rerender_offers_the_same_destinations_as_the_fresh_dialog(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1450,6 +1481,7 @@ def test_move_422_rerender_offers_the_same_destinations_as_the_fresh_dialog(
 
 @pytest.mark.django_db
 def test_stale_move_dialog_for_a_departed_member_is_a_message_with_close_and_no_form(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1471,7 +1503,9 @@ def test_stale_move_dialog_for_a_departed_member_is_a_message_with_close_and_no_
 
 
 @pytest.mark.django_db
-def test_the_move_dialog_before_a_destination_is_chosen(staff_client: Client):
+def test_the_move_dialog_before_a_destination_is_chosen(
+    mock_site_context: Site, staff_client: Client
+):
     """Move is disabled with its reason, a submit without script refreshes the
     preview, and the picker's GET leaves the CSRF token the form holds out of
     its URL, which lands in access logs."""
@@ -1501,7 +1535,7 @@ def test_the_move_dialog_before_a_destination_is_chosen(staff_client: Client):
 
 @pytest.mark.django_db
 def test_a_member_leaving_mid_move_answers_422_with_the_reason(
-    staff_client: Client, monkeypatch: pytest.MonkeyPatch
+    mock_site_context: Site, staff_client: Client, monkeypatch: pytest.MonkeyPatch
 ):
     organisation = OrganisationFactory()
     learner, source = _membership(organisation)
@@ -1527,6 +1561,7 @@ def test_a_member_leaving_mid_move_answers_422_with_the_reason(
 
 @pytest.mark.django_db
 def test_stale_move_post_for_a_departed_member_answers_422_with_the_reason(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1545,7 +1580,9 @@ def test_stale_move_post_for_a_departed_member_answers_422_with_the_reason(
 
 
 @pytest.mark.django_db
-def test_register_fragment_offers_the_registerable_courses(staff_client: Client):
+def test_register_fragment_offers_the_registerable_courses(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner = cast(Learner, LearnerFactory(organisation=organisation))
     open_course = CourseFactory()
@@ -1572,6 +1609,7 @@ def _ada(organisation: Organisation) -> Learner:
 
 @pytest.mark.django_db
 def test_the_register_dialog_asks_and_re_renders_when_a_course_is_chosen(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1592,6 +1630,7 @@ def test_the_register_dialog_asks_and_re_renders_when_a_course_is_chosen(
 
 @pytest.mark.django_db
 def test_the_register_dialog_names_the_chosen_course_and_keeps_it_selected(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1612,6 +1651,7 @@ def test_the_register_dialog_names_the_chosen_course_and_keeps_it_selected(
 
 @pytest.mark.django_db
 def test_a_course_the_register_dialog_does_not_offer_leaves_the_question_open(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     """A stale choice on the refresh is not a submission, so the dialog
@@ -1664,6 +1704,7 @@ def test_registering_creates_the_registration_and_logs_the_actor(
 
 @pytest.mark.django_db
 def test_register_post_naming_a_coming_soon_course_answers_422_with_no_row(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1682,7 +1723,9 @@ def test_register_post_naming_a_coming_soon_course_answers_422_with_no_row(
 
 
 @pytest.mark.django_db
-def test_unregister_fragment_names_the_cohort_keeping_access(staff_client: Client):
+def test_unregister_fragment_names_the_cohort_keeping_access(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner, cohort = _membership(organisation, name="Year 10")
     course = CourseFactory(title="Algebra")
@@ -1727,6 +1770,7 @@ def test_unregister_fragment_does_not_name_a_cohort_the_educator_cannot_see(
 
 @pytest.mark.django_db
 def test_unregister_fragment_without_a_cohort_on_another_organisation(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     """The learner loses access, and self-registration, which only the default
@@ -1840,6 +1884,7 @@ def _reregister_triggers(client: Client, url: str) -> list[str]:
 
 @pytest.mark.django_db
 def test_reregister_is_offered_on_an_inactive_individual_row_only(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1860,7 +1905,9 @@ def test_reregister_is_offered_on_an_inactive_individual_row_only(
 
 
 @pytest.mark.django_db
-def test_reregister_fragment_names_the_learner_and_the_course(staff_client: Client):
+def test_reregister_fragment_names_the_learner_and_the_course(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner = cast(Learner, LearnerFactory(organisation=organisation))
     registration = LearnerCourseRegistrationFactory(
@@ -1904,6 +1951,7 @@ def test_reregistering_reactivates_the_registration_and_logs_the_actor(
 
 @pytest.mark.django_db
 def test_reregister_post_on_a_course_that_gained_another_organisation_answers_422(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -1927,6 +1975,7 @@ def test_reregister_post_on_a_course_that_gained_another_organisation_answers_42
 
 @pytest.mark.django_db
 def test_reregister_post_on_a_retired_course_answers_422_with_the_retired_message(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -1951,7 +2000,7 @@ def test_reregister_post_on_a_retired_course_answers_422_with_the_retired_messag
     [("no_owner", True), ("owned", True), ("shared", True), ("held", False)],
 )
 def test_reregister_post_reactivates_only_a_course_available_to_the_organisation(
-    staff_client: Client, row: str, reactivated: bool
+    mock_site_context: Site, staff_client: Client, row: str, reactivated: bool
 ):
     organisation = OrganisationFactory()
     courses = course_per_reach_row(organisation)
@@ -1976,6 +2025,7 @@ def test_reregister_post_reactivates_only_a_course_available_to_the_organisation
 
 @pytest.mark.django_db
 def test_reregister_post_naming_an_active_registration_is_refused_in_the_dialog(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -2015,6 +2065,7 @@ def test_a_cohort_viewers_forged_reregister_answers_403(
 
 @pytest.mark.django_db
 def test_an_empty_add_to_cohort_picker_says_the_learner_is_in_every_cohort(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -2031,6 +2082,7 @@ def test_an_empty_add_to_cohort_picker_says_the_learner_is_in_every_cohort(
 
 @pytest.mark.django_db
 def test_a_stale_add_to_cohort_post_naming_a_cohort_they_are_in_answers_422(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -2049,6 +2101,7 @@ def test_a_stale_add_to_cohort_post_naming_a_cohort_they_are_in_answers_422(
 
 @pytest.mark.django_db
 def test_an_empty_register_picker_says_there_is_no_course_to_register_for(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -2072,6 +2125,7 @@ def test_an_empty_register_picker_says_there_is_no_course_to_register_for(
 
 @pytest.mark.django_db
 def test_a_stale_register_post_naming_a_held_course_answers_422(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -2090,7 +2144,9 @@ def test_a_stale_register_post_naming_a_held_course_answers_422(
 
 
 @pytest.mark.django_db
-def test_an_empty_move_picker_says_there_is_no_other_cohort(staff_client: Client):
+def test_an_empty_move_picker_says_there_is_no_other_cohort(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner, source = _membership(organisation)
     learner.user.first_name, learner.user.last_name = "Ada", "Lovelace"
@@ -2106,6 +2162,7 @@ def test_an_empty_move_picker_says_there_is_no_other_cohort(staff_client: Client
 
 @pytest.mark.django_db
 def test_remove_fragment_from_the_cohort_page_names_the_courses_lost(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -2123,6 +2180,7 @@ def test_remove_fragment_from_the_cohort_page_names_the_courses_lost(
 
 @pytest.mark.django_db
 def test_remove_post_from_the_cohort_page_deletes_the_membership(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -2139,7 +2197,9 @@ def test_remove_post_from_the_cohort_page_deletes_the_membership(
 
 
 @pytest.mark.django_db
-def test_move_post_from_the_cohort_page_moves_the_membership(staff_client: Client):
+def test_move_post_from_the_cohort_page_moves_the_membership(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner, source = _membership(organisation)
     destination = CohortFactory(organisation=organisation)
@@ -2155,7 +2215,9 @@ def test_move_post_from_the_cohort_page_moves_the_membership(staff_client: Clien
 
 
 @pytest.mark.django_db
-def test_a_stale_move_post_with_no_other_cohort_answers_422(staff_client: Client):
+def test_a_stale_move_post_with_no_other_cohort_answers_422(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner, source = _membership(organisation)
 
@@ -2172,7 +2234,9 @@ def test_a_stale_move_post_with_no_other_cohort_answers_422(staff_client: Client
 
 
 @pytest.mark.django_db
-def test_saving_a_learner_under_their_own_name_writes_nothing(staff_client: Client):
+def test_saving_a_learner_under_their_own_name_writes_nothing(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner = _named_learner(organisation)
 
@@ -2189,7 +2253,10 @@ def test_saving_a_learner_under_their_own_name_writes_nothing(staff_client: Clie
 @pytest.mark.django_db
 @pytest.mark.usefixtures("_clear_resend_guard")
 def test_a_failed_entry_sends_no_email_and_leaves_the_resend_open(
-    staff_client: Client, django_capture_on_commit_callbacks, monkeypatch
+    mock_site_context: Site,
+    staff_client: Client,
+    django_capture_on_commit_callbacks,
+    monkeypatch,
 ):
     organisation = OrganisationFactory()
     learner = _pending_learner(organisation)
@@ -2263,7 +2330,7 @@ def test_a_membership_dialog_on_a_cohort_page_reads_its_learner_once(
 @pytest.mark.django_db
 @pytest.mark.parametrize(("row", "registered"), REGISTERABLE_ROWS)
 def test_registering_a_learner_for_a_course_works_only_when_it_is_registerable(
-    staff_client: Client, row: str, registered: bool
+    mock_site_context: Site, staff_client: Client, row: str, registered: bool
 ):
     organisation = OrganisationFactory()
     courses = course_per_reach_row(organisation)
@@ -2285,6 +2352,7 @@ def test_registering_a_learner_for_a_course_works_only_when_it_is_registerable(
 
 @pytest.mark.django_db
 def test_the_add_to_cohort_picker_offers_no_inactive_cohort_after_a_submit_with_no_choice(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     """The re-rendered select offers only what the first render offers."""
@@ -2304,6 +2372,7 @@ def test_the_add_to_cohort_picker_offers_no_inactive_cohort_after_a_submit_with_
 
 @pytest.mark.django_db
 def test_a_move_shows_on_both_cohorts_and_the_learner_history_tabs(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -2374,7 +2443,9 @@ _RUN_KINDS = [_individual_run, _cohort_run]
 @pytest.mark.django_db
 @pytest.mark.parametrize("make_run", _RUN_KINDS)
 def test_restart_dialog_names_the_run_and_carries_its_registration_and_a_reason_field(
-    staff_client: Client, make_run: Callable[[Organisation], tuple[Learner, Course]]
+    mock_site_context: Site,
+    staff_client: Client,
+    make_run: Callable[[Organisation], tuple[Learner, Course]],
 ) -> None:
     organisation = OrganisationFactory()
     learner, course = make_run(organisation)
@@ -2393,7 +2464,9 @@ def test_restart_dialog_names_the_run_and_carries_its_registration_and_a_reason_
 
 
 @pytest.mark.django_db
-def test_restart_dialog_of_a_retired_course_is_refused(staff_client: Client) -> None:
+def test_restart_dialog_of_a_retired_course_is_refused(
+    mock_site_context: Site, staff_client: Client
+) -> None:
     organisation = OrganisationFactory()
     learner, course = _individual_run(organisation)
     url = _restart_url(organisation, learner, course)
@@ -2427,6 +2500,7 @@ def _run_at(
 
 @pytest.mark.django_db
 def test_restart_dialog_says_what_happens_to_this_run(
+    mock_site_context: Site,
     staff_client: Client,
     logged_in_client: Callable[[User], Client],
 ) -> None:
@@ -2469,7 +2543,9 @@ def test_restart_dialog_says_what_happens_to_this_run(
 @pytest.mark.django_db
 @pytest.mark.parametrize("make_run", _RUN_KINDS)
 def test_restart_post_restarts_the_run_and_logs_the_actor_and_reason(
-    staff_client: Client, make_run: Callable[[Organisation], tuple[Learner, Course]]
+    mock_site_context: Site,
+    staff_client: Client,
+    make_run: Callable[[Organisation], tuple[Learner, Course]],
 ) -> None:
     organisation = OrganisationFactory()
     learner, course = make_run(organisation)
@@ -2495,6 +2571,7 @@ def test_restart_post_restarts_the_run_and_logs_the_actor_and_reason(
 
 @pytest.mark.django_db
 def test_restart_post_without_a_reason_answers_422_and_restarts_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -2511,6 +2588,7 @@ def test_restart_post_without_a_reason_answers_422_and_restarts_nothing(
 
 @pytest.mark.django_db
 def test_restart_post_from_a_stale_dialog_is_refused_and_restarts_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -2597,6 +2675,7 @@ def test_restart_by_a_viewer_who_holds_the_capability_in_another_organisation_is
 
 @pytest.mark.django_db
 def test_restart_post_for_a_retired_course_is_refused_and_restarts_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -2613,6 +2692,7 @@ def test_restart_post_for_a_retired_course_is_refused_and_restarts_nothing(
 
 @pytest.mark.django_db
 def test_restart_of_a_deactivated_learner_is_refused_with_the_services_message(
+    mock_site_context: Site,
     staff_client: Client,
 ) -> None:
     organisation = OrganisationFactory()
@@ -2700,6 +2780,7 @@ def test_every_action_guarded_by_an_active_learner_names_what_it_blocks() -> Non
 
 @pytest.mark.django_db
 def test_the_move_refresh_name_shows_the_chosen_destination_and_moves_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -2730,6 +2811,7 @@ def test_the_move_refresh_name_shows_the_chosen_destination_and_moves_nothing(
 
 @pytest.mark.django_db
 def test_the_move_refresh_offers_and_previews_only_cohorts_the_fresh_dialog_offers(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -2761,6 +2843,7 @@ def test_the_move_refresh_offers_and_previews_only_cohorts_the_fresh_dialog_offe
 
 @pytest.mark.django_db
 def test_a_move_to_a_destination_other_than_the_one_shown_shows_it_and_moves_nothing(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     """With script off the select can be changed after "Show what changes"
@@ -2802,7 +2885,9 @@ def test_a_move_to_a_destination_other_than_the_one_shown_shows_it_and_moves_not
 
 
 @pytest.mark.django_db
-def test_confirming_a_move_after_a_refresh_answers_303_to_next(staff_client: Client):
+def test_confirming_a_move_after_a_refresh_answers_303_to_next(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner, source = _membership(organisation)
     destination = CohortFactory(organisation=organisation)
@@ -2835,6 +2920,7 @@ def _autofocused_in_dialog(document: lxml.html.HtmlElement) -> list[str]:
 
 @pytest.mark.django_db
 def test_a_server_opened_move_with_a_refusal_focuses_the_error_summary(
+    mock_site_context: Site,
     staff_client: Client,
 ):
     organisation = OrganisationFactory()
@@ -2853,7 +2939,9 @@ def test_a_server_opened_move_with_a_refusal_focuses_the_error_summary(
 
 
 @pytest.mark.django_db
-def test_a_move_refusal_over_htmx_still_focuses_the_destination(staff_client: Client):
+def test_a_move_refusal_over_htmx_still_focuses_the_destination(
+    mock_site_context: Site, staff_client: Client
+):
     organisation = OrganisationFactory()
     learner, source = _membership(organisation)
     CohortFactory(organisation=organisation)
