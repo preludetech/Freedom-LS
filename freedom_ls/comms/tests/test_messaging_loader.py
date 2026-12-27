@@ -41,6 +41,7 @@ def test_the_setting_wins_over_the_registered_policy() -> None:
     assert type(policy) is CustomPolicy
 
 
+@override_settings(MESSAGING_POLICY=None)
 def test_an_overridden_setting_changes_the_returned_policy() -> None:
     with use_messaging_policy(f"{__name__}.RegisteredPolicy"):
         get_messaging_policy()
