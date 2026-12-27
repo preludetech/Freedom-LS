@@ -27,7 +27,8 @@ from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
+from freedom_ls.accounts.tests._auth_page_helpers import _next_param
 from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import CourseAudience, CourseVisibility
@@ -1503,3 +1504,124 @@ def test_self_registering_for_a_course_notifies_nothing(
         "learner_interface:course_detail", kwargs={"course_slug": course.slug}
     )
     assert not Notification._base_manager.filter(user=user).exists()
+
+
+@pytest.mark.django_db
+def test_anonymous_access_to_initiate_redirects_to_signup_with_next(
+    mock_site_context, course_with_topic
+):
+    """Anonymous GET of initiate_course_access → 302 to signup with ?next= set."""
+    course = course_with_topic(access_type="free")
+
+    client = Client()
+    access_url = reverse(
+        "learner_interface:initiate_course_access",
+        kwargs={"course_slug": course.slug},
+    )
+    response = client.get(access_url, follow=False)
+
+    assert response.status_code == 302
+    signup_url = reverse("account_signup")
+    assert response["Location"].startswith(signup_url)
+    assert _next_param(response["Location"]) == access_url
+
+
+@pytest.mark.django_db
+def test_anonymous_access_to_initiate_with_signups_closed_goes_to_login(
+    mock_site_context, course_with_topic
+):
+    """Signups closed on the site falls initiate_course_access back to login."""
+    SiteSignupPolicyFactory(allow_signups=False)
+    course = course_with_topic(access_type="free")
+
+    client = Client()
+    access_url = reverse(
+        "learner_interface:initiate_course_access",
+        kwargs={"course_slug": course.slug},
+    )
+    response = client.get(access_url, follow=False)
+
+    assert response.status_code == 302
+    login_url = reverse("account_login")
+    assert response["Location"].startswith(login_url)
+    assert _next_param(response["Location"]) == access_url
+
+
+@pytest.mark.django_db
+def test_deferred_login_free_course_enrolls_and_redirects(
+    mock_site_context, logged_in_client, course_with_topic
+):
+    """After login, the ?next= chain lands the learner inside the course.
+
+    Simulates the full deferred-login flow using force_login (representing
+    what happens immediately after a successful login with `next` set).
+    """
+    course = course_with_topic(access_type="free")
+    user = UserFactory()
+    client = logged_in_client(user)
+
+    access_url = reverse(
+        "learner_interface:initiate_course_access",
+        kwargs={"course_slug": course.slug},
+    )
+    response = client.get(access_url, follow=False)
+
+    # The view registers the user and redirects to course_home which then
+    # redirects into the first item — we only need to verify the first hop.
+    assert response.status_code == 302
+    assert LearnerCourseRegistration.objects.filter(
+        learner__user=user, course=course
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_deferred_login_initiate_access_coming_soon_creates_no_registration(
+    mock_site_context, client
+):
+    """A coming-soon course is not enrollable, deferred login or not.
+
+    The anonymous GET redirects to login with next set to the access URL.
+    Following that next after signing in lands on the course detail page
+    without registering the learner, matching initiate_course_access's own
+    coming-soon fallback.
+    """
+    course = CourseFactory(visibility=CourseVisibility.COMING_SOON)
+    user = UserFactory()
+
+    access_url = reverse(
+        "learner_interface:initiate_course_access",
+        kwargs={"course_slug": course.slug},
+    )
+    response = client.get(access_url, follow=False)
+    next_url = _next_param(response["Location"])
+
+    client.force_login(user)
+    followed = client.get(next_url)
+
+    assert followed.status_code == 302
+    assert followed["Location"] == reverse(
+        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+    )
+    assert not LearnerCourseRegistration.objects.filter(
+        learner__user=user, course=course
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_anonymous_access_to_hidden_course_initiate_redirects_to_signup_not_404(
+    mock_site_context,
+):
+    """acquisition_login_required runs before any visibility check, so an
+    anonymous visitor to a hidden course's access URL gets a signup redirect
+    rather than the 404 that confirms a registered learner would eventually
+    see."""
+    course = CourseFactory(visibility=CourseVisibility.HIDDEN)
+    client = Client()
+
+    url = reverse(
+        "learner_interface:initiate_course_access", kwargs={"course_slug": course.slug}
+    )
+    response = client.get(url, follow=False)
+
+    assert response.status_code == 302
+    assert response["Location"] == f"{reverse('account_signup')}?next={url}"

@@ -3,6 +3,7 @@
 import pytest
 
 from freedom_ls.base.tests.analytics_fixtures import stand_in_analytics
+from freedom_ls.base.tests.page_link_fixtures import stand_in_pages
 from freedom_ls.learner_management.tests.stand_in_roles import (
     stand_in_role_definitions,
 )
@@ -19,4 +20,4 @@ def role_definitions() -> RoleDefinitions:
     return stand_in_role_definitions()
 
 
-__all__ = ["stand_in_analytics"]
+__all__ = ["stand_in_analytics", "stand_in_pages"]

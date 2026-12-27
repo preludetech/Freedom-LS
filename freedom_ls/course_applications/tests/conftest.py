@@ -6,7 +6,7 @@ from django.contrib.sites.models import Site
 
 from freedom_ls.accounts.tests.fixtures import legal_repo_mock, mock_legal_blobs
 from freedom_ls.accounts.tests.playwright_fixtures import logged_in_page, logged_in_user
-from freedom_ls.content_engine.tests.fixtures import course_with_topic
+from freedom_ls.base.tests.page_link_fixtures import stand_in_pages
 from freedom_ls.learner_management.tests.stand_in_roles import (
     stand_in_role_definitions,
 )

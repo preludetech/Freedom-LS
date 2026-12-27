@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.base.page_links import page_link
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.form_engine.factories import FormProgressFactory
 from freedom_ls.form_engine.models import FormProgress
@@ -174,6 +175,7 @@ class TestGetAccess:
         assert decision.can_access_content is False
         assert decision.is_accessible_for_free is False
 
+    @pytest.mark.usefixtures("stand_in_pages")
     def test_registered_learner_on_gated_course_gets_content(self, mock_site_context):
         """A learner enrolled into a gated course (admin/cohort) bypasses the gate.
 
@@ -199,9 +201,7 @@ class TestGetAccess:
         backend = ApplicationCourseAccessBackend()
         decision = backend.get_access(user=user, course=course)
 
-        assert decision.cta_url == reverse(
-            "learner_interface:course_home", kwargs={"course_slug": course.slug}
-        )
+        assert decision.cta_url == page_link("course_home", course_slug=course.slug)
         assert decision.can_access_content is True
         assert decision.can_self_register is False
 
@@ -268,6 +268,7 @@ class TestGetAccess:
         )
         assert decision.secondary_cta_label is None
 
+    @pytest.mark.usefixtures("stand_in_pages")
     def test_free_course_returns_enrol_for_free_cta(self, mock_site_context):
         """get_access for free course offers self-registration, as the parent backend does."""
         from freedom_ls.course_applications.backends import (
@@ -282,9 +283,8 @@ class TestGetAccess:
         backend = ApplicationCourseAccessBackend()
         decision = backend.get_access(user=user, course=course)
 
-        assert decision.cta_url == reverse(
-            "learner_interface:initiate_course_access",
-            kwargs={"course_slug": course.slug},
+        assert decision.cta_url == page_link(
+            "initiate_course_access", course_slug=course.slug
         )
         assert decision.can_self_register is True
 
@@ -894,12 +894,11 @@ class TestApplicationRowShell:
         rendered, course = request.param()
         return rendered, course
 
+    @pytest.mark.usefixtures("stand_in_pages")
     def test_the_row_carries_byline_difficulty_status_and_details_link(self, row):
         rendered, course = row
         application = CourseApplication.objects.get(course=course)
-        course_url = reverse(
-            "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-        )
+        course_url = page_link("course_detail", course_slug=course.slug)
 
         assert 'data-testid="organisation-byline"' in rendered
         assert course.single_organisation().name in rendered

@@ -17,6 +17,7 @@ from django.urls import reverse
 from freedom_ls.accounts.factories import SiteSignupPolicyFactory, UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.tests._auth_page_helpers import _next_param
+from freedom_ls.base.page_links import page_link
 from freedom_ls.base.tests.analytics_fixtures import emitted_events
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseVisibility
@@ -360,6 +361,7 @@ class TestExpressInterestAnonymousRedirect:
         )
         assert _next_param(response["Location"]) == deferred_url
 
+    @pytest.mark.usefixtures("stand_in_pages")
     def test_anonymous_remove_interest_htmx_gets_hx_redirect_to_login(
         self, client, mock_site_context
     ):
@@ -373,11 +375,10 @@ class TestExpressInterestAnonymousRedirect:
 
         assert response.status_code == 204
         assert urlparse(response["HX-Redirect"]).path == reverse("account_login")
-        detail_url = reverse(
-            "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-        )
+        detail_url = page_link("course_detail", course_slug=course.slug)
         assert _next_param(response["HX-Redirect"]) == detail_url
 
+    @pytest.mark.usefixtures("stand_in_pages")
     def test_anonymous_remove_interest_non_htmx_gets_plain_redirect_to_login(
         self, client, mock_site_context
     ):
@@ -391,14 +392,13 @@ class TestExpressInterestAnonymousRedirect:
 
         assert response.status_code == 302
         assert urlparse(response["Location"]).path == reverse("account_login")
-        detail_url = reverse(
-            "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-        )
+        detail_url = page_link("course_detail", course_slug=course.slug)
         assert _next_param(response["Location"]) == detail_url
 
 
 @pytest.mark.django_db
 class TestDeferredExpressInterest:
+    @pytest.mark.usefixtures("stand_in_pages")
     def test_a_get_without_a_pending_click_records_nothing(
         self, client, mock_site_context
     ):
@@ -416,8 +416,8 @@ class TestDeferredExpressInterest:
         )
 
         assert response.status_code == 302
-        assert response["Location"] == reverse(
-            "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+        assert response["Location"] == page_link(
+            "course_detail", course_slug=course.slug
         )
         assert not CourseInterest.objects.filter(user=user, course=course).exists()
         assert "google_analytics_events" not in client.session
@@ -443,6 +443,7 @@ def _confirm_url_for(email: str) -> str:
     return reverse("account_confirm_email", args=[token.key])
 
 
+@pytest.mark.usefixtures("stand_in_pages")
 @pytest.mark.django_db
 def test_deferred_login_express_interest_round_trip(mock_site_context, client):
     """An anonymous express-interest click survives sign-in: following `next`
@@ -461,9 +462,7 @@ def test_deferred_login_express_interest_round_trip(mock_site_context, client):
     followed = client.get(next_url)
 
     assert followed.status_code == 302
-    assert followed["Location"] == reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
+    assert followed["Location"] == page_link("course_detail", course_slug=course.slug)
     assert CourseInterest.objects.filter(user=user, course=course).exists()
     assert client.session["google_analytics_events"] == [
         {

@@ -40,6 +40,7 @@ from freedom_ls.accounts.factories import (
 )
 from freedom_ls.accounts.models import LegalConsent, User
 from freedom_ls.accounts.tests._auth_page_helpers import _next_param
+from freedom_ls.base.page_links import page_link
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseVisibility
 from freedom_ls.referral_tracking.factories import AttributionTouchFactory
@@ -104,7 +105,6 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
-from freedom_ls.learner_management.models import LearnerCourseRegistration
 from freedom_ls.learner_progress.models import CourseFormAttempt, CourseProgress
 from freedom_ls.tests.retire import retire
 
@@ -250,6 +250,7 @@ class TestApplyAfterAClosedApplication:
         )
         assert CourseApplication.objects.filter(user=user, course=course).count() == 2
 
+    @pytest.mark.usefixtures("stand_in_pages")
     def test_post_on_a_coming_soon_course_redirects_to_the_course_detail_page(
         self, client: Client, mock_site_context: Site
     ) -> None:
@@ -262,8 +263,8 @@ class TestApplyAfterAClosedApplication:
             reverse("course_applications:apply", kwargs={"course_slug": course.slug})
         )
 
-        assert response["Location"] == reverse(
-            "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+        assert response["Location"] == page_link(
+            "course_detail", course_slug=course.slug
         )
         assert CourseApplication.objects.filter(user=user, course=course).count() == 1
 
@@ -433,6 +434,7 @@ class TestApplyViewVisibilityGate:
 
         assert response.status_code == 200
 
+    @pytest.mark.usefixtures("stand_in_pages")
     def test_coming_soon_post_redirects_to_detail_and_creates_nothing(
         self, client, mock_site_context
     ):
@@ -443,9 +445,7 @@ class TestApplyViewVisibilityGate:
 
         response = client.post(self._apply_url(course))
 
-        expected = reverse(
-            "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-        )
+        expected = page_link("course_detail", course_slug=course.slug)
         assert response.status_code == 302
         assert response["Location"] == expected
         assert not CourseApplication.objects.filter(user=user, course=course).exists()
@@ -502,6 +502,7 @@ def _claim_notice(response: _MonkeyPatchedWSGIResponse) -> lxml.html.HtmlElement
 
 @pytest.mark.django_db
 class TestSubmittedApplicationStatusPage:
+    @pytest.mark.usefixtures("stand_in_pages")
     def test_the_owner_of_a_submitted_application_sees_its_status(
         self, client: Client, mock_site_context: Site
     ) -> None:
@@ -513,7 +514,7 @@ class TestSubmittedApplicationStatusPage:
 
         assert response.status_code == 200
         page = _html(response)
-        dashboard_url = reverse("learner_interface:dashboard")
+        dashboard_url = page_link("dashboard")
         # Going back is a link above the heading, never a button among the actions.
         back_links = page.xpath('//h1/preceding::a[@data-testid="application-back"]')
         assert [link.get("href") for link in back_links] == [dashboard_url]
@@ -528,10 +529,7 @@ class TestSubmittedApplicationStatusPage:
             "submitted",
             "next-step",
         ]
-        course_url = reverse(
-            "learner_interface:course_detail",
-            kwargs={"course_slug": application.course.slug},
-        )
+        course_url = page_link("course_detail", course_slug=application.course.slug)
         assert page.xpath(
             f'//*[@data-testid="application-details"]//a[@href="{course_url}"]'
         )
@@ -1206,6 +1204,7 @@ class TestCheckYourAnswers:
         app.form_progress.refresh_from_db()
         assert app.form_progress.completed_time is None
 
+    @pytest.mark.usefixtures("stand_in_pages")
     def test_submitting_a_complete_application_sends_it_for_review(
         self, client: Client, mock_site_context: Site
     ) -> None:
@@ -1223,7 +1222,7 @@ class TestCheckYourAnswers:
         assert app.state == CourseApplication.State.SUBMITTED
         assert app.submitted_at is not None
         assert app.form_progress.completed_time is not None
-        assert response["Location"] == reverse("learner_interface:dashboard")
+        assert response["Location"] == page_link("dashboard")
         [notice] = _messages_of(response)
         assert notice.level == message_levels.SUCCESS
         assert str(course.title) in str(notice)
@@ -1574,107 +1573,6 @@ class TestApplicationFormPageRejectedAnswers:
 
 
 @pytest.mark.django_db
-def test_anonymous_access_to_initiate_redirects_to_signup_with_next(
-    mock_site_context, course_with_topic
-):
-    """Anonymous GET of initiate_course_access → 302 to signup with ?next= set."""
-    course = course_with_topic(access_type="free")
-
-    client = Client()
-    access_url = reverse(
-        "learner_interface:initiate_course_access",
-        kwargs={"course_slug": course.slug},
-    )
-    response = client.get(access_url, follow=False)
-
-    assert response.status_code == 302
-    signup_url = reverse("account_signup")
-    assert response["Location"].startswith(signup_url)
-    assert _next_param(response["Location"]) == access_url
-
-
-@pytest.mark.django_db
-def test_anonymous_access_to_initiate_with_signups_closed_goes_to_login(
-    mock_site_context, course_with_topic
-):
-    """Signups closed on the site falls initiate_course_access back to login."""
-    SiteSignupPolicyFactory(allow_signups=False)
-    course = course_with_topic(access_type="free")
-
-    client = Client()
-    access_url = reverse(
-        "learner_interface:initiate_course_access",
-        kwargs={"course_slug": course.slug},
-    )
-    response = client.get(access_url, follow=False)
-
-    assert response.status_code == 302
-    login_url = reverse("account_login")
-    assert response["Location"].startswith(login_url)
-    assert _next_param(response["Location"]) == access_url
-
-
-@pytest.mark.django_db
-def test_deferred_login_free_course_enrolls_and_redirects(
-    mock_site_context, logged_in_client, course_with_topic
-):
-    """After login, the ?next= chain lands the learner inside the course.
-
-    Simulates the full deferred-login flow using force_login (representing
-    what happens immediately after a successful login with `next` set).
-    """
-    course = course_with_topic(access_type="free")
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    access_url = reverse(
-        "learner_interface:initiate_course_access",
-        kwargs={"course_slug": course.slug},
-    )
-    response = client.get(access_url, follow=False)
-
-    # The view registers the user and redirects to course_home which then
-    # redirects into the first item — we only need to verify the first hop.
-    assert response.status_code == 302
-    assert LearnerCourseRegistration.objects.filter(
-        learner__user=user, course=course
-    ).exists()
-
-
-@pytest.mark.django_db
-def test_deferred_login_initiate_access_coming_soon_creates_no_registration(
-    mock_site_context, client
-):
-    """A coming-soon course is not enrollable, deferred login or not.
-
-    The anonymous GET redirects to login with next set to the access URL.
-    Following that next after signing in lands on the course detail page
-    without registering the learner, matching initiate_course_access's own
-    coming-soon fallback.
-    """
-    course = CourseFactory(visibility=CourseVisibility.COMING_SOON)
-    user = UserFactory()
-
-    access_url = reverse(
-        "learner_interface:initiate_course_access",
-        kwargs={"course_slug": course.slug},
-    )
-    response = client.get(access_url, follow=False)
-    next_url = _next_param(response["Location"])
-
-    client.force_login(user)
-    followed = client.get(next_url)
-
-    assert followed.status_code == 302
-    assert followed["Location"] == reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    assert not LearnerCourseRegistration.objects.filter(
-        learner__user=user, course=course
-    ).exists()
-
-
-@pytest.mark.django_db
 def test_anonymous_access_to_hidden_course_apply_is_404(mock_site_context):
     """The visibility check runs for an anonymous visitor too."""
     course = CourseFactory(visibility=CourseVisibility.HIDDEN)
@@ -1684,26 +1582,6 @@ def test_anonymous_access_to_hidden_course_apply_is_404(mock_site_context):
     response = client.get(url, follow=False)
 
     assert response.status_code == 404
-
-
-@pytest.mark.django_db
-def test_anonymous_access_to_hidden_course_initiate_redirects_to_signup_not_404(
-    mock_site_context,
-):
-    """acquisition_login_required runs before any visibility check, so an
-    anonymous visitor to a hidden course's access URL gets a signup redirect
-    rather than the 404 that confirms a registered learner would eventually
-    see."""
-    course = CourseFactory(visibility=CourseVisibility.HIDDEN)
-    client = Client()
-
-    url = reverse(
-        "learner_interface:initiate_course_access", kwargs={"course_slug": course.slug}
-    )
-    response = client.get(url, follow=False)
-
-    assert response.status_code == 302
-    assert response["Location"] == f"{reverse('account_signup')}?next={url}"
 
 
 @pytest.mark.django_db
@@ -1753,6 +1631,7 @@ def gated_course(mock_site_context):
     return CourseFactory(access_config={"access_type": "application_gated"})
 
 
+@pytest.mark.usefixtures("stand_in_pages")
 @pytest.mark.django_db
 def test_anonymous_apply_on_coming_soon_course_redirects_to_course_detail(
     mock_site_context, client
@@ -1764,9 +1643,7 @@ def test_anonymous_apply_on_coming_soon_course_redirects_to_course_detail(
 
     response = client.get(_apply_url(course))
 
-    assert response["Location"] == reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
+    assert response["Location"] == page_link("course_detail", course_slug=course.slug)
 
 
 def _coming_soon_gated_course():
@@ -1853,6 +1730,7 @@ def test_details_step_get_renders_the_three_fields(client, gated_course):
     assert 'name="last_name"' in content
 
 
+@pytest.mark.usefixtures("stand_in_pages")
 @pytest.mark.django_db
 def test_details_step_on_coming_soon_course_redirects_to_course_detail(
     mock_site_context, client
@@ -1864,9 +1742,7 @@ def test_details_step_on_coming_soon_course_redirects_to_course_detail(
 
     response = client.get(_details_url(course))
 
-    assert response["Location"] == reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
+    assert response["Location"] == page_link("course_detail", course_slug=course.slug)
 
 
 @pytest.mark.django_db
@@ -2955,6 +2831,7 @@ def test_second_claim_post_renders_the_invalid_page(client, claimable):
     assert response.context["claim_state"] == "invalid"
 
 
+@pytest.mark.usefixtures("stand_in_pages")
 @pytest.mark.django_db
 def test_claim_get_after_a_claim_renders_the_invalid_page(client, claimable):
     _claim(client, claimable)
@@ -2965,7 +2842,7 @@ def test_claim_get_after_a_claim_renders_the_invalid_page(client, claimable):
     assert response.context["claim_state"] == "invalid"
     assert page.xpath('//*[@data-icon="locked"]')
     assert page.xpath('//*[@data-testid="claim-invalid-explanation"]')
-    assert page.xpath(f'//main//a[@href="{reverse("learner_interface:courses")}"]')
+    assert page.xpath(f'//main//a[@href="{page_link("courses")}"]')
 
 
 def _draft_application():
