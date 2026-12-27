@@ -88,11 +88,11 @@ def test_notifications_flow(
     page = logged_in_page
     bell = _bell(page)
     panel_heading = page.get_by_role("heading", name="Notifications")
-    NotificationFactory(user=logged_in_user, target__title="Registered Course")
-    NotificationFactory(user=logged_in_user, target__title="Other Course")
+    NotificationFactory(user=logged_in_user, data__course_title="Registered Course")
+    NotificationFactory(user=logged_in_user, data__course_title="Other Course")
 
     # The bell shows the badge; Enter on the focused bell opens the panel.
-    page.goto(reverse_url(live_server, "learner_interface:dashboard"))
+    page.goto(reverse_url(live_server, "conversations:inbox"))
     expect(_bell_label(page)).to_have_text("Notifications, 2 new")
     panel_requests = _requests_to(page, "comms:notification_panel")
     bell.focus()
@@ -133,12 +133,12 @@ def test_notifications_flow(
 
     # A new notification refreshes the badge on the poll and keeps focus on the bell.
     bell.focus()
-    NotificationFactory(user=logged_in_user, target__title="Gamma Course")
+    NotificationFactory(user=logged_in_user, data__course_title="Gamma Course")
     expect(_bell_label(page)).to_have_text("Notifications, 1 new", timeout=5000)
     assert _focused_id(page) == "notification-bell"
 
     # The centre: the unread filter lists only unread rows.
-    NotificationFactory(user=logged_in_user, target__title="Newest Course")
+    NotificationFactory(user=logged_in_user, data__course_title="Newest Course")
     page.goto(_centre_url(live_server))
     page.get_by_role("navigation", name="Filter").get_by_role(
         "link", name="Unread"
@@ -215,7 +215,7 @@ def test_notifications_flow(
     # Layout: the open panel is a full-width sheet on a phone.
     for viewport in QA_VIEWPORTS:
         page.set_viewport_size(viewport)
-        page.goto(reverse_url(live_server, "learner_interface:dashboard"))
+        page.goto(reverse_url(live_server, "conversations:inbox"))
         bell.click()
         panel = page.locator("#notification-panel")
         # The content hides while it loads, so the rows show the load is over.
@@ -438,13 +438,13 @@ def test_a_learner_uses_the_header_panels(
         sender=kai,
         body="Welcome to the course",
     )
-    NotificationFactory(user=logged_in_user, target__title="First Course")
+    NotificationFactory(user=logged_in_user, data__course_title="First Course")
     NotificationFactory.create_batch(7, user=logged_in_user)
     page = logged_in_page
     page_errors: list[Exception] = []
     page.on("pageerror", lambda error: page_errors.append(error))
-    dashboard_url = reverse_url(live_server, "learner_interface:dashboard")
-    page.goto(dashboard_url)
+    inbox_url = reverse_url(live_server, "conversations:inbox")
+    page.goto(inbox_url)
 
     # First: each indicator shows on a panel's first load.
     _check_a_header_panel_shows_its_loading_indicator(
@@ -461,8 +461,6 @@ def test_a_learner_uses_the_header_panels(
     )
     _check_the_panels_open_one_at_a_time(page)
     _check_a_failed_reopen_recovers_with_try_again(page, page_errors)
-    _check_the_messages_panel_fits_every_viewport(page, dashboard_url)
-    _check_the_bell_panel_fits_a_short_screen(page, dashboard_url)
-    _check_the_bell_works_without_popover_support(
-        page.context.new_page(), dashboard_url
-    )
+    _check_the_messages_panel_fits_every_viewport(page, inbox_url)
+    _check_the_bell_panel_fits_a_short_screen(page, inbox_url)
+    _check_the_bell_works_without_popover_support(page.context.new_page(), inbox_url)

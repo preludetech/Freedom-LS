@@ -1272,8 +1272,6 @@ def test_anonymous_dashboard_offers_the_catalogue_and_login_and_no_learner_conte
     assert 'id="current-courses"' not in body
     assert 'id="learning-history"' not in body
     assert 'data-testid="in-progress-empty-no-registrations"' not in body
-    # A session holding no application drafts gets no applications panel.
-    assert 'id="applications-page"' not in body
 
 
 @pytest.mark.django_db

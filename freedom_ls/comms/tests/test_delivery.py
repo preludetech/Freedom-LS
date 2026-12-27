@@ -18,10 +18,11 @@ import pytest
 from django.test import override_settings
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.comms.factories import CourseFactory, NotificationFactory
+from freedom_ls.comms.factories import NotificationFactory
 from freedom_ls.comms.models import Notification
 from freedom_ls.comms.notify import raise_notification
 from freedom_ls.comms.tasks import deliver_notification
+from freedom_ls.comms.tests.stub_models import StubCourseFactory
 
 
 @pytest.mark.django_db
@@ -29,7 +30,7 @@ class TestRaiseNotificationEnqueuesDelivery:
     def test_each_configured_backend_is_enqueued_once_for_the_notification(
         self, mock_site_context, django_capture_on_commit_callbacks
     ) -> None:
-        course = CourseFactory()
+        course = StubCourseFactory()
         user = UserFactory()
 
         with (
@@ -99,7 +100,7 @@ class TestDeliverNotificationTask:
     def test_a_backend_raising_does_not_stop_another_backends_task(
         self, mock_site_context, django_capture_on_commit_callbacks
     ) -> None:
-        course = CourseFactory()
+        course = StubCourseFactory()
         user = UserFactory()
         raising_backend = MagicMock(name="RaisingBackend")
         raising_backend.return_value.deliver.side_effect = RuntimeError(

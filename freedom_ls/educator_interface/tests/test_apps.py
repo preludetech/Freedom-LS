@@ -24,6 +24,26 @@ def test_the_pixels_are_refused_on_an_educator_page() -> None:
     assert ad_pixels_allowed(request) is False
 
 
+@pytest.mark.django_db
+def test_the_educator_interface_shows_the_bell(
+    mock_site_context, logged_in_client, settings
+) -> None:
+    settings.NOTIFICATIONS_ENABLED = True
+    organisation = OrganisationFactory()
+    user = UserFactory(staff=True)
+    assign_object_role(user, organisation, "organisation_admin")
+    client = logged_in_client(user)
+
+    response = client.get(
+        reverse(
+            "educator_interface:interface",
+            kwargs={"organisation_slug": organisation.slug, "path_string": "cohorts"},
+        )
+    )
+
+    assert 'aria-labelledby="notification-bell-label"' in response.content.decode()
+
+
 def _render_menu(user: AbstractBaseUser) -> str:
     request = RequestFactory().get("/")
     request.user = user

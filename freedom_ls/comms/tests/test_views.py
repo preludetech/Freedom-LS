@@ -19,7 +19,6 @@ from freedom_ls.base.notification_categories import FLS_NOTIFICATION_CATEGORIES
 from freedom_ls.base.viewer_zone import VIEWER_ZONE_COOKIE
 from freedom_ls.comms.factories import (
     ConversationFactory,
-    CourseFactory,
     MessageFactory,
     NotificationFactory,
 )
@@ -29,6 +28,7 @@ from freedom_ls.comms.tests.helpers import (
     ROLLUP_TEST_CATEGORY,
     STUB_LINK_CATEGORY,
 )
+from freedom_ls.comms.tests.stub_models import StubCourseFactory
 from freedom_ls.tests.factories import SiteFactory
 
 
@@ -167,7 +167,9 @@ class TestPanelContent:
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
-        older = NotificationFactory.create_batch(2, user=user)
+        older = NotificationFactory.create_batch(
+            2, user=user, data__course_title="Older Course"
+        )
         NotificationFactory.create_batch(8, user=user)
         Notification._base_manager.filter(pk__in=[n.pk for n in older]).update(
             created_at=timezone.now() - timedelta(days=1)
@@ -178,8 +180,7 @@ class TestPanelContent:
 
         content = response.content.decode()
         assert len(response.context["notifications"]) == 8
-        assert older[0].target.title not in content
-        assert older[1].target.title not in content
+        assert "Older Course" not in content
 
     def test_shows_the_unread_count(self, mock_site_context, logged_in_client) -> None:
         user = UserFactory()
@@ -200,7 +201,7 @@ class TestPanelContent:
     ) -> None:
         user = UserFactory()
         notification = NotificationFactory(
-            user=user, target__title="Playwright Fundamentals"
+            user=user, data__course_title="Playwright Fundamentals"
         )
         client = logged_in_client(user)
 
@@ -236,7 +237,7 @@ class TestPanelIsolation:
         user = UserFactory()
         other_site = SiteFactory()
         NotificationFactory(
-            user=user, site=other_site, target__title="Other Site Course"
+            user=user, site=other_site, data__course_title="Other Site Course"
         )
         client = logged_in_client(user)
 
@@ -308,8 +309,8 @@ class TestNotificationListIsolation:
     ) -> None:
         user = UserFactory()
         other_user = UserFactory()
-        mine = NotificationFactory(user=user, target__title="Mine")
-        theirs = NotificationFactory(user=other_user, target__title="Theirs")
+        mine = NotificationFactory(user=user, data__course_title="Mine")
+        theirs = NotificationFactory(user=other_user, data__course_title="Theirs")
         client = logged_in_client(user)
 
         response = client.get(reverse(LIST_URL_NAME))
@@ -327,14 +328,14 @@ class TestNotificationListIsolation:
     ) -> None:
         user = UserFactory()
         other_site = SiteFactory()
-        other_course = CourseFactory(site=other_site, title="Other Site Course")
+        other_course = StubCourseFactory(site=other_site, title="Other Site Course")
         NotificationFactory(
             user=user,
             site=other_site,
             target=other_course,
             data={"course_title": other_course.title},
         )
-        own_course = CourseFactory(title="My Site Course")
+        own_course = StubCourseFactory(title="My Site Course")
         NotificationFactory(
             user=user, target=own_course, data={"course_title": own_course.title}
         )
@@ -465,7 +466,7 @@ class TestNotificationOpen:
     ) -> None:
         settings.NOTIFICATION_CATEGORIES = [STUB_LINK_CATEGORY]
         user = UserFactory()
-        course = CourseFactory(slug="open-course")
+        course = StubCourseFactory(slug="open-course")
         notification = NotificationFactory(
             user=user, category=STUB_LINK_CATEGORY.key, target=course
         )
@@ -485,7 +486,7 @@ class TestNotificationOpen:
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
-        course = CourseFactory()
+        course = StubCourseFactory()
         notification = NotificationFactory(user=user, target=course)
         course.delete()
         client = logged_in_client(user)
@@ -742,8 +743,8 @@ class TestFilter:
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
-        NotificationFactory(user=user, target__title="Unread One")
-        read = NotificationFactory(user=user, target__title="Read One")
+        NotificationFactory(user=user, data__course_title="Unread One")
+        read = NotificationFactory(user=user, data__course_title="Read One")
         client = logged_in_client(user)
         client.post(
             reverse(MARK_READ_URL_NAME, kwargs={"pk": read.pk}), HTTP_HX_REQUEST="true"
@@ -994,7 +995,7 @@ class TestRowMarkup:
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
-        course = CourseFactory()
+        course = StubCourseFactory()
         NotificationFactory(
             user=user, target=course, data={"course_title": course.title}
         )

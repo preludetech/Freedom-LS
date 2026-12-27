@@ -196,6 +196,10 @@ def test_anonymous_dashboard_lists_the_drafts_the_session_holds(
     """Each draft row links to its status page and names no applicant."""
     settings.REQUIRE_TERMS_ACCEPTANCE = False
     client = Client()
+    # A session holding no drafts gets no applications panel.
+    before = client.get(reverse("learner_interface:dashboard")).content.decode()
+    assert 'id="applications-page"' not in before
+
     first = _start_anonymous_application(client, _gated_form_course("Cartography"))
     second = _start_anonymous_application(client, _gated_form_course("Metallurgy"))
 

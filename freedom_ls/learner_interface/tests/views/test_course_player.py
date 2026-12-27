@@ -26,6 +26,7 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.base.date_display import display_date
 from freedom_ls.base.tests.analytics_fixtures import emitted_events
+from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -650,6 +651,56 @@ def test_a_boosted_request_keeps_the_emitted_event_inside_interface_main(
     assert emitted_events(lxml.html.tostring(main, encoding="unicode")) == [
         {"name": "sign_up", "params": {"method": "email"}}
     ]
+
+
+# Finishing a course raises no notification: the learner is on the completion page.
+@pytest.mark.django_db
+def test_completing_a_course_notifies_nothing(
+    mock_site_context,
+    logged_in_client,
+    django_capture_on_commit_callbacks,
+    settings,
+) -> None:
+    # Off by default, which would leave nothing to raise.
+    settings.NOTIFICATIONS_ENABLED = True
+    user = UserFactory()
+    course = CourseFactory(access_config={"access_type": "free"})
+    client = logged_in_client(user)
+    with django_capture_on_commit_callbacks(execute=True):
+        client.post(_initiate_url(course.slug))
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.get(
+            reverse(
+                "learner_interface:course_finish", kwargs={"course_slug": course.slug}
+            )
+        )
+
+    assert response.context["course_progress"].completed_time is not None
+    assert not Notification._base_manager.filter(
+        user=user, category="course.completed"
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_the_course_player_shows_the_bell(
+    mock_site_context, logged_in_client, settings
+) -> None:
+    settings.NOTIFICATIONS_ENABLED = True
+    course = CourseFactory()
+    course.items.create(child=TopicFactory(), order=0)
+    user = UserFactory()
+    LearnerCourseRegistrationFactory(learner__user=user, course=course)
+    client = logged_in_client(user)
+
+    response = client.get(
+        reverse(
+            "learner_interface:view_course_item",
+            kwargs={"course_slug": course.slug, "index": 1},
+        )
+    )
+
+    assert 'aria-labelledby="notification-bell-label"' in response.content.decode()
 
 
 # ---------------------------------------------------------------------------

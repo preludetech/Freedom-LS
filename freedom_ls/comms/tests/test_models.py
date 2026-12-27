@@ -12,9 +12,10 @@ from freedom_ls.base.notification_categories import (
     NotificationCategory,
     NotificationColour,
 )
-from freedom_ls.comms.factories import CourseFactory, NotificationFactory
+from freedom_ls.comms.factories import NotificationFactory
 from freedom_ls.comms.models import Notification
 from freedom_ls.comms.tests.helpers import STUB_LINK_CATEGORY
+from freedom_ls.comms.tests.stub_models import StubCourseFactory
 
 
 def _coloured_category(colour: NotificationColour | None) -> NotificationCategory:
@@ -34,7 +35,7 @@ class TestNotificationRendering:
         self, mock_site_context, settings
     ) -> None:
         settings.NOTIFICATION_CATEGORIES = [_coloured_category(None)]
-        course = CourseFactory(title="Original Title")
+        course = StubCourseFactory(title="Original Title")
         notification = NotificationFactory(
             category="test.coloured",
             target=course,
@@ -51,7 +52,7 @@ class TestNotificationRendering:
         self, mock_site_context, settings
     ) -> None:
         settings.NOTIFICATION_CATEGORIES = [STUB_LINK_CATEGORY]
-        course = CourseFactory(slug="old-slug")
+        course = StubCourseFactory(slug="old-slug")
         notification = NotificationFactory(
             category=STUB_LINK_CATEGORY.key,
             target=course,
@@ -66,7 +67,7 @@ class TestNotificationRendering:
     def test_url_is_none_when_the_data_turns_the_link_off(
         self, mock_site_context
     ) -> None:
-        course = CourseFactory()
+        course = StubCourseFactory()
         notification = NotificationFactory(
             target=course, data={"course_title": course.title, "link": "off"}
         )
@@ -76,7 +77,7 @@ class TestNotificationRendering:
     def test_url_is_none_when_the_target_has_been_deleted(
         self, mock_site_context
     ) -> None:
-        course = CourseFactory()
+        course = StubCourseFactory()
         notification = NotificationFactory(
             target=course, data={"course_title": course.title}
         )

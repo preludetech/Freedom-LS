@@ -12,7 +12,6 @@ from freedom_ls.comms.models import (
     Message,
     Notification,
 )
-from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.site_aware_models.factories import SiteAwareFactory
 
 if TYPE_CHECKING:
@@ -25,8 +24,8 @@ class NotificationFactory(SiteAwareFactory):
 
     user = factory.SubFactory(UserFactory)
     category = "course.registered"
-    target = factory.SubFactory(CourseFactory)
-    data = factory.LazyAttribute(lambda n: {"course_title": n.target.title})
+    target = factory.SubFactory(UserFactory)
+    data = factory.Dict({"course_title": "Stub Course"})
 
 
 class ConversationFactory(SiteAwareFactory):

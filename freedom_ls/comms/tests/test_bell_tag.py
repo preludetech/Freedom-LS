@@ -1,5 +1,5 @@
 """The notification_bell inclusion tag: the poll interval it carries to the
-client, and that every signed-in page shows the bell."""
+client, and the header buttons on a signed-in page."""
 
 from __future__ import annotations
 
@@ -23,10 +23,6 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.comms.factories import ConversationFactory, MessageFactory
 from freedom_ls.comms.messaging import has_conversation
 from freedom_ls.comms.templatetags.comms_tags import messages_button
-from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
-from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
-from freedom_ls.organisations.factories import OrganisationFactory
-from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.site_aware_models.models import UnknownSite
 from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 from freedom_ls.tests.factories import SiteFactory
@@ -59,68 +55,29 @@ class TestBellPartial:
 
 
 @pytest.mark.django_db
-class TestBellOnEverySignedInPage:
-    def test_the_dashboard_shows_the_bell_and_no_messages_button_to_a_new_user(
+class TestBellInTheHeader:
+    def test_a_page_shows_the_bell_and_no_messages_button_to_a_new_user(
         self, mock_site_context, logged_in_client
     ) -> None:
         user = UserFactory()
         client = logged_in_client(user)
 
-        response = client.get(reverse("learner_interface:dashboard"))
+        response = client.get(reverse("comms:notification_list"))
 
         assert BELL_MARKER in response.content.decode()
         assert MESSAGES_MARKER not in response.content.decode()
 
-    def test_the_course_player_shows_the_bell(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        course = CourseFactory()
-        topic = TopicFactory()
-        course.items.create(child=topic, order=0)
-        user = UserFactory()
-        LearnerCourseRegistrationFactory(learner__user=user, course=course)
-        client = logged_in_client(user)
-
-        response = client.get(
-            reverse(
-                "learner_interface:view_course_item",
-                kwargs={"course_slug": course.slug, "index": 1},
-            )
-        )
-
-        assert BELL_MARKER in response.content.decode()
-
-    def test_the_educator_interface_shows_the_bell(
-        self, mock_site_context, logged_in_client
-    ) -> None:
-        organisation = OrganisationFactory()
-        user = UserFactory(staff=True)
-        assign_object_role(user, organisation, "organisation_admin")
-        client = logged_in_client(user)
-
-        response = client.get(
-            reverse(
-                "educator_interface:interface",
-                kwargs={
-                    "organisation_slug": organisation.slug,
-                    "path_string": "cohorts",
-                },
-            )
-        )
-
-        assert BELL_MARKER in response.content.decode()
-
 
 @pytest.mark.django_db
 class TestBellWhenNotificationsDisabled:
-    def test_the_dashboard_hides_the_bell(
+    def test_a_page_hides_the_bell(
         self, mock_site_context, logged_in_client, settings
     ) -> None:
         settings.NOTIFICATIONS_ENABLED = False
         user = UserFactory()
         client = logged_in_client(user)
 
-        response = client.get(reverse("learner_interface:dashboard"))
+        response = client.get(reverse("comms:notification_list"))
 
         assert BELL_MARKER not in response.content.decode()
 
@@ -137,7 +94,7 @@ class TestMessagesButton:
         client = logged_in_client(user)
 
         with CaptureQueriesContext(connection) as queries:
-            response = client.get(reverse("learner_interface:dashboard"))
+            response = client.get(reverse("comms:notification_list"))
 
         content = response.content.decode()
         tree = html.fromstring(response.content)
@@ -178,9 +135,7 @@ class TestMessagesButton:
         client = logged_in_client(user)
         first_sender = UserFactory()
         first_conversation = ConversationFactory(between=(user, first_sender))
-        page = html.fromstring(
-            client.get(reverse("learner_interface:dashboard")).content
-        )
+        page = html.fromstring(client.get(reverse("comms:notification_list")).content)
         badge = page.xpath("//*[@id='messages-badge']")[0]
         assert page.xpath("//*[@id='messages-button-label']")
         assert badge.get("hx-get") == reverse("conversations:unread_badge")
@@ -208,7 +163,7 @@ class TestMessagesButton:
         client = logged_in_client(UserFactory())
 
         with CaptureQueriesContext(connection) as queries:
-            response = client.get(reverse("learner_interface:dashboard"))
+            response = client.get(reverse("comms:notification_list"))
 
         assert not [q for q in queries if "comms_conversation" in q["sql"]]
         assert not [q for q in queries if "sitemessagingconfig" in q["sql"]]
@@ -218,7 +173,7 @@ class TestMessagesButton:
         self, mock_site_context: Site, logged_in_client: LoggedInClient
     ) -> None:
         response = logged_in_client(UserFactory(staff=True)).get(
-            reverse("learner_interface:dashboard")
+            reverse("comms:notification_list")
         )
 
         assert MESSAGES_MARKER not in response.content.decode()
@@ -229,7 +184,7 @@ class TestMessagesButton:
         user = UserFactory()
         ConversationFactory(between=(user, UserFactory()), site=SiteFactory())
 
-        response = logged_in_client(user).get(reverse("learner_interface:dashboard"))
+        response = logged_in_client(user).get(reverse("comms:notification_list"))
 
         assert MESSAGES_MARKER not in response.content.decode()
 

@@ -6,6 +6,9 @@ dotted path of a function that takes a notification's target and returns a URL
 or None.
 """
 
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+
 from freedom_ls.base.notification_categories import NotificationCategory
 from freedom_ls.comms.installed_paths import dotted_path_is_installed
 
@@ -15,6 +18,18 @@ _builders: dict[str, str] = {}
 def register_notification_url(category_key: str, builder: str) -> None:
     """Have notifications of the category `category_key` lead where `builder` says."""
     _builders[category_key] = builder
+
+
+@contextmanager
+def use_notification_urls(builders: Mapping[str, str]) -> Iterator[None]:
+    """Swap the whole registry for `builders`, and restore it afterwards."""
+    global _builders
+    previous = _builders
+    _builders = dict(builders)
+    try:
+        yield
+    finally:
+        _builders = previous
 
 
 def notification_url_builder(category: NotificationCategory) -> str | None:
