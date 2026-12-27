@@ -80,7 +80,7 @@ The learner's organisation shows by logo and name above the course outline, here
 With `false`, the results page ends at the score, even when questions were wrong. Isaac Cohen
 got one of the two questions on Final Assessment wrong.
 
-![Results page for Final Assessment reading Quiz passed, a score of 50% and 1 / 2 correct, then Previous and Continue, with no list of questions.](../images/author-show-incorrect-answers-after-a-quiz-02.png)
+![Results page for Final Assessment reading Quiz passed, a score of 50% and 1 / 2 correct, then Previous and Next, with no list of questions.](../images/author-show-incorrect-answers-after-a-quiz-02.png)
 
 *As Isaac Cohen: with `false`, he sees the score and verdict only.*
 

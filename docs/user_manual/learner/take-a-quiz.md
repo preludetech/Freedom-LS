@@ -85,9 +85,9 @@ Learner
 
    *As Aisha Khan: the dialog counts her answered questions before she submits.*
 
-8. On the result page, read your score, then select **Continue** to carry on with the course.
+8. On the result page, read your score, then select **Next** to carry on with the course.
 
-   ![Result page reading Quiz passed, with the score of 100% and 6 / 6 correct outlined, and a Continue button.](../images/learner-take-a-quiz-08.png)
+   ![Result page reading Quiz passed, with the score of 100% and 6 / 6 correct outlined, and a Next button.](../images/learner-take-a-quiz-08.png)
 
    *As Aisha Khan: the result page shows her score and whether she passed.*
 
