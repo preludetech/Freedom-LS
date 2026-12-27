@@ -218,11 +218,17 @@ def _check_more_actions_menu_stays_open_until_a_scroll(page: Page, url: str) -> 
     )
     expect(last_item).to_be_visible()
 
+    # The second click lands while the panel is still fading out.
+    trigger.dblclick()
+    _wait_two_frames(page)
+    expect(
+        trigger, "a click on the button of a closing menu did not open it again"
+    ).to_have_attribute("aria-expanded", "true")
+
     trigger.click()
     expect(trigger, "a second click left the menu open").to_have_attribute(
         "aria-expanded", "false"
     )
-    # A click while the panel is still fading out counts as a click away from it.
     expect(last_item).to_be_hidden()
     # Scroll and click in one task, so the scroll event is still undelivered
     # when the menu opens. detail 1 makes it a pointer click.

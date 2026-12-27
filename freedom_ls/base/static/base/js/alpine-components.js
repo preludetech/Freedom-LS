@@ -364,9 +364,10 @@ document.addEventListener("alpine:init", () => {
             this.open = false;
             setPopoverOpen(this.$refs.menuPanel, false);
         },
-        // A popover panel is already showing when the click that opened it
-        // reaches the document, so the trigger's own click would count as a
-        // click away and close the menu straight after opening it.
+        // The panel can already be showing when the click that opened it
+        // reaches the document: a popover panel always is, and a default one
+        // is until its leave transition ends. The trigger's own click would
+        // then count as a click away and close the menu it had just opened.
         closeOnClickAway(event) {
             if (this.$refs.menuButton.contains(event.target)) return;
             this.close();

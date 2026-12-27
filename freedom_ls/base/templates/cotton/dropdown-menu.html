@@ -42,7 +42,7 @@
          x-transition:leave-start="transform opacity-100 scale-100"
          x-transition:leave-end="transform opacity-0 scale-95"
          style="display: none"{% endif %}
-         x-on:click.away="{% if top_layer %}closeOnClickAway{% else %}close{% endif %}"
+         x-on:click.away="closeOnClickAway"
          x-on:scroll.window="closeOnScroll"
          x-on:keydown.escape.window.capture="onEscape"
          x-on:keydown.arrow-down.prevent="focusNextItem"
