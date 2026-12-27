@@ -72,10 +72,10 @@ from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.role_based_permissions.loader import get_role_config
 from freedom_ls.role_based_permissions.utils import assign_site_role
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.panel_triggers import trigger_url
 from freedom_ls.tests.retire import retired
-from freedom_ls.tests.site_context import site_context
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse

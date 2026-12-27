@@ -82,9 +82,9 @@ from freedom_ls.learner_management.models import (
 )
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
-from freedom_ls.tests.site_context import drop_ambient_request
 
 PART_A = "01. A"
 PART_B = "02. B"

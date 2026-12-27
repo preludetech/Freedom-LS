@@ -46,9 +46,9 @@ from freedom_ls.form_engine.served_paper import (
     served_counts_for,
     shuffle_with_locks,
 )
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
-from freedom_ls.tests.site_context import site_context
 
 
 @pytest.fixture

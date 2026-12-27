@@ -61,7 +61,7 @@ from freedom_ls.registration_rules.models import (
     RuleRegistration,
 )
 from freedom_ls.registration_rules.tasks import evaluate_learner_task
-from freedom_ls.tests.site_context import drop_ambient_request
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 
 
 def _queued_tasks(task_name: str = "evaluate_rule_task"):

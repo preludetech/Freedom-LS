@@ -23,17 +23,17 @@ if app_not_installed("freedom_ls.qa_helpers"):
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.learner_management.models import Cohort
-from freedom_ls.organisations.models import Organisation
-from freedom_ls.qa_helpers.tests.seed_identity import (
-    identities_that_read_as_test_data,
-)
-from freedom_ls.tests.demo_content_fixtures import (  # noqa: F401
+from freedom_ls.content_engine.tests.demo_content_fixtures import (  # noqa: F401
     _isolate_media_root,
     demo_media_root,
     demo_site,
     loaded_demo_content,
     site,
+)
+from freedom_ls.learner_management.models import Cohort
+from freedom_ls.organisations.models import Organisation
+from freedom_ls.qa_helpers.tests.seed_identity import (
+    identities_that_read_as_test_data,
 )
 
 pytestmark = [pytest.mark.dev_tooling, pytest.mark.fls_internal]

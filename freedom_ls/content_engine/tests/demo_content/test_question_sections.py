@@ -22,7 +22,7 @@ from freedom_ls.content_engine.models import (
     FormQuestionTopic,
 )
 from freedom_ls.form_engine.models import FormQuestion
-from freedom_ls.tests.site_context import site_context
+from freedom_ls.site_aware_models.tests.site_context import site_context
 
 pytestmark = pytest.mark.fls_internal
 

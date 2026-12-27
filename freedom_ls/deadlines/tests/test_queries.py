@@ -62,8 +62,8 @@ from freedom_ls.learner_progress.tests.helpers import (
 )
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 
 def _item_override(**item_columns: object) -> CohortDeadlineOverride:

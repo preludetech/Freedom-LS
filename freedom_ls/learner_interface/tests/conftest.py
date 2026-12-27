@@ -11,10 +11,11 @@ from freedom_ls.learner_progress.tests.quiz_fixtures import (
     course_with_scored_quiz,
     sit_quiz,
 )
+from freedom_ls.site_aware_models.tests.site_context import mock_site_context
 
 
 @pytest.fixture
-def courses(mock_site_context) -> list[Course]:
+def courses(mock_site_context) -> list[Course]:  # noqa: F811
     """Create three courses, each with a topic so progress can be calculated."""
     result = []
     for i, title in enumerate(["Course A", "Course B", "Course C"]):

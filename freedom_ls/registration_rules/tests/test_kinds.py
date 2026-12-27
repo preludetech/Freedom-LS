@@ -29,7 +29,7 @@ from freedom_ls.registration_rules.kinds import (
     RuleState,
 )
 from freedom_ls.registration_rules.models import DATE_BOUND_PAIRS
-from freedom_ls.tests.site_context import drop_ambient_request
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 
 
 def _state(rule, **overrides) -> RuleState:

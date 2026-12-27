@@ -21,7 +21,7 @@ from freedom_ls.registration_rules.tasks import (
     evaluate_organisation_task,
     evaluate_rule_task,
 )
-from freedom_ls.tests.site_context import drop_ambient_request
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 
 
 @pytest.mark.django_db

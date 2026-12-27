@@ -22,8 +22,8 @@ from freedom_ls.audit_log.writer import (
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import drop_ambient_request
 
 
 def _record(target, **overrides):

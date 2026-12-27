@@ -14,8 +14,8 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.deadlines.admin_views import NOT_PAUSED
 from freedom_ls.deadlines.factories import CoursePauseFactory
 from freedom_ls.deadlines.models import CoursePause
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 pytestmark = pytest.mark.django_db
 

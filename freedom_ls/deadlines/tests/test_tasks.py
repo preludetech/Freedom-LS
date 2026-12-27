@@ -57,7 +57,7 @@ from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
-from freedom_ls.tests.site_context import drop_ambient_request
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 
 NOW = datetime(2026, 11, 10, 10, 0, tzinfo=UTC)
 PASSED = date(2026, 11, 3)

@@ -4,3 +4,4 @@ from freedom_ls.learner_progress.tests.quiz_fixtures import (
     course_with_scored_quiz,
     sit_quiz,
 )
+from freedom_ls.site_aware_models.tests.site_context import mock_site_context

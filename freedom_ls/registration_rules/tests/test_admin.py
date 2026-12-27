@@ -26,8 +26,8 @@ from freedom_ls.learner_management.factories import LearnerCourseRegistrationFac
 from freedom_ls.learner_management.models import Learner, LearnerCourseRegistration
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.organisations.factories import OrganisationFactory
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 from freedom_ls.tests.app_guards import app_not_installed
-from freedom_ls.tests.site_context import drop_ambient_request
 
 if app_not_installed("freedom_ls.registration_rules"):
     pytest.skip("registration_rules not installed", allow_module_level=True)

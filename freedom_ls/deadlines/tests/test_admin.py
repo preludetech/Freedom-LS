@@ -70,9 +70,9 @@ from freedom_ls.site_aware_models.factories import (
     SiteAwareFactory,
     SiteTimeZoneConfigFactory,
 )
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
-from freedom_ls.tests.site_context import site_context
 
 
 def _queries_on(captured: CaptureQueriesContext, table: str) -> int:

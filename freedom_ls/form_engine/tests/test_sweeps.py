@@ -26,8 +26,8 @@ from freedom_ls.form_engine.sweeps import (
     ExpiredSittingSweep,
     complete_expired_sittings,
 )
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 START = datetime(2030, 1, 1, 12, 0, 0, tzinfo=UTC)
 LIMIT_MINUTES = 30

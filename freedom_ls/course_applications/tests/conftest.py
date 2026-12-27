@@ -4,6 +4,7 @@ import pytest
 
 from django.contrib.sites.models import Site
 
+from freedom_ls.site_aware_models.tests.site_context import mock_site_context
 from freedom_ls.tests.app_guards import app_not_installed, ignore_tests_unless_installed
 
 collect_ignore_glob = ignore_tests_unless_installed("freedom_ls.course_applications")
@@ -16,7 +17,7 @@ def _terms_not_required_by_default(settings) -> None:
 
 
 @pytest.fixture
-def auth(mock_site_context: Site) -> dict[str, str]:
+def auth(mock_site_context: Site) -> dict[str, str]:  # noqa: F811
     """Bearer headers for a key scoped to course applications.
 
     The imports are inside the body: the API app is optional, and importing

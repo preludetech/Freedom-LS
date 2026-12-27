@@ -53,7 +53,7 @@ from freedom_ls.learner_progress.tests.helpers import (
     earlier_run_record,
 )
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
-from freedom_ls.tests.site_context import drop_ambient_request
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 
 NOW = datetime(2026, 9, 1, 10, 0, tzinfo=UTC)
 REGISTERED_AT = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)

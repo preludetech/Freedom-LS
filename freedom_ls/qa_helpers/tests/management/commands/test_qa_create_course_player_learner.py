@@ -20,8 +20,8 @@ from freedom_ls.qa_helpers.management.commands.qa_create_course_player_learner i
     RESUME_INDEX,
     WITH_PROGRESS_COURSE_SLUG,
 )
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 pytestmark = [pytest.mark.django_db, pytest.mark.dev_tooling]
 

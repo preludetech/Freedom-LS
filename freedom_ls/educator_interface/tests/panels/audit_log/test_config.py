@@ -47,13 +47,16 @@ from freedom_ls.learner_management.models import (
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.site_aware_models.tests.site_context import (
+    site_context,
+    streamed_without_ambient_request,
+)
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.query_counts import (
     OBJECT_GRANT_TABLE,
     SITE_GRANT_TABLE,
     queries_reading,
 )
-from freedom_ls.tests.site_context import site_context, streamed_without_ambient_request
 
 
 def _audit_log_export(

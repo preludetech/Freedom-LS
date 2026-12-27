@@ -38,10 +38,10 @@ from freedom_ls.form_engine.served_paper import ensure_served_paper, served_chil
 from freedom_ls.form_engine.session_access import ANONYMOUS_FORM_PROGRESS_SESSION_KEY
 from freedom_ls.form_engine.uploads import WRONG_KIND
 from freedom_ls.form_engine.views import FILE_REMOVED_REQUIRED, TOO_MANY_UPLOADS
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.images import png_bytes
 from freedom_ls.tests.retire import retire
-from freedom_ls.tests.site_context import site_context
 
 # The three file endpoints an applicant reaches: attach, remove, download.
 #

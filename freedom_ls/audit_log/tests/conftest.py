@@ -9,6 +9,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.db import connection
 
 from freedom_ls.audit_log.tests.admin_hooks_stubs import StubPart, StubWidget
+from freedom_ls.site_aware_models.tests.site_context import mock_site_context
 
 
 @pytest.fixture(autouse=True, scope="session")

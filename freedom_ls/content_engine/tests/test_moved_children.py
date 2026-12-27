@@ -27,7 +27,7 @@ from freedom_ls.content_engine.moved_children import (
     carry_placement_due_dates,
     moved_children,
 )
-from freedom_ls.tests.site_context import drop_ambient_request
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 
 PART_A = "01. A"
 PART_B = "02. B"

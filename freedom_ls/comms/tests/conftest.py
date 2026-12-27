@@ -5,6 +5,8 @@ from __future__ import annotations
 import pytest
 import pytest_django.fixtures
 
+from freedom_ls.site_aware_models.tests.site_context import mock_site_context
+
 
 @pytest.fixture(autouse=True)
 def _enable_notifications(settings: pytest_django.fixtures.SettingsWrapper) -> None:

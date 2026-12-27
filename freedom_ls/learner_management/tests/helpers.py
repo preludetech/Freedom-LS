@@ -17,8 +17,8 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 type AudienceCase = tuple[User | AnonymousUser, Course]
 

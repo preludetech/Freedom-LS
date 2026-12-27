@@ -11,9 +11,9 @@ from django.urls import reverse
 
 from freedom_ls.content_engine.factories import FileFactory
 from freedom_ls.content_engine.models import File
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
-from freedom_ls.tests.site_context import site_context
 
 pytestmark = pytest.mark.django_db
 

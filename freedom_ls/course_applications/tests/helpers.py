@@ -40,7 +40,7 @@ from freedom_ls.form_engine.factories import (
     QuestionOptionFactory,
 )
 from freedom_ls.form_engine.models import FormProgress, FormStrategy
-from freedom_ls.tests.site_context import site_context
+from freedom_ls.site_aware_models.tests.site_context import site_context
 
 #: One call shape per state-changing function, so a test can run any of them
 #: from any state: the reviewer functions get a fresh reviewer and a valid message.

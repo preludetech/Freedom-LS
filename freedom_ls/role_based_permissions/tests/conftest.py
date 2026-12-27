@@ -13,6 +13,7 @@ from pytest_django.fixtures import SettingsWrapper
 from freedom_ls.role_based_permissions.loader import use_role_definitions
 from freedom_ls.role_based_permissions.tests.stub_roles import stub_definitions
 from freedom_ls.role_based_permissions.types import RoleDefinitions
+from freedom_ls.site_aware_models.tests.site_context import mock_site_context
 
 
 @pytest.fixture

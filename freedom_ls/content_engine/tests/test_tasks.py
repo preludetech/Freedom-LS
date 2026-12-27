@@ -36,9 +36,9 @@ from freedom_ls.content_engine.repo_clone import (
     UnexpectedCloneError,
 )
 from freedom_ls.content_engine.tasks import UNEXPECTED_MESSAGE, save_content_repo
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 from freedom_ls.tests.git_repos import TOPIC_UUID, commit_all
 from freedom_ls.tests.sentry_events import sentry_events
-from freedom_ls.tests.site_context import drop_ambient_request
 
 pytestmark = pytest.mark.django_db
 

@@ -13,12 +13,12 @@ from django.urls import reverse
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_engine.models import ContentRepo, ContentRepoSave
 from freedom_ls.content_engine.tasks import save_content_repo
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 from freedom_ls.tests.playwright_fixtures import sign_in
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
     assert_no_horizontal_overflow,
 )
-from freedom_ls.tests.site_context import drop_ambient_request
 
 
 @pytest.mark.playwright

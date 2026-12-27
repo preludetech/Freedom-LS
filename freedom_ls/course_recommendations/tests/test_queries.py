@@ -18,8 +18,11 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.site_aware_models.tests.site_context import (
+    drop_ambient_request,
+    site_context,
+)
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import drop_ambient_request, site_context
 
 pytestmark = pytest.mark.django_db
 

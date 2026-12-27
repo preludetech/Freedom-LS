@@ -22,8 +22,8 @@ from django.test import override_settings
 from freedom_ls.content_engine.management.commands.content_save import (
     save_content_to_db,
 )
-from freedom_ls.dev_tools.demo_organisations import ensure_demo_organisations
-from freedom_ls.tests.site_context import site_context
+from freedom_ls.organisations.utils import ensure_organisation
+from freedom_ls.site_aware_models.tests.site_context import site_context
 
 
 @pytest.fixture(scope="module")
@@ -68,7 +68,9 @@ def loaded_demo_content(
         override_settings(MEDIA_ROOT=demo_media_root),
         site_context(demo_site),
     ):
-        ensure_demo_organisations(demo_site)
+        # The demo course files name their organisation by slug.
+        ensure_organisation(demo_site, "Harbour College", "harbour-college")
+        ensure_organisation(demo_site, "Northwind Logistics", "northwind-logistics")
         save_content_to_db(settings.BASE_DIR / "demo_content", demo_site.name)
     return demo_site
 

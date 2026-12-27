@@ -46,8 +46,8 @@ from freedom_ls.learner_progress.tests.helpers import (
     resolve_ref,
     set_updated_at,
 )
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 pytestmark = pytest.mark.django_db
 

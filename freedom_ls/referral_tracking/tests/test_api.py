@@ -36,8 +36,8 @@ from freedom_ls.referral_tracking.models import (
     ReferralCodeHit,
     SignupAttribution,
 )
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 pytestmark = pytest.mark.django_db
 

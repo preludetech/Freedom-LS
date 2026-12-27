@@ -12,8 +12,8 @@ from django.test import override_settings
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.referral_tracking.factories import AttributionTouchFactory
 from freedom_ls.referral_tracking.resolution import touches_in_play
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 NOW = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
 

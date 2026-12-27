@@ -44,10 +44,10 @@ from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseVisibility
 from freedom_ls.referral_tracking.factories import AttributionTouchFactory
 from freedom_ls.referral_tracking.models import Conversion, ConversionKind, TouchSource
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.app_guards import app_not_installed
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.images import png_bytes
-from freedom_ls.tests.site_context import site_context
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse

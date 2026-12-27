@@ -76,8 +76,10 @@ from freedom_ls.reports.tests.helpers import form_progress, quiz_form
 from freedom_ls.role_based_permissions.loader import load_base_config
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role
 from freedom_ls.role_based_permissions.utils import assign_object_role
+from freedom_ls.site_aware_models.tests.site_context import (
+    streamed_without_ambient_request,
+)
 from freedom_ls.tests.images import png_bytes as _sample_png_bytes
-from freedom_ls.tests.site_context import streamed_without_ambient_request
 
 if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse

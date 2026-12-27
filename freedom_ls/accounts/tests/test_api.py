@@ -17,8 +17,8 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.api.scopes import ApiScope
 from freedom_ls.api.tests.helpers import bearer_auth_for, collect_pages
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 pytestmark = pytest.mark.django_db
 

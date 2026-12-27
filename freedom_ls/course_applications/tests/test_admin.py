@@ -52,8 +52,8 @@ from freedom_ls.form_engine.models import (
     QuestionAnswerFile,
 )
 from freedom_ls.site_aware_models.admin_filters import InclusiveRangeDateTimeFilter
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 pytestmark = pytest.mark.django_db
 

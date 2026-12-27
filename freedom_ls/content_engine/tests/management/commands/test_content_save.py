@@ -108,6 +108,7 @@ from freedom_ls.form_engine.models import (
 from freedom_ls.form_engine.signals import form_questions_dropped
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.git_repos import (
     TOPIC_UUID,
@@ -122,7 +123,6 @@ from freedom_ls.tests.images import (
     png_bytes,
 )
 from freedom_ls.tests.retire import retire
-from freedom_ls.tests.site_context import drop_ambient_request
 
 # Loading ARTICLE markdown files from a content repo.
 

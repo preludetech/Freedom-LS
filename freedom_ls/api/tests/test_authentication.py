@@ -24,8 +24,8 @@ from freedom_ls.api.authentication import (
 )
 from freedom_ls.api.factories import ApiKeyFactory
 from freedom_ls.api.models import ApiKey
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 pytestmark = pytest.mark.django_db
 

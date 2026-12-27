@@ -263,8 +263,8 @@ def test_restart_refusals_change_nothing(
 def test_a_restart_under_another_sites_context_refuses_and_changes_nothing(
     world: _World, settings: SettingsWrapper
 ) -> None:
+    from freedom_ls.site_aware_models.tests.site_context import site_context
     from freedom_ls.tests.factories import SiteFactory
-    from freedom_ls.tests.site_context import site_context
 
     with site_context(SiteFactory()), pytest.raises(CourseRestartError):
         _restart(world)

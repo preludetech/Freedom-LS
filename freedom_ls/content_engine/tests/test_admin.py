@@ -31,8 +31,8 @@ from freedom_ls.content_engine.models import (
     ContentSave,
     Topic,
 )
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 STORED_TOKEN = "ghp_stored_value"  # noqa: S105
 REPLACEMENT_TOKEN = "ghp_replacement_value"  # noqa: S105

@@ -5,8 +5,8 @@ import pytest
 from django.conf import settings
 
 from freedom_ls.content_base.schema import BaseBaseContentModel
+from freedom_ls.content_engine.tests.demo_content_fixtures import *  # noqa: F403
 from freedom_ls.content_engine.validate import get_all_files, parse_single_file
-from freedom_ls.tests.demo_content_fixtures import *  # noqa: F403
 
 
 @pytest.fixture(scope="module")

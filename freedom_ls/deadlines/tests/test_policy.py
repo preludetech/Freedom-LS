@@ -24,8 +24,8 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_management.models import CohortCourseRegistration
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 LayerWriter = Callable[[CourseProgress, dict[str, object]], None]
 

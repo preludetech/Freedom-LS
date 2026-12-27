@@ -23,8 +23,8 @@ from freedom_ls.accounts.factories import (
 )
 from freedom_ls.accounts.models import LegalConsent, User
 from freedom_ls.base.csv_safety import UTF8_BOM
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 
 @pytest.fixture

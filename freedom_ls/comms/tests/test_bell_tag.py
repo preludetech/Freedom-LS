@@ -28,8 +28,8 @@ from freedom_ls.learner_management.factories import LearnerCourseRegistrationFac
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.site_aware_models.models import UnknownSite
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import drop_ambient_request
 
 if TYPE_CHECKING:
     from freedom_ls.accounts.models import User

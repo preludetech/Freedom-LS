@@ -22,8 +22,8 @@ from freedom_ls.api.tests.helpers import bearer_auth_for, collect_pages
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.course_interest.factories import CourseInterestFactory
 from freedom_ls.course_interest.models import CourseInterest
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 pytestmark = pytest.mark.django_db
 

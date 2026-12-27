@@ -15,8 +15,8 @@ from django.core.management import call_command
 
 from freedom_ls.content_engine.models import ContentSave
 from freedom_ls.content_engine.validate import validate
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 from freedom_ls.tests.git_repos import commit_all, init_repo
-from freedom_ls.tests.site_context import drop_ambient_request
 
 pytestmark = pytest.mark.fls_internal
 

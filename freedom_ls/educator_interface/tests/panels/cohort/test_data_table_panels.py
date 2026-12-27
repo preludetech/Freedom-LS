@@ -55,8 +55,8 @@ from freedom_ls.learner_management.utils import register_cohort_for_course
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 from freedom_ls.tests.panel_triggers import trigger_url
-from freedom_ls.tests.site_context import drop_ambient_request
 
 
 @pytest.mark.django_db

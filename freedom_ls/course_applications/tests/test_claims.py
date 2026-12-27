@@ -21,9 +21,9 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import EmailAddressFactory, UserFactory
 from freedom_ls.accounts.models import LegalConsent, User
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.app_guards import app_not_installed
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 if app_not_installed("freedom_ls.course_applications"):
     pytest.skip("course_applications not installed", allow_module_level=True)

@@ -5,6 +5,7 @@ import os
 import pytest
 
 from freedom_ls.deployment.tests.helpers import PRODUCTION_ENV, set_env
+from freedom_ls.site_aware_models.tests.site_context import mock_site_context
 
 
 @pytest.fixture(autouse=True)

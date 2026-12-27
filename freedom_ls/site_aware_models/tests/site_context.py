@@ -1,4 +1,4 @@
-"""The ambient site context that site-aware code reads, as a context manager."""
+"""The ambient site context that site-aware code reads, as a context manager and as fixtures."""
 
 from __future__ import annotations
 
@@ -6,8 +6,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from unittest import mock
 
+import pytest
+
 from django.contrib.sites.models import Site
 from django.http import StreamingHttpResponse
+from django.test import RequestFactory
 
 from freedom_ls.site_aware_models.models import _thread_locals
 from freedom_ls.tests.current_site import django_current_site
@@ -68,3 +71,15 @@ def streamed_without_ambient_request(response: StreamingHttpResponse) -> str:
     finally:
         if request is not None:
             _thread_locals.request = request
+
+
+@pytest.fixture
+def mock_site_context(site: Site) -> Iterator[Site]:
+    """Make `site` the ambient site for SiteAwareModel, templates and the role registry."""
+    with site_context(site):
+        yield site
+
+
+@pytest.fixture
+def site_aware_request(mock_site_context: Site) -> RequestFactory:
+    return RequestFactory()

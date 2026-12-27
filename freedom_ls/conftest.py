@@ -12,7 +12,7 @@ import pytest
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.models import Site
 from django.core.cache import cache
-from django.test import Client, RequestFactory, override_settings
+from django.test import Client, override_settings
 from django.urls import reverse
 
 from freedom_ls.tests.current_site import django_current_site
@@ -27,7 +27,6 @@ from freedom_ls.tests.playwright_fixtures import (
     playwright,
     reset_local_storage,
 )
-from freedom_ls.tests.site_context import site_context
 from freedom_ls.tests.storages import (
     PathlessFileSystemStorage,
     bind_pathless_storage,
@@ -245,13 +244,6 @@ def make_temp_file():
 
 
 @pytest.fixture
-def mock_site_context(site):
-    """Make `site` the ambient site for SiteAwareModel, templates and the role registry."""
-    with site_context(site):
-        yield site
-
-
-@pytest.fixture
 def current_site(site: Site) -> Iterator[Site]:
     """Make `site` the answer to Django's own site lookups, and nothing more.
 
@@ -318,11 +310,6 @@ def article_with_image(mock_site_context):
         image="photo.png",
         image_alt="A grey square",
     )
-
-
-@pytest.fixture
-def site_aware_request(mock_site_context):
-    return RequestFactory()
 
 
 @pytest.fixture

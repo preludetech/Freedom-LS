@@ -72,8 +72,8 @@ from freedom_ls.learner_progress.tests.helpers import (
     make_move_world,
 )
 from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz, SitQuiz
+from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 from freedom_ls.tests.retire import retire
-from freedom_ls.tests.site_context import drop_ambient_request
 
 
 def _webhook_events():
@@ -138,8 +138,8 @@ def test_completing_a_form_on_another_site_recalculates_its_course_progress(
 ):
     """A sweep completes sittings with no request, so the current site is not theirs."""
     from freedom_ls.learner_progress import signals
+    from freedom_ls.site_aware_models.tests.site_context import site_context
     from freedom_ls.tests.factories import SiteFactory
-    from freedom_ls.tests.site_context import site_context
 
     with site_context(SiteFactory()):
         course = CourseFactory()

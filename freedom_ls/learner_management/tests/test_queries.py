@@ -146,9 +146,12 @@ from freedom_ls.role_based_permissions.utils import (
     assign_site_role,
     deactivate_object_role,
 )
+from freedom_ls.site_aware_models.tests.site_context import (
+    drop_ambient_request,
+    site_context,
+)
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
-from freedom_ls.tests.site_context import drop_ambient_request, site_context
 
 
 def _make_cohort(*, organisation: Organisation | None = None) -> Cohort:

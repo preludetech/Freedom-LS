@@ -22,8 +22,11 @@ from freedom_ls.learner_management.factories import LearnerCourseRegistrationFac
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
+from freedom_ls.site_aware_models.tests.site_context import (
+    drop_ambient_request,
+    site_context,
+)
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import drop_ambient_request, site_context
 
 NOW = datetime(2026, 11, 10, 10, 0, tzinfo=UTC)
 

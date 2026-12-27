@@ -54,7 +54,7 @@ class TestFireWebhookEventForSite:
     def test_creates_the_event_for_the_given_site_with_no_request(
         self, mock_site_context: object
     ) -> None:
-        from freedom_ls.tests.site_context import drop_ambient_request
+        from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
         from freedom_ls.webhooks.events import fire_webhook_event_for_site
 
         site_id = mock_site_context.pk
@@ -205,7 +205,7 @@ class TestDispatchEvent:
         mock_attempt.assert_called_once()
 
     def test_filters_by_site_id(self, mock_site_context: object) -> None:
-        from freedom_ls.tests.site_context import drop_ambient_request
+        from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
         from freedom_ls.webhooks.events import dispatch_event
 
         # Create an endpoint for the current site
@@ -276,7 +276,7 @@ class TestFireWebhookEventWithoutRequest:
         assert event.site_id == site.pk
 
     def test_no_site_and_no_request_records_nothing(self) -> None:
-        from freedom_ls.tests.site_context import drop_ambient_request
+        from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
         from freedom_ls.webhooks.events import fire_webhook_event
 
         drop_ambient_request()

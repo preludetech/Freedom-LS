@@ -22,6 +22,10 @@ from freedom_ls.learner_progress.tests.quiz_fixtures import (
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.site_aware_models.tests.site_context import (
+    mock_site_context,
+    site_aware_request,
+)
 
 if TYPE_CHECKING:
     from pytest_django.fixtures import SettingsWrapper
@@ -34,7 +38,7 @@ if TYPE_CHECKING:
 
 
 @pytest.fixture
-def panel_request(site_aware_request):
+def panel_request(site_aware_request):  # noqa: F811
     """A request carrying panel_url_kwargs for a real organisation.
 
     Tables and panels rendered standalone still build links into
@@ -54,7 +58,7 @@ def panel_request(site_aware_request):
 
 
 @pytest.fixture
-def _site_context(mock_site_context: Site) -> None:
+def _site_context(mock_site_context: Site) -> None:  # noqa: F811
     """Opt-in site context for tests that build site-aware objects.
 
     Use it through pytest.mark.usefixtures("_site_context").
@@ -63,7 +67,8 @@ def _site_context(mock_site_context: Site) -> None:
 
 @pytest.fixture
 def role_holder_client(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
+    mock_site_context: Site,  # noqa: F811
+    logged_in_client: Callable[[AbstractBaseUser], Client],
 ) -> RoleHolderClient:
     """Factory: a logged-in staff user holding `role` on `target`."""
 
@@ -78,7 +83,7 @@ def role_holder_client(
 
 
 @pytest.fixture
-def organisation(mock_site_context: Site) -> Organisation:
+def organisation(mock_site_context: Site) -> Organisation:  # noqa: F811
     return cast(Organisation, OrganisationFactory())
 
 

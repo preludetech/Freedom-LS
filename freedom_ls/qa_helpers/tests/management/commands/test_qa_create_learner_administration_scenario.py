@@ -50,8 +50,8 @@ from freedom_ls.reports.gather import (
     active_registrations,
     gather_learner_course_details,
 )
+from freedom_ls.site_aware_models.tests.site_context import site_context
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.site_context import site_context
 
 pytestmark = [pytest.mark.fls_internal, pytest.mark.dev_tooling]
 

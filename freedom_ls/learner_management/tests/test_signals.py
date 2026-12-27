@@ -24,7 +24,7 @@ from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.role_based_permissions.factories import ObjectRoleAssignmentFactory
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
 from freedom_ls.role_based_permissions.utils import assign_object_role, assign_site_role
-from freedom_ls.tests.site_context import site_context
+from freedom_ls.site_aware_models.tests.site_context import site_context
 
 
 def _role_rows_on(target: Model) -> tuple[int, int]:
