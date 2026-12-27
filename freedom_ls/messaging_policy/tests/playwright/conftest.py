@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from freedom_ls.educator_interface.tests.playwright.conftest import (
+from freedom_ls.educator_interface.tests.playwright_fixtures import (
     educator_logged_in_page,
     educator_user,
 )

@@ -58,7 +58,7 @@ class TestMessagesButtonUnderTheShippedPolicy:
         user = UserFactory()
         learner_with_a_cohort_admin(user, OrganisationFactory())
 
-        response = logged_in_client(user).get(reverse("learner_interface:dashboard"))
+        response = logged_in_client(user).get(reverse("comms:notification_list"))
 
         assert MESSAGES_MARKER in response.content.decode()
 
@@ -71,7 +71,7 @@ class TestMessagesButtonUnderTheShippedPolicy:
             organisation=learner.organisation, learner_to_educator="closed"
         )
 
-        response = logged_in_client(user).get(reverse("learner_interface:dashboard"))
+        response = logged_in_client(user).get(reverse("comms:notification_list"))
 
         assert MESSAGES_MARKER not in response.content.decode()
 
@@ -87,7 +87,7 @@ class TestMessagesButtonUnderTheShippedPolicy:
         )
         learner_with_a_cohort_admin(user, open_org)
 
-        response = logged_in_client(user).get(reverse("learner_interface:dashboard"))
+        response = logged_in_client(user).get(reverse("comms:notification_list"))
 
         assert MESSAGES_MARKER in response.content.decode()
 
@@ -101,6 +101,6 @@ class TestMessagesButtonUnderTheShippedPolicy:
         LearnerFactory(user=user, organisation=organisation)
         LearnerFactory(organisation=organisation)
 
-        response = logged_in_client(user).get(reverse("learner_interface:dashboard"))
+        response = logged_in_client(user).get(reverse("comms:notification_list"))
 
         assert MESSAGES_MARKER in response.content.decode()

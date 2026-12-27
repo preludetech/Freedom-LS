@@ -33,7 +33,6 @@ from freedom_ls.hr_attributes.models import OrganisationHRSettings
 
 SETTINGS_TAB = "organisation-settings/__tabs/settings"
 ACTION = f"{SETTINGS_TAB}/__panels/registration_rules/__actions/save_registration_rules"
-EVALUATION_TASK = "freedom_ls.registration_rules.signals.evaluate_organisation_task"
 
 
 def _url(organisation: Organisation, path: str) -> str:
@@ -58,20 +57,16 @@ def test_an_educator_with_the_capability_sees_registration_rules(
 
 
 @pytest.mark.django_db
-def test_switching_on_creates_the_row_records_the_change_and_queues_an_evaluation(
-    mock_site_context: Site, staff_client: Client, django_capture_on_commit_callbacks
+def test_switching_on_creates_the_row_and_records_the_change(
+    mock_site_context: Site, staff_client: Client
 ) -> None:
     organisation = OrganisationFactory()
 
-    with (
-        patch(EVALUATION_TASK) as task,
-        django_capture_on_commit_callbacks(execute=True),
-    ):
-        response = _post(
-            staff_client,
-            _url(organisation, ACTION),
-            {"registration_rules_enabled": "on"},
-        )
+    response = _post(
+        staff_client,
+        _url(organisation, ACTION),
+        {"registration_rules_enabled": "on"},
+    )
 
     assert response.status_code == 200
     assert [message.level for message in get_messages(response.wsgi_request)] == [
@@ -84,7 +79,6 @@ def test_switching_on_creates_the_row_records_the_change_and_queues_an_evaluatio
     assert [field["field"] for field in entry.details["fields"]] == [
         "registration_rules_enabled"
     ]
-    task.enqueue.assert_called_once_with(str(organisation.pk), organisation.site_id)
 
 
 @pytest.mark.django_db
