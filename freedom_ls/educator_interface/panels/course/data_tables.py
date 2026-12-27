@@ -18,6 +18,10 @@ from django.core.paginator import Page
 from django.db.models import Count, Prefetch, Q, QuerySet
 from django.http import HttpRequest
 
+from freedom_ls.content_engine.course_list_counts import (
+    annotate_course_list_counts,
+    course_list_counts,
+)
 from freedom_ls.content_engine.models import Course
 from freedom_ls.educator_interface.panels.common.badges import retired_badge
 from freedom_ls.educator_interface.panels.common.request import (
@@ -69,7 +73,9 @@ class CourseDataTable(DataTable):
         visible_cohorts = cohorts_visible_to(scoped.user, scoped.organisation)
         visible_learners = learners_visible_to(scoped.user, scoped.organisation)
         qs: QuerySet = (
-            courses_visible_to(scoped.user, scoped.organisation)
+            annotate_course_list_counts(
+                courses_visible_to(scoped.user, scoped.organisation)
+            )
             .annotate(
                 cohort_count=Count(
                     "cohort_registrations",
@@ -85,7 +91,6 @@ class CourseDataTable(DataTable):
                     & Q(learner_registrations__learner__in=visible_learners),
                     distinct=True,
                 ),
-                interest_count=Count("interests", distinct=True),
             )
             .prefetch_related(
                 "organisations",
@@ -142,16 +147,17 @@ class CourseDataTable(DataTable):
         return page_obj
 
     # Cohort and learner facts, hidden from a viewer who holds no view_cohort.
-    COHORT_COLUMN_HEADERS = frozenset(
-        {"Interest", "Active Learners", "Active Cohorts", "Cohorts"}
-    )
+    COHORT_COLUMN_HEADERS = frozenset({"Active Learners", "Active Cohorts", "Cohorts"})
 
     @classmethod
     def get_request_columns(cls, request: HttpRequest) -> list[Column]:
         columns = cls.get_columns()
         if works_with_cohorts(request):
             return columns
-        return [c for c in columns if c.header not in cls.COHORT_COLUMN_HEADERS]
+        hidden_headers = cls.COHORT_COLUMN_HEADERS | {
+            count.header for count in course_list_counts()
+        }
+        return [c for c in columns if c.header not in hidden_headers]
 
     @staticmethod
     def get_columns() -> list[Column]:
@@ -167,11 +173,14 @@ class CourseDataTable(DataTable):
                 template_name="cotton/data-table-cells/text.html",
                 attr="get_visibility_display",
             ),
-            Column(
-                header="Interest",
-                template_name="cotton/data-table-cells/text.html",
-                attr="interest_count",
-                card="md_only",
+            *(
+                Column(
+                    header=count.header,
+                    template_name="cotton/data-table-cells/text.html",
+                    attr=count.attr,
+                    card="md_only",
+                )
+                for count in course_list_counts()
             ),
             Column(
                 header="Active Learners",

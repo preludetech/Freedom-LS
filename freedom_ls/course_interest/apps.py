@@ -8,5 +8,9 @@ class CourseInterestConfig(AppConfig):
 
     def ready(self) -> None:
         from freedom_ls.base.page_links import register_page_link
+        from freedom_ls.content_engine.course_list_counts import (
+            register_course_list_count,
+        )
 
         register_page_link("express_interest", "course_interest:express_interest")
+        register_course_list_count("Interest", "interests", app=self.name)

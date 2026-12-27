@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import cast
 
 import lxml.html
@@ -18,9 +18,16 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.content_engine.factories import CourseFactory
+from freedom_ls.content_engine.course_list_counts import (
+    CourseListCount,
+    course_list_counts,
+    use_course_list_counts,
+)
+from freedom_ls.content_engine.factories import (
+    CourseFactory,
+    CourseReferencePartFactory,
+)
 from freedom_ls.content_engine.models import Course, CourseAudience, CourseVisibility
-from freedom_ls.course_interest.factories import CourseInterestFactory
 from freedom_ls.educator_interface.panels.common.badges import (
     active_status_badge,
     retired_badge,
@@ -44,7 +51,6 @@ from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
-from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
 
 
@@ -84,81 +90,6 @@ def test_course_table_includes_visibility_label(
 
     row = _find_row(page, course)
     assert row.get_visibility_display() == "Coming soon"
-
-
-@pytest.mark.django_db
-def test_course_table_interest_count_matches_interest_rows(
-    mock_site_context: Site, site_aware_request: RequestFactory
-) -> None:
-    """The annotated interest count equals the number of CourseInterest rows."""
-    course = CourseFactory(visibility=CourseVisibility.COMING_SOON)
-    CourseInterestFactory(course=course, user=UserFactory())
-    CourseInterestFactory(course=course, user=UserFactory())
-
-    other_course = CourseFactory()
-    CourseInterestFactory(course=other_course, user=UserFactory())
-
-    request = _organisation_request(site_aware_request)
-    query = CourseDataTable.parse_query(request, "courses")
-    page = CourseDataTable.get_rows(
-        request, CourseDataTable.get_queryset(request), query
-    )
-
-    assert _find_row(page, course).interest_count == 2
-    assert _find_row(page, other_course).interest_count == 1
-
-
-@pytest.mark.django_db
-def test_course_table_interest_count_is_site_scoped(
-    mock_site_context: Site, site_aware_request: RequestFactory
-) -> None:
-    """Interest on a course belonging to another site never leaks into the table."""
-    course = CourseFactory(visibility=CourseVisibility.COMING_SOON)
-    CourseInterestFactory(course=course, user=UserFactory())
-
-    other_site = SiteFactory(name="OtherSite")
-    other_course = CourseFactory(site=other_site)
-    CourseInterestFactory(
-        course=other_course,
-        user=UserFactory(site=other_site),
-        site=other_site,
-    )
-
-    request = _organisation_request(site_aware_request)
-    query = CourseDataTable.parse_query(request, "courses")
-    page = CourseDataTable.get_rows(
-        request, CourseDataTable.get_queryset(request), query
-    )
-
-    row_pks = {row.pk for row in page.object_list}
-    assert other_course.pk not in row_pks
-    assert _find_row(page, course).interest_count == 1
-
-
-@pytest.mark.django_db
-def test_course_table_renders_visibility_and_interest_columns(
-    mock_site_context: Site, logged_in_client: Callable[[AbstractBaseUser], Client]
-) -> None:
-    """The rendered table shows the visibility label and interest count."""
-    course = CourseFactory(
-        title="Demand Course", visibility=CourseVisibility.COMING_SOON
-    )
-    CourseInterestFactory(course=course, user=UserFactory())
-    organisation = OrganisationFactory()
-    educator = UserFactory(staff=True)
-    assign_object_role(educator, organisation, "organisation_admin")
-    CohortCourseRegistrationFactory(
-        cohort=CohortFactory(organisation=organisation), course=course
-    )
-
-    document = _get_document(
-        logged_in_client(educator), _interface_url(organisation.slug, "courses")
-    )
-
-    (row,) = document.cssselect("#courses-table tbody tr")
-    cells = [cell.text_content().strip() for cell in row.cssselect("td")]
-    assert CourseVisibility.COMING_SOON.label in cells
-    assert "1" in cells
 
 
 # -- Query cost: total_learner_count must not grow with N ---------------
@@ -552,10 +483,13 @@ def test_a_content_maintainers_course_list_has_no_cohort_or_learner_columns(
 
     headers = _course_list_headers(content_maintainer, organisation)
 
+    hidden_headers = CourseDataTable.COHORT_COLUMN_HEADERS | {
+        count.header for count in course_list_counts()
+    }
     assert headers == {
         column.header
         for column in CourseDataTable.get_columns()
-        if column.header not in CourseDataTable.COHORT_COLUMN_HEADERS
+        if column.header not in hidden_headers
     }
 
 
@@ -571,3 +505,84 @@ def test_an_organisation_admins_course_list_keeps_the_cohort_and_learner_columns
     headers = _course_list_headers(client, organisation)
 
     assert headers >= CourseDataTable.COHORT_COLUMN_HEADERS
+
+
+# -- Counts other apps register, stood in for by one over reference_parts ----
+
+_STAND_IN_COUNT = CourseListCount(
+    "Reference parts", "reference_parts", "freedom_ls.content_engine"
+)
+
+
+@pytest.fixture
+def stand_in_count() -> Iterator[CourseListCount]:
+    with use_course_list_counts((_STAND_IN_COUNT,)):
+        yield _STAND_IN_COUNT
+
+
+@pytest.mark.django_db
+class TestRegisteredCourseListCounts:
+    def test_a_registered_count_is_shown_in_the_column_after_visibility(
+        self,
+        mock_site_context: Site,
+        logged_in_client: Callable[[User], Client],
+        stand_in_count: CourseListCount,
+    ) -> None:
+        organisation = OrganisationFactory()
+        course = CourseFactory()
+        course.organisations.add(organisation)
+        CourseReferencePartFactory(course=course, order=0)
+        CourseReferencePartFactory(course=course, order=1)
+        client = logged_in_client(organisation_admin_viewer(organisation))
+
+        document = _get_document(client, _interface_url(organisation.slug, "courses"))
+
+        headers = [th.text_content().strip() for th in document.cssselect("thead th")]
+        (row,) = document.cssselect("#courses-table tbody tr")
+        cells = [cell.text_content().strip() for cell in row.cssselect("td")]
+        position = headers.index("Visibility") + 1
+        assert (headers[position], cells[position]) == (stand_in_count.header, "2")
+
+    def test_a_registered_count_is_hidden_from_a_viewer_who_cannot_see_cohorts(
+        self, content_maintainer: Client, stand_in_count: CourseListCount
+    ) -> None:
+        organisation = OrganisationFactory()
+        CourseFactory(audience=CourseAudience.PUBLIC).organisations.add(organisation)
+
+        headers = _course_list_headers(content_maintainer, organisation)
+
+        assert "Visibility" in headers
+        assert stand_in_count.header not in headers
+
+    def test_with_no_registered_count_there_is_no_extra_column(self) -> None:
+        with use_course_list_counts(()):
+            headers = [column.header for column in CourseDataTable.get_columns()]
+
+        assert headers == [
+            "Title",
+            "Status",
+            "Visibility",
+            "Active Learners",
+            "Active Cohorts",
+            "Cohorts",
+        ]
+
+    def test_a_registered_count_adds_no_query_per_course(
+        self,
+        mock_site_context: Site,
+        site_aware_request: RequestFactory,
+        django_assert_max_num_queries: pytest_django.fixtures.DjangoAssertNumQueries,
+        stand_in_count: CourseListCount,
+    ) -> None:
+        organisation = OrganisationFactory()
+        for _ in range(3):
+            course = CourseFactory()
+            _add_registrations(course, organisation, 1)
+            CourseReferencePartFactory(course=course, order=0)
+        request = _organisation_request(site_aware_request, organisation)
+        query = CourseDataTable.parse_query(request, "courses")
+
+        with django_assert_max_num_queries(8):
+            CourseDataTable.get_rows(
+                request, CourseDataTable.get_queryset(request), query
+            )
