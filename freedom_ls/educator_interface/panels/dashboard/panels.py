@@ -296,7 +296,7 @@ class DashboardCreateCohortAction(CreateCohortAction):
     """Create cohort, without "Add and add another": adding another would
     leave "no cohorts" showing behind the dialog."""
 
-    submit_buttons = [{"label": "Add", "variant": "primary", "loading_text": "Adding…"}]
+    add_another = False
 
 
 class DashboardPanel(LazyBodyPanel):

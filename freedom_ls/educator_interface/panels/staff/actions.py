@@ -838,6 +838,7 @@ class AddStaffMemberAction(EducatorReasonMixin, RoleChangeStepsMixin, ModalPanel
     pick is checked at every step. Nothing is written until the save."""
 
     label = "Add staff member"
+    variant = "primary"
     renders_in_header = True
     action_name = "add_staff_member"
     creates_record = True

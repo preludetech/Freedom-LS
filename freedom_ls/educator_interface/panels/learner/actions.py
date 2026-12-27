@@ -481,6 +481,7 @@ class RegisterLearnerForCourseAction(FormPanelAction):
     individual registration for."""
 
     label = "Register for a course"
+    variant = "primary"
     renders_in_header = True
     action_name = "register_for_course"
     capability = "freedom_ls_learner_management.add_learnercourseregistration"
@@ -901,6 +902,7 @@ class AddLearnerAction(FormPanelAction):
     people is the file import."""
 
     label = "Add learner"
+    variant = "primary"
     renders_in_header = True
     action_name = "add_learner"
     creates_record = True

@@ -43,6 +43,7 @@ __all__ = [
 
 class CreateCohortAction(CreateInstanceAction):
     label = "Create cohort"
+    add_another = True
     form_class = CohortForm
     form_title = "Create cohort"
     action_name = "create_cohort"

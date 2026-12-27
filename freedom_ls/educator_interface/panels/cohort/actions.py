@@ -288,6 +288,7 @@ class RegisterCohortForCourseAction(RequiresActiveCohortMixin, FormPanelAction):
     """Registers the cohort for a course it holds no active registration for."""
 
     label = "Register for a course"
+    variant = "primary"
     renders_in_header = True
     action_name = "register"
     creates_record = True

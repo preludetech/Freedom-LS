@@ -219,6 +219,7 @@ class _HandleAction(FormPanelAction):
 
 class SwitchOnAction(_HandleAction):
     label = "Switch on"
+    variant = "primary"
     action_name = "switch_on"
     form_title = "Switch on"
     form_class = SwitchOnForm
