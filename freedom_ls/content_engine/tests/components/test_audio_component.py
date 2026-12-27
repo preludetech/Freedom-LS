@@ -14,6 +14,7 @@ from freedom_ls.content_engine.tests.components.helpers import (
     content_errors,
     render,
     render_tree,
+    slot_widgets,
 )
 
 pytestmark = pytest.mark.django_db
@@ -183,3 +184,23 @@ class TestRespellingStress:
         respelling = _respelling(tree)
         assert respelling.text_content() == "no-VEM-ber"
         assert respelling.xpath(".//strong/text()") == ["VEM"]
+
+
+@slot_widgets
+def test_nested_audio_keeps_its_player_and_every_allow_listed_attribute(
+    mock_site_context: object, opening: str, closing: str
+) -> None:
+    audio_file("audio/bravo.mp3")
+
+    result = render(
+        f"{opening}\n\n"
+        '<c-audio src="audio/bravo.mp3" label="Bravo" respelling="BRAH-voh" symbol="B">'
+        f"</c-audio>\n\n{closing}"
+    )
+
+    assert 'x-data="audioFile"' in result
+    assert "<button" in result
+    assert "data-src=" in result
+    assert "Bravo" in result
+    assert "BRAH" in result
+    assert ">B</span>" in result

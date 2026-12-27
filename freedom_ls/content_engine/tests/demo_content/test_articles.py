@@ -16,7 +16,6 @@ from freedom_ls.content_engine.management.commands.content_save import (
     save_content_to_db,
 )
 from freedom_ls.content_engine.models import Article, ArticleVisibility
-from freedom_ls.tests.app_guards import app_not_installed
 
 pytestmark = pytest.mark.fls_internal
 
@@ -60,18 +59,6 @@ def test_the_demo_set_has_an_article_with_no_author(
     article = Article.objects.get(site=site, slug="unsigned-update")
 
     assert article.author == ""
-
-
-@pytest.mark.skipif(app_not_installed("freedom_ls.blog"), reason="blog not installed")
-@pytest.mark.django_db
-def test_the_mixed_grid_article_shows_a_linked_article_card_title(
-    site, loaded_demo_content, mock_site_context
-):
-    article = Article.objects.get(site=site, slug="getting-started-with-articles")
-
-    rendered = article.rendered_content()
-
-    assert "Undated notes</a>" in rendered
 
 
 @pytest.mark.django_db

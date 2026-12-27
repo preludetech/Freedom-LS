@@ -25,6 +25,7 @@ from freedom_ls.content_engine.templatetags.content_tags import (
     get_content_by_path,
     get_file_by_path,
     get_published_article_by_path,
+    inject_table_caption,
     respelling_parts,
     spoken_duration,
 )
@@ -423,3 +424,30 @@ class TestClipValueText:
 
     def test_without_a_total_reads_only_elapsed(self) -> None:
         assert clip_value_text(72, None) == "1 minute 12 seconds"
+
+
+class TestInjectTableCaption:
+    """Unit tests for the inject_table_caption filter."""
+
+    def test_no_table_returns_input_unchanged(self) -> None:
+        html = "<p>No table here</p>"
+        result = inject_table_caption(html, "My caption")
+
+        assert result == html
+        assert "<caption" not in result
+
+    def test_empty_caption_is_a_no_op(self) -> None:
+        html = "<table><tr><td>1</td></tr></table>"
+        result = inject_table_caption(html, "")
+
+        assert result == html
+
+    def test_caption_is_escaped_and_inserted_as_first_table_child(self) -> None:
+        html = "<table><thead></thead></table>"
+        result = inject_table_caption(html, '<script>alert("x")</script>')
+
+        assert "<script>" not in result
+        assert "&lt;script&gt;" in result
+        assert (
+            result.index("<table") < result.index("<caption") < result.index("<thead")
+        )

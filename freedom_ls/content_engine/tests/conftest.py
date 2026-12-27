@@ -5,12 +5,13 @@ from unittest import mock
 import pytest
 from dulwich.repo import Repo
 
+from freedom_ls.base.tests.page_link_fixtures import stand_in_pages
 from freedom_ls.content_engine.factories import ContentRepoFactory
 from freedom_ls.content_engine.models import ContentRepo, ContentRepoSave
 from freedom_ls.content_engine.signals import content_repo_save_finished
 from freedom_ls.tests.git_repos import committed_content_repo
 
-__all__ = ["committed_content_repo", "local_content_repo"]
+__all__ = ["committed_content_repo", "local_content_repo", "stand_in_pages"]
 
 
 @pytest.fixture

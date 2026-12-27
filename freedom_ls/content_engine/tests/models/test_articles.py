@@ -7,9 +7,10 @@ from datetime import date
 from typing import cast
 
 import pytest
+from django_cotton.compiler_regex import CottonCompiler
 
 from django.contrib.sites.models import Site
-from django.template.loader import render_to_string
+from django.template import engines
 from django.test import override_settings
 from django.urls import reverse
 
@@ -20,13 +21,8 @@ from freedom_ls.content_engine.factories import (
 )
 from freedom_ls.content_engine.models import Article, ArticleVisibility, Topic
 from freedom_ls.markdown_rendering.markdown_utils import render_markdown
-from freedom_ls.tests.app_guards import app_not_installed
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retired
-
-requires_blog = pytest.mark.skipif(
-    app_not_installed("freedom_ls.blog"), reason="blog app is not installed"
-)
 
 
 @pytest.mark.django_db
@@ -43,10 +39,8 @@ def test_published_excludes_hidden_articles(mock_site_context):
 
 
 @pytest.mark.django_db
-@requires_blog
+@pytest.mark.usefixtures("stand_in_pages")
 def test_get_absolute_url_reverses_the_article_detail_route(mock_site_context):
-    from django.urls import reverse
-
     # Arrange
     article = ArticleFactory(slug="hello-world")
 
@@ -54,7 +48,7 @@ def test_get_absolute_url_reverses_the_article_detail_route(mock_site_context):
     url = article.get_absolute_url()
 
     # Assert
-    assert url == reverse("blog:article_detail", kwargs={"slug": "hello-world"})
+    assert url == reverse("stand_in_article_detail", kwargs={"slug": "hello-world"})
 
 
 @pytest.mark.django_db
@@ -226,13 +220,13 @@ def source_topic(mock_site_context) -> Topic:
 
 
 @pytest.mark.django_db
-@requires_blog
+@pytest.mark.usefixtures("stand_in_pages")
 class TestArticleLink:
     def test_published_target_links_around_the_slot_text(
         self, source_topic: Topic
     ) -> None:
         article = ArticleFactory(slug="target", file_path="articles/target.md")
-        url = reverse("blog:article_detail", args=[article.slug])
+        url = reverse("stand_in_article_detail", args=[article.slug])
 
         result = _render(
             '(<c-article-link path="../articles/target.md">read this</c-article-link>).',
@@ -248,7 +242,7 @@ class TestArticleLink:
         article = ArticleFactory(
             title="The Target Title", slug="target", file_path="articles/target.md"
         )
-        url = reverse("blog:article_detail", args=[article.slug])
+        url = reverse("stand_in_article_detail", args=[article.slug])
 
         result = _render(
             '<c-article-link path="../articles/target.md"></c-article-link>',
@@ -304,7 +298,9 @@ class TestArticleLink:
         assert "(fallback text)." in result
         assert "<a " not in result
 
-    def test_blog_urls_absent_renders_plain_text(self, source_topic: Topic) -> None:
+    def test_unserved_article_page_renders_plain_text(
+        self, source_topic: Topic
+    ) -> None:
         ArticleFactory(
             title="Target Title", slug="target", file_path="articles/target.md"
         )
@@ -328,7 +324,7 @@ def _card(path: str = "../articles/target.md", variant: str | None = None) -> st
 
 
 @pytest.mark.django_db
-@requires_blog
+@pytest.mark.usefixtures("stand_in_pages")
 class TestArticleCard:
     @pytest.mark.parametrize("variant", ["row", "compact"])
     def test_target_without_image_renders_title_link_and_description(
@@ -340,7 +336,7 @@ class TestArticleCard:
             slug="target",
             file_path="articles/target.md",
         )
-        url = reverse("blog:article_detail", args=[article.slug])
+        url = reverse("stand_in_article_detail", args=[article.slug])
 
         result = _render(_card(variant=variant), source_topic)
 
@@ -426,7 +422,7 @@ class TestArticleCard:
         assert "before" in result
         assert "<article" not in result
 
-    def test_blog_urls_absent_renders_nothing(self, source_topic: Topic) -> None:
+    def test_unserved_article_page_renders_nothing(self, source_topic: Topic) -> None:
         ArticleFactory(
             title="Target Title", slug="target", file_path="articles/target.md"
         )
@@ -457,7 +453,7 @@ class TestArticleCard:
 
 
 @pytest.mark.django_db
-@requires_blog
+@pytest.mark.usefixtures("stand_in_pages")
 class TestArticleCardFromArticle:
     def test_article_attribute_renders_the_same_card_as_path(
         self, article_with_image
@@ -467,13 +463,12 @@ class TestArticleCardFromArticle:
             _card(path="../articles/with-image.md", variant="compact"), topic
         )
 
-        page = render_to_string(
-            "blog/article_list.html",
-            {"articles": [article_with_image], "blog_name": "Blog"},
+        template = engines["django"].from_string(
+            CottonCompiler().process(
+                '<c-article-card :article="article" variant="compact" />'
+            )
         )
-        match = re.search(r"<article.*?</article>", page, re.DOTALL)
-        assert match is not None
-        by_article = match.group(0)
+        by_article = template.render({"article": article_with_image}).strip()
 
         assert by_path.strip() != ""
         assert _squash(by_article) == _squash(by_path)

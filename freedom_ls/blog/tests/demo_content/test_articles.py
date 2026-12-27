@@ -12,7 +12,7 @@ import pytest
 from django.test import Client
 from django.urls import reverse
 
-from freedom_ls.content_engine.models import File
+from freedom_ls.content_engine.models import Article, File
 
 pytestmark = pytest.mark.fls_internal
 
@@ -84,3 +84,14 @@ def test_the_getting_started_article_keeps_its_heading_order_and_shares_its_imag
     assert "<h3" not in body.split("<h2", 1)[0]
     assert re.search(r'<meta[^>]*property="og:image"', body)
     assert re.search(r'<meta[^>]*content="summary_large_image"', body)
+
+
+@pytest.mark.django_db
+def test_the_mixed_grid_article_shows_a_linked_article_card_title(
+    site, loaded_demo_content, mock_site_context
+):
+    article = Article.objects.get(site=site, slug="getting-started-with-articles")
+
+    rendered = article.rendered_content()
+
+    assert "Undated notes</a>" in rendered
