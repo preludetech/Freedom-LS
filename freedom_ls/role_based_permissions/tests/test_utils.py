@@ -21,10 +21,7 @@ from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.audit_log.tests.assertions import assert_entry
 from freedom_ls.audit_log.writer import subject_key
-from freedom_ls.learner_management.factories import (
-    CohortCourseRegistrationFactory,
-    CohortFactory,
-)
+from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.role_based_permissions.exceptions import (
     RefusalReason,
     RoleChangeRefused,
@@ -38,6 +35,12 @@ from freedom_ls.role_based_permissions.models import (
     ObjectRoleAssignment,
     SiteRoleAssignment,
     SystemRoleAssignment,
+)
+from freedom_ls.role_based_permissions.tests.stub_models import (
+    CHANGE_STUB,
+    VIEW_STUB,
+    StubTarget,
+    StubTargetFactory,
 )
 from freedom_ls.role_based_permissions.tests.stub_roles import stub_definitions
 from freedom_ls.role_based_permissions.types import RoleDefinitions
@@ -60,6 +63,9 @@ _MID_JANUARY = datetime(2026, 1, 15, tzinfo=UTC)
 _FEBRUARY = datetime(2026, 2, 1, tzinfo=UTC)
 
 
+pytestmark = pytest.mark.usefixtures("stub_permissions")
+
+
 @pytest.fixture(autouse=True)
 def _clear_caches() -> Generator[None]:
     """Clear the loader and permission caches between tests."""
@@ -70,10 +76,9 @@ def _clear_caches() -> Generator[None]:
 
 @pytest.fixture
 def role_definitions() -> RoleDefinitions:
-    view_cohort = "freedom_ls_learner_management.view_cohort"
     return stub_definitions(
-        cohort_admin={view_cohort, "freedom_ls_learner_management.change_cohort"},
-        cohort_viewer={view_cohort},
+        cohort_admin={VIEW_STUB, CHANGE_STUB},
+        cohort_viewer={VIEW_STUB},
     )
 
 
@@ -113,9 +118,9 @@ class TestObjectRolesWithoutSiteId:
     def test_assign_object_role_works_without_site_id(self, no_site_id: None) -> None:
         """Assigning an object role used to crash when SITE_ID was unset."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
 
-        assignment = assign_object_role(user, cohort, "cohort_admin")
+        assignment = assign_object_role(user, target, "cohort_admin")
 
         assert assignment.is_active is True
 
@@ -125,16 +130,16 @@ class TestObjectRolesWithoutSiteId:
     ) -> None:
         """Removing an object role used to crash when SITE_ID was unset."""
         user = UserFactory()
-        cohort = CohortFactory()
-        assign_object_role(user, cohort, "cohort_admin")
+        target = StubTargetFactory()
+        assign_object_role(user, target, "cohort_admin")
         mocker.patch(
             "django.contrib.sites.models.SiteManager.get_current",
             side_effect=ImproperlyConfigured("SITE_ID not set"),
         )
 
-        deactivate_object_role(user, cohort, "cohort_admin")
+        deactivate_object_role(user, target, "cohort_admin")
 
-        assert "view_cohort" not in get_perms(user, cohort)
+        assert "view_stubtarget" not in get_perms(user, target)
 
 
 class TestAssignObjectRole:
@@ -144,16 +149,16 @@ class TestAssignObjectRole:
     def test_creates_assignment_and_sets_guardian_permissions(self) -> None:
         """Assigning an object role creates the assignment and sets matching guardian perms."""
         user = UserFactory()
-        cohort = CohortFactory()
-        assignment = assign_object_role(user, cohort, "cohort_admin")
+        target = StubTargetFactory()
+        assignment = assign_object_role(user, target, "cohort_admin")
 
         assert assignment.is_active is True
         assert assignment.role == "cohort_admin"
         assert assignment.user == user
 
-        # Guardian perms matching Cohort content type should be set
-        perms = get_perms(user, cohort)
-        assert "view_cohort" in perms
+        # Guardian perms matching the stub content type should be set
+        perms = get_perms(user, target)
+        assert "view_stubtarget" in perms
 
     @pytest.mark.django_db
     def test_sets_guardian_permissions_matching_target_content_type(
@@ -162,8 +167,8 @@ class TestAssignObjectRole:
         """Only permissions matching the target's content type are synced."""
         user = UserFactory()
 
-        # cohort_admin has cohort-scoped permissions (view_cohort, etc.)
-        # When synced against a Site object, none of those match the Site content type.
+        # cohort_admin's permissions are all on the stub model, so synced against
+        # a Site object none of them match the Site content type.
         # Create assignment to bypass scope enforcement (testing content type filtering).
         ObjectRoleAssignmentFactory(
             user=user,
@@ -172,45 +177,45 @@ class TestAssignObjectRole:
         )
         sync_user_object_permissions(user, mock_site_context)
         perms = get_perms(user, mock_site_context)
-        assert "view_cohort" not in perms
+        assert "view_stubtarget" not in perms
 
-        # But on a Cohort object, view_cohort should match
-        cohort = CohortFactory()
-        assign_object_role(user, cohort, "cohort_admin")
-        cohort_perms = get_perms(user, cohort)
-        assert "view_cohort" in cohort_perms
+        # But on a stub object, view_stubtarget should match
+        target = StubTargetFactory()
+        assign_object_role(user, target, "cohort_admin")
+        target_perms = get_perms(user, target)
+        assert "view_stubtarget" in target_perms
 
     @pytest.mark.django_db
     def test_reactivates_inactive_assignment(self) -> None:
         """Assigning a previously deactivated role reactivates it."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
 
         # Create an inactive assignment directly
         ObjectRoleAssignmentFactory(
-            user=user, target_object=cohort, role="cohort_admin", is_active=False
+            user=user, target_object=target, role="cohort_admin", is_active=False
         )
 
         # Re-assign should reactivate
-        assignment = assign_object_role(user, cohort, "cohort_admin")
+        assignment = assign_object_role(user, target, "cohort_admin")
         assert assignment.is_active is True
 
         # Guardian perms should be set
-        perms = get_perms(user, cohort)
-        assert "view_cohort" in perms
+        perms = get_perms(user, target)
+        assert "view_stubtarget" in perms
 
     @pytest.mark.django_db
     def test_invalid_role_raises_value_error_no_assignment(self) -> None:
         """Invalid role raises ValueError and creates no assignment."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
 
         with pytest.raises(ValueError, match="Unknown role"):
-            assign_object_role(user, cohort, "nonexistent_role")
+            assign_object_role(user, target, "nonexistent_role")
 
-        ct = ContentType.objects.get_for_model(cohort)
+        ct = ContentType.objects.get_for_model(target)
         assert not ObjectRoleAssignment.objects.filter(
-            user=user, content_type=ct, object_id=str(cohort.pk)
+            user=user, content_type=ct, object_id=str(target.pk)
         ).exists()
 
 
@@ -222,36 +227,36 @@ class TestRemoveObjectRole:
         """Removing a role deactivates the assignment, removes its guardian perms
         and moves updated_at."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
         with time_machine.travel(_JANUARY, tick=False):
-            assign_object_role(user, cohort, "cohort_admin")
+            assign_object_role(user, target, "cohort_admin")
 
         with time_machine.travel(_FEBRUARY, tick=False):
-            deactivate_object_role(user, cohort, "cohort_admin")
+            deactivate_object_role(user, target, "cohort_admin")
 
-        ct = ContentType.objects.get_for_model(cohort)
+        ct = ContentType.objects.get_for_model(target)
         assignment = ObjectRoleAssignment.objects.get(
-            user=user, content_type=ct, object_id=str(cohort.pk), role="cohort_admin"
+            user=user, content_type=ct, object_id=str(target.pk), role="cohort_admin"
         )
         assert assignment.is_active is False
         assert assignment.updated_at == _FEBRUARY
-        assert get_perms(user, cohort) == []
+        assert get_perms(user, target) == []
 
     @pytest.mark.django_db
     def test_shared_permissions_preserved_by_other_roles(self) -> None:
         """When removing a role, permissions shared with other active roles are kept."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
 
-        # cohort_admin and cohort_viewer both have view_cohort
-        assign_object_role(user, cohort, "cohort_admin")
-        assign_object_role(user, cohort, "cohort_viewer")
+        # cohort_admin and cohort_viewer both have view_stubtarget
+        assign_object_role(user, target, "cohort_admin")
+        assign_object_role(user, target, "cohort_viewer")
 
-        # Remove cohort_admin — cohort_viewer's view_cohort should remain
-        deactivate_object_role(user, cohort, "cohort_admin")
+        # Remove cohort_admin — cohort_viewer's view_stubtarget should remain
+        deactivate_object_role(user, target, "cohort_admin")
 
-        perms = get_perms(user, cohort)
-        assert "view_cohort" in perms
+        perms = get_perms(user, target)
+        assert "view_stubtarget" in perms
 
 
 class TestSyncUserObjectPermissions:
@@ -261,57 +266,57 @@ class TestSyncUserObjectPermissions:
     def test_computes_correct_diff(self) -> None:
         """sync returns correct added/removed sets for matching permissions."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
 
         # Create an active role assignment
         ObjectRoleAssignmentFactory(
-            user=user, target_object=cohort, role="cohort_admin", is_active=True
+            user=user, target_object=target, role="cohort_admin", is_active=True
         )
 
-        result = sync_user_object_permissions(user, cohort)
+        result = sync_user_object_permissions(user, target)
 
-        # Only cohort-matching perms from cohort_admin role should be added
-        assert "freedom_ls_learner_management.view_cohort" in result["added"]
+        # Only cohort_admin's perms on the target's content type should be added
+        assert VIEW_STUB in result["added"]
         assert result["removed"] == set()
 
     @pytest.mark.django_db
     def test_dry_run_does_not_apply_changes(self) -> None:
         """dry_run=True reports changes without applying them."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
 
         ObjectRoleAssignmentFactory(
-            user=user, target_object=cohort, role="cohort_admin", is_active=True
+            user=user, target_object=target, role="cohort_admin", is_active=True
         )
 
-        result = sync_user_object_permissions(user, cohort, dry_run=True)
+        result = sync_user_object_permissions(user, target, dry_run=True)
 
         # Should report additions
         assert len(result["added"]) > 0
         # But guardian should have no perms
-        assert get_perms(user, cohort) == []
+        assert get_perms(user, target) == []
 
     @pytest.mark.django_db
     def test_no_roles_removes_all_permissions(self) -> None:
         """When user has no active roles, all permissions are removed."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
 
         # Assign then remove
-        assign_object_role(user, cohort, "cohort_admin")
-        assert len(get_perms(user, cohort)) > 0
+        assign_object_role(user, target, "cohort_admin")
+        assert len(get_perms(user, target)) > 0
 
         # Deactivate the assignment manually
-        ct = ContentType.objects.get_for_model(cohort)
+        ct = ContentType.objects.get_for_model(target)
         ObjectRoleAssignment.objects.filter(
-            user=user, content_type=ct, object_id=str(cohort.pk)
+            user=user, content_type=ct, object_id=str(target.pk)
         ).update(is_active=False)
 
-        result = sync_user_object_permissions(user, cohort)
+        result = sync_user_object_permissions(user, target)
 
         assert result["added"] == set()
         assert len(result["removed"]) > 0
-        assert get_perms(user, cohort) == []
+        assert get_perms(user, target) == []
 
 
 class TestSyncUserObjectPermissionsSiteConfig:
@@ -592,22 +597,22 @@ class TestGetObjectRoles:
     def test_returns_active_roles(self) -> None:
         """Returns set of active role names for user on object."""
         user = UserFactory()
-        cohort = CohortFactory()
-        assign_object_role(user, cohort, "cohort_admin")
-        assign_object_role(user, cohort, "cohort_viewer")
+        target = StubTargetFactory()
+        assign_object_role(user, target, "cohort_admin")
+        assign_object_role(user, target, "cohort_viewer")
 
-        roles = get_object_roles(user, cohort)
+        roles = get_object_roles(user, target)
         assert roles == {"cohort_admin", "cohort_viewer"}
 
     @pytest.mark.django_db
     def test_excludes_inactive_roles(self) -> None:
         """Inactive roles are not returned."""
         user = UserFactory()
-        cohort = CohortFactory()
-        assign_object_role(user, cohort, "cohort_admin")
-        deactivate_object_role(user, cohort, "cohort_admin")
+        target = StubTargetFactory()
+        assign_object_role(user, target, "cohort_admin")
+        deactivate_object_role(user, target, "cohort_admin")
 
-        roles = get_object_roles(user, cohort)
+        roles = get_object_roles(user, target)
         assert roles == set()
 
 
@@ -615,85 +620,81 @@ class TestGuardianIntegration:
     """Integration test: proves guardian filtering works with role assignments."""
 
     @pytest.mark.django_db
-    def test_get_objects_for_user_returns_cohort_after_role_assignment(self) -> None:
-        """Assigning cohort_admin role on a Cohort makes get_objects_for_user return it."""
-        from freedom_ls.learner_management.models import Cohort
-
+    def test_get_objects_for_user_returns_target_after_role_assignment(self) -> None:
+        """Assigning a role on an object makes get_objects_for_user return it."""
         user = UserFactory()
-        cohort: Cohort = CohortFactory()
-        other_cohort: Cohort = CohortFactory()
+        target: StubTarget = StubTargetFactory()
+        other_target: StubTarget = StubTargetFactory()
 
-        assign_object_role(user, cohort, "cohort_admin")
+        assign_object_role(user, target, "cohort_admin")
 
-        accessible = get_objects_for_user(
-            user, "freedom_ls_learner_management.view_cohort", klass=Cohort
-        )
-        assert cohort in accessible
-        assert other_cohort not in accessible
+        accessible = get_objects_for_user(user, VIEW_STUB, klass=StubTarget)
+        assert target in accessible
+        assert other_target not in accessible
 
 
 class TestDeleteRoleRowsFor:
     @pytest.mark.django_db
     def test_removes_active_and_inactive_assignments_on_the_target(self) -> None:
-        cohort = CohortFactory()
-        assign_object_role(UserFactory(), cohort, "cohort_admin")
+        target = StubTargetFactory()
+        assign_object_role(UserFactory(), target, "cohort_admin")
         ObjectRoleAssignmentFactory(
-            target_object=cohort, role="cohort_viewer", is_active=False
+            target_object=target, role="cohort_viewer", is_active=False
         )
 
-        delete_role_rows_for(cohort)
+        delete_role_rows_for(target)
 
         assert not ObjectRoleAssignment.objects.filter(
-            content_type=ContentType.objects.get_for_model(cohort),
-            object_id=str(cohort.pk),
+            content_type=ContentType.objects.get_for_model(target),
+            object_id=str(target.pk),
         ).exists()
 
     @pytest.mark.django_db
     def test_removes_the_guardian_rows_on_the_target(self) -> None:
-        cohort = CohortFactory()
-        assign_object_role(UserFactory(), cohort, "cohort_admin")
+        target = StubTargetFactory()
+        assign_object_role(UserFactory(), target, "cohort_admin")
 
-        delete_role_rows_for(cohort)
+        delete_role_rows_for(target)
 
         assert not UserObjectPermission.objects.filter(
-            content_type=ContentType.objects.get_for_model(cohort),
-            object_pk=str(cohort.pk),
+            content_type=ContentType.objects.get_for_model(target),
+            object_pk=str(target.pk),
         ).exists()
 
     @pytest.mark.django_db
     def test_records_a_removal_for_each_active_assignment(
         self, mock_site_context: Site
     ) -> None:
-        cohort = CohortFactory(name="Cohort A")
+        target = StubTargetFactory(name="Target A")
         admin = UserFactory()
         viewer = UserFactory()
         remover = UserFactory()
         ObjectRoleAssignmentFactory(
-            user=admin, target_object=cohort, role="cohort_admin"
+            user=admin, target_object=target, role="cohort_admin"
         )
         ObjectRoleAssignmentFactory(
-            user=viewer, target_object=cohort, role="cohort_viewer"
+            user=viewer, target_object=target, role="cohort_viewer"
         )
 
-        delete_role_rows_for(cohort, removed_by=remover, reason="Cohort deleted")
+        delete_role_rows_for(target, removed_by=remover, reason="Target deleted")
 
         removed = AuditLogEntry.unscoped.filter(action="role.removed")
         assert sorted(removed.values_list("target_object_id", flat=True)) == sorted(
             [str(admin.pk), str(viewer.pk)]
         )
         assert set(removed.values_list("actor", flat=True)) == {remover.pk}
-        assert set(removed.values_list("reason", flat=True)) == {"Cohort deleted"}
+        assert set(removed.values_list("reason", flat=True)) == {"Target deleted"}
 
     @pytest.mark.django_db
     def test_records_nothing_for_an_inactive_assignment(
         self, mock_site_context: Site
     ) -> None:
-        cohort = CohortFactory()
+        target = StubTargetFactory()
         ObjectRoleAssignmentFactory(
-            target_object=cohort, role="cohort_viewer", is_active=False
+            target_object=target, role="cohort_viewer", is_active=False
         )
 
-        delete_role_rows_for(cohort)
+        delete_role_rows_for(target)
 
         assert not AuditLogEntry.unscoped.filter(action="role.removed").exists()
 
@@ -701,25 +702,25 @@ class TestDeleteRoleRowsFor:
     def test_a_removal_with_no_actor_logs_as_the_system(
         self, mock_site_context: Site
     ) -> None:
-        cohort = CohortFactory(name="Cohort A")
+        target = StubTargetFactory(name="Target A")
         user = UserFactory()
         ObjectRoleAssignmentFactory(
-            user=user, target_object=cohort, role="cohort_admin", is_active=True
+            user=user, target_object=target, role="cohort_admin", is_active=True
         )
 
-        delete_role_rows_for(cohort)
+        delete_role_rows_for(target)
 
         assert_entry(
             action="role.removed",
             actor=None,
             target=user,
             target_label=user.display_name,
-            organisation=cohort.organisation,
-            subjects=(cohort,),
+            organisation=target.organisation,
+            subjects=(target,),
             details={
                 "role": "cohort_admin",
                 "role_label": "Cohort admin",
-                "scope": "Cohort A",
+                "scope": "Target A",
             },
         )
 
@@ -727,23 +728,23 @@ class TestDeleteRoleRowsFor:
     def test_a_role_no_longer_configured_is_labelled_by_its_code(
         self, mock_site_context: Site
     ) -> None:
-        cohort = CohortFactory()
+        target = StubTargetFactory()
         ObjectRoleAssignmentFactory(
-            target_object=cohort, role="retired_role", is_active=True
+            target_object=target, role="retired_role", is_active=True
         )
 
-        delete_role_rows_for(cohort)
+        delete_role_rows_for(target)
 
         entry = AuditLogEntry.unscoped.get(action="role.removed")
         assert entry.details["role_label"] == "retired_role"
 
     @pytest.mark.django_db
     def test_leaves_another_targets_rows_alone(self) -> None:
-        cohort = CohortFactory()
-        other = CohortFactory()
+        target = StubTargetFactory()
+        other = StubTargetFactory()
         assign_object_role(UserFactory(), other, "cohort_admin")
 
-        delete_role_rows_for(cohort)
+        delete_role_rows_for(target)
 
         other_type = ContentType.objects.get_for_model(other)
         assert ObjectRoleAssignment.objects.filter(
@@ -761,17 +762,17 @@ class TestAssignmentScopeEnforcement:
     def test_assign_object_role_rejects_site_scoped_role(self) -> None:
         """Cannot use assign_object_role with a site-scoped role."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
         with pytest.raises(ValueError, match="assignment_scope='site'"):
-            assign_object_role(user, cohort, "site_admin")
+            assign_object_role(user, target, "site_admin")
 
     @pytest.mark.django_db
     def test_assign_object_role_rejects_system_scoped_role(self) -> None:
         """Cannot use assign_object_role with a system-scoped role."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
         with pytest.raises(ValueError, match="assignment_scope='system'"):
-            assign_object_role(user, cohort, "system_admin")
+            assign_object_role(user, target, "system_admin")
 
     @pytest.mark.django_db
     def test_assign_site_role_rejects_object_scoped_role(
@@ -797,11 +798,11 @@ class TestConvenienceRoleQueries:
     def test_get_cohort_roles_returns_active_roles(self) -> None:
         """get_cohort_roles returns the same result as get_object_roles."""
         user = UserFactory()
-        cohort = CohortFactory()
-        assign_object_role(user, cohort, "cohort_admin")
+        target = StubTargetFactory()
+        assign_object_role(user, target, "cohort_admin")
 
-        assert get_cohort_roles(user, cohort) == {"cohort_admin"}
-        assert get_cohort_roles(user, cohort) == get_object_roles(user, cohort)
+        assert get_cohort_roles(user, target) == {"cohort_admin"}
+        assert get_cohort_roles(user, target) == get_object_roles(user, target)
 
 
 class TestAssignedAt:
@@ -813,14 +814,14 @@ class TestAssignedAt:
         self,
     ) -> None:
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
         with time_machine.travel(_JANUARY, tick=False):
-            assign_object_role(user, cohort, "cohort_admin")
+            assign_object_role(user, target, "cohort_admin")
         with time_machine.travel(_MID_JANUARY, tick=False):
-            deactivate_object_role(user, cohort, "cohort_admin")
+            deactivate_object_role(user, target, "cohort_admin")
 
         with time_machine.travel(_FEBRUARY, tick=False):
-            assignment = assign_object_role(user, cohort, "cohort_admin")
+            assignment = assign_object_role(user, target, "cohort_admin")
 
         assignment.refresh_from_db()
         assert assignment.assigned_at == _FEBRUARY
@@ -837,16 +838,16 @@ class TestAssignedAt:
     ) -> None:
         """The re-grant moves "added by" to the new grantor, so the log says who."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
         first_grantor = UserFactory()
         second_grantor = UserFactory()
         with time_machine.travel(_JANUARY, tick=False):
-            assignment = assign_object_role(user, cohort, "cohort_admin", first_grantor)
+            assignment = assign_object_role(user, target, "cohort_admin", first_grantor)
         assert assignment.assigned_by == first_grantor
 
         with time_machine.travel(_FEBRUARY, tick=False):
             assignment = assign_object_role(
-                user, cohort, "cohort_admin", second_grantor
+                user, target, "cohort_admin", second_grantor
             )
 
         assert assignment.assigned_by == second_grantor
@@ -864,13 +865,13 @@ class TestAssignedAt:
         self,
     ) -> None:
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
         grantor = UserFactory()
         with time_machine.travel(_JANUARY, tick=False):
-            assign_object_role(user, cohort, "cohort_admin", grantor)
+            assign_object_role(user, target, "cohort_admin", grantor)
 
         with time_machine.travel(_FEBRUARY, tick=False):
-            assignment = assign_object_role(user, cohort, "cohort_admin", grantor)
+            assignment = assign_object_role(user, target, "cohort_admin", grantor)
 
         assignment.refresh_from_db()
         assert assignment.assigned_at == _JANUARY
@@ -961,15 +962,15 @@ class TestRoleAuditEntries:
     """Each role utility writes one entry per change, inside the caller's
     transaction, and none for a call that changes nothing."""
 
-    def test_granting_on_a_cohort_records_the_cohorts_organisation(
+    def test_granting_on_an_object_records_its_organisation(
         self, mock_site_context: Site
     ) -> None:
-        cohort = CohortFactory(name="Cohort A")
-        organisation = cohort.organisation
+        target = StubTargetFactory(name="Target A")
+        organisation = target.organisation
         user = UserFactory()
         grantor = UserFactory()
 
-        assign_object_role(user, cohort, "cohort_admin", assigned_by=grantor)
+        assign_object_role(user, target, "cohort_admin", assigned_by=grantor)
 
         assert_entry(
             action="role.assigned",
@@ -977,18 +978,18 @@ class TestRoleAuditEntries:
             target=user,
             target_label=user.display_name,
             organisation=organisation,
-            subjects=(cohort,),
+            subjects=(target,),
             details={
                 "role": "cohort_admin",
                 "role_label": "Cohort admin",
-                "scope": "Cohort A",
+                "scope": "Target A",
             },
         )
 
     def test_granting_on_an_organisation_records_that_organisation(
         self, mock_site_context: Site
     ) -> None:
-        organisation = CohortFactory().organisation
+        organisation = OrganisationFactory()
         user = UserFactory()
 
         assign_object_role(user, organisation, "organisation_admin")
@@ -997,12 +998,12 @@ class TestRoleAuditEntries:
         assert entry.organisation == organisation
         assert entry.details["scope"] == str(organisation)
 
-    def test_granting_on_a_course_records_no_organisation(
+    def test_granting_on_an_object_with_no_organisation_records_none(
         self, mock_site_context: Site
     ) -> None:
-        course = CohortCourseRegistrationFactory(course__title="Algebra").course
+        target = StubTargetFactory(name="Algebra", organisation=None)
 
-        assign_object_role(UserFactory(), course, "learner")
+        assign_object_role(UserFactory(), target, "learner")
 
         entry = AuditLogEntry.unscoped.get()
         assert entry.organisation is None
@@ -1011,13 +1012,13 @@ class TestRoleAuditEntries:
     def test_removing_an_object_role_writes_once_with_the_reason(
         self, mock_site_context: Site
     ) -> None:
-        cohort = CohortFactory()
+        target = StubTargetFactory()
         user = UserFactory()
         remover = UserFactory()
-        assign_object_role(user, cohort, "cohort_admin")
+        assign_object_role(user, target, "cohort_admin")
 
-        deactivate_object_role(user, cohort, "cohort_admin", remover, reason="Left")
-        deactivate_object_role(user, cohort, "cohort_admin", remover, reason="Left")
+        deactivate_object_role(user, target, "cohort_admin", remover, reason="Left")
+        deactivate_object_role(user, target, "cohort_admin", remover, reason="Left")
 
         entry = AuditLogEntry.unscoped.get(action="role.deactivated")
         assert entry.actor == remover
@@ -1026,18 +1027,18 @@ class TestRoleAuditEntries:
     def test_removing_a_role_never_held_writes_nothing(
         self, mock_site_context: Site
     ) -> None:
-        deactivate_object_role(UserFactory(), CohortFactory(), "cohort_admin")
+        deactivate_object_role(UserFactory(), StubTargetFactory(), "cohort_admin")
 
         assert AuditLogEntry.unscoped.count() == 0
 
     def test_a_null_grantor_logs_a_null_actor(self, mock_site_context: Site) -> None:
-        cohort = CohortFactory()
+        target = StubTargetFactory()
         user = UserFactory()
         assign_site_role(UserFactory(), "site_admin")
         before = AuditLogEntry.unscoped.count()
 
-        assign_object_role(user, cohort, "cohort_admin")
-        deactivate_object_role(user, cohort, "cohort_admin")
+        assign_object_role(user, target, "cohort_admin")
+        deactivate_object_role(user, target, "cohort_admin")
         assign_site_role(user, "site_admin")
         deactivate_site_role(user, "site_admin")
 
@@ -1086,10 +1087,10 @@ class TestRoleAuditEntries:
         utility: str,
     ) -> None:
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
 
         change = (
-            (lambda: assign_object_role(user, cohort, "cohort_admin"))
+            (lambda: assign_object_role(user, target, "cohort_admin"))
             if utility == "assign_object"
             else (lambda: assign_site_role(user, "site_admin"))
         )
@@ -1110,14 +1111,14 @@ class TestRoleAuditEntries:
         utility: str,
     ) -> None:
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
         assign_site_role(UserFactory(), "site_admin")
         assign_site_role(user, "site_admin")
-        assign_object_role(user, cohort, "cohort_admin")
+        assign_object_role(user, target, "cohort_admin")
         before = AuditLogEntry.unscoped.count()
 
         change = (
-            (lambda: deactivate_object_role(user, cohort, "cohort_admin"))
+            (lambda: deactivate_object_role(user, target, "cohort_admin"))
             if utility == "remove_object"
             else (lambda: deactivate_site_role(user, "site_admin"))
         )

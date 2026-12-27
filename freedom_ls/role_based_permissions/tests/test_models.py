@@ -8,7 +8,7 @@ from django.contrib.sites.models import Site
 from django.db import IntegrityError
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.learner_management.factories import CohortFactory
+from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.role_based_permissions.factories import (
     ObjectRoleAssignmentFactory,
     SiteRoleAssignmentFactory,
@@ -90,25 +90,25 @@ class TestObjectRoleAssignment:
     def test_unique_constraint_user_ct_object_role(self) -> None:
         """Cannot assign the same role on the same object to the same user twice."""
         user = UserFactory()
-        cohort = CohortFactory()
+        organisation = OrganisationFactory()
         ObjectRoleAssignmentFactory(
-            user=user, target_object=cohort, role="cohort_admin"
+            user=user, target_object=organisation, role="cohort_admin"
         )
         with pytest.raises(IntegrityError):
             ObjectRoleAssignmentFactory(
-                user=user, target_object=cohort, role="cohort_admin"
+                user=user, target_object=organisation, role="cohort_admin"
             )
 
     @pytest.mark.django_db
     def test_same_role_different_objects(self) -> None:
         """Same user can have the same role on different objects."""
         user = UserFactory()
-        cohort1 = CohortFactory()
-        cohort2 = CohortFactory()
+        organisation1 = OrganisationFactory()
+        organisation2 = OrganisationFactory()
         ObjectRoleAssignmentFactory(
-            user=user, target_object=cohort1, role="cohort_admin"
+            user=user, target_object=organisation1, role="cohort_admin"
         )
         a2 = ObjectRoleAssignmentFactory(
-            user=user, target_object=cohort2, role="cohort_admin"
+            user=user, target_object=organisation2, role="cohort_admin"
         )
         assert a2.pk is not None

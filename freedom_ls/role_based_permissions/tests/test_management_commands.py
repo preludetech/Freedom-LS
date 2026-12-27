@@ -13,15 +13,18 @@ from django.contrib.sites.models import Site
 from django.core.management import call_command
 
 from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.learner_management.factories import (
-    CohortFactory,
-    delete_cohort_leaving_role_rows,
-)
 from freedom_ls.role_based_permissions.factories import ObjectRoleAssignmentFactory
 from freedom_ls.role_based_permissions.loader import clear_caches
 from freedom_ls.role_based_permissions.models import ObjectRoleAssignment
+from freedom_ls.role_based_permissions.tests.stub_models import (
+    ADD_STUB,
+    VIEW_STUB,
+    StubTargetFactory,
+)
 from freedom_ls.role_based_permissions.tests.stub_roles import stub_definitions
 from freedom_ls.role_based_permissions.types import RoleDefinitions
+
+pytestmark = pytest.mark.usefixtures("stub_permissions")
 
 
 @pytest.fixture(autouse=True)
@@ -34,7 +37,7 @@ def _clear_caches() -> Generator[None]:
 
 @pytest.fixture
 def role_definitions() -> RoleDefinitions:
-    return stub_definitions(cohort_viewer={"freedom_ls_learner_management.view_cohort"})
+    return stub_definitions(cohort_viewer={VIEW_STUB})
 
 
 @pytest.fixture(autouse=True)
@@ -59,22 +62,22 @@ class TestSyncRolePermissionsDetectsAndFixesDrift:
     def test_detects_and_fixes_drift(self) -> None:
         """Manually added guardian perm is removed by sync command."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
 
-        # Create an active role assignment for 'cohort_viewer' (has view_cohort)
+        # Create an active role assignment for 'cohort_viewer' (has view_stubtarget)
         ObjectRoleAssignmentFactory(
-            user=user, target_object=cohort, role="cohort_viewer", is_active=True
+            user=user, target_object=target, role="cohort_viewer", is_active=True
         )
 
         # Manually add a guardian perm that the role shouldn't have
-        assign_perm("freedom_ls_learner_management.add_cohort", user, cohort)
+        assign_perm(ADD_STUB, user, target)
 
         # Verify it exists
         assert UserObjectPermission.objects.filter(
             user=user,
-            permission__codename="add_cohort",
-            content_type=ContentType.objects.get_for_model(cohort),
-            object_pk=str(cohort.pk),
+            permission__codename="add_stubtarget",
+            content_type=ContentType.objects.get_for_model(target),
+            object_pk=str(target.pk),
         ).exists()
 
         out = _call_sync()
@@ -82,9 +85,9 @@ class TestSyncRolePermissionsDetectsAndFixesDrift:
         # The extra perm should be removed
         assert not UserObjectPermission.objects.filter(
             user=user,
-            permission__codename="add_cohort",
-            content_type=ContentType.objects.get_for_model(cohort),
-            object_pk=str(cohort.pk),
+            permission__codename="add_stubtarget",
+            content_type=ContentType.objects.get_for_model(target),
+            object_pk=str(target.pk),
         ).exists()
 
         # Should report drift
@@ -98,23 +101,23 @@ class TestSyncRolePermissionsDryRun:
     def test_dry_run_reports_drift_but_no_changes(self) -> None:
         """--dry-run reports drift without changing guardian state."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
 
         ObjectRoleAssignmentFactory(
-            user=user, target_object=cohort, role="cohort_viewer", is_active=True
+            user=user, target_object=target, role="cohort_viewer", is_active=True
         )
 
         # Manually add an extra guardian perm
-        assign_perm("freedom_ls_learner_management.add_cohort", user, cohort)
+        assign_perm(ADD_STUB, user, target)
 
         out = _call_sync("--dry-run")
 
         # The extra perm should still exist (dry run doesn't change anything)
         assert UserObjectPermission.objects.filter(
             user=user,
-            permission__codename="add_cohort",
-            content_type=ContentType.objects.get_for_model(cohort),
-            object_pk=str(cohort.pk),
+            permission__codename="add_stubtarget",
+            content_type=ContentType.objects.get_for_model(target),
+            object_pk=str(target.pk),
         ).exists()
 
         # Should still report drift
@@ -128,20 +131,20 @@ class TestSyncRolePermissionsOrphanedAssignment:
     def test_handles_orphaned_target_object(self) -> None:
         """Sync handles assignments where the target object has been deleted."""
         user = UserFactory()
-        cohort = CohortFactory()
-        ct = ContentType.objects.get_for_model(cohort)
+        target = StubTargetFactory()
+        ct = ContentType.objects.get_for_model(target)
 
         ObjectRoleAssignmentFactory(
-            user=user, target_object=cohort, role="cohort_viewer", is_active=True
+            user=user, target_object=target, role="cohort_viewer", is_active=True
         )
 
-        # Delete the cohort but leave the assignment
-        cohort_pk = str(cohort.pk)
-        delete_cohort_leaving_role_rows(cohort)
+        # Delete the target but leave the assignment
+        target_pk = str(target.pk)
+        target.delete()
 
         # Verify assignment still exists
         assert ObjectRoleAssignment.objects.filter(
-            user=user, content_type=ct, object_id=cohort_pk, is_active=True
+            user=user, content_type=ct, object_id=target_pk, is_active=True
         ).exists()
 
         # Sync should not crash
@@ -156,10 +159,10 @@ class TestSyncRolePermissionsReportOrphans:
     def test_report_orphans_detects_manual_guardian_perms(self) -> None:
         """--report-orphans detects guardian perms not traceable to any active role."""
         user = UserFactory()
-        cohort = CohortFactory()
+        target = StubTargetFactory()
 
         # Manually grant a guardian perm with no role assignment
-        assign_perm("freedom_ls_learner_management.add_cohort", user, cohort)
+        assign_perm(ADD_STUB, user, target)
 
         out = _call_sync("--report-orphans")
 
@@ -171,9 +174,9 @@ class TestSyncRolePermissionsReportOrphans:
         from django.contrib.auth.models import Group
 
         group = Group.objects.create(name="test-group")
-        cohort = CohortFactory()
+        target = StubTargetFactory()
 
-        assign_perm("freedom_ls_learner_management.add_cohort", group, cohort)
+        assign_perm(ADD_STUB, group, target)
 
         assert GroupObjectPermission.objects.count() == 1
 
