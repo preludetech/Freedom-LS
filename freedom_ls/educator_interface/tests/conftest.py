@@ -16,6 +16,9 @@ from freedom_ls.accounts.tests._resend_guard_fixtures import (
 from freedom_ls.base.tests.analytics_fixtures import stand_in_analytics
 from freedom_ls.content_engine.tests.fixtures import course_with_topic
 from freedom_ls.educator_interface.tests.helpers import RoleHolderClient
+from freedom_ls.educator_interface.tests.stand_in_roles import (
+    educator_role_definitions,
+)
 from freedom_ls.learner_management.role_assignment import assign_role
 from freedom_ls.learner_progress.tests.quiz_fixtures import (
     course_with_scored_quiz,
@@ -23,6 +26,7 @@ from freedom_ls.learner_progress.tests.quiz_fixtures import (
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.role_based_permissions.tests.role_fixtures import use_stand_in_roles
 from freedom_ls.site_aware_models.tests.site_context import (
     mock_site_context,
     site_aware_request,
@@ -36,6 +40,12 @@ if TYPE_CHECKING:
 
     from freedom_ls.accounts.models import User
     from freedom_ls.learner_management.models import Cohort
+    from freedom_ls.role_based_permissions.types import RoleDefinitions
+
+
+@pytest.fixture
+def role_definitions() -> RoleDefinitions:
+    return educator_role_definitions()
 
 
 @pytest.fixture

@@ -1,10 +1,11 @@
-"""The permission matrix: can() answers exactly what the permission table allows.
+"""The permission matrix pins which permission opens which page, on the stand-in
+roles of this app's tests.
 
 Most tests here are walks. A walk builds the world once, checks every cell it
 covers against that world, and reports every mismatch in one failure.
 
-MATRIX is a hand-written transcription of that table, reviewed against it and
-never parsed from it. MATRIX and CAPABILITY_SCOPE_KINDS cover every row,
+MATRIX is a hand-written transcription of those roles' permissions, never
+derived from them. MATRIX and CAPABILITY_SCOPE_KINDS cover every row,
 including download_cohort_report, which the cohort Report tab's generate
 action asks about.
 
@@ -61,6 +62,9 @@ from freedom_ls.educator_interface.tests.interface_walk import (
     WalkedBulkAction,
     WalkedQuickView,
     walk_interface,
+)
+from freedom_ls.educator_interface.tests.stand_in_roles import (
+    educator_role_definitions,
 )
 from freedom_ls.form_engine.factories import FormFactory
 from freedom_ls.form_engine.models import FormProgress, FormStrategy
@@ -1261,7 +1265,7 @@ ENTRY_ROLES = tuple(
         "freedom_ls_learner_management.view_organisation_staff",
         "freedom_ls_learner_management.view_cohort",
     }
-    & set(load_base_config()[role].permissions)
+    & set(educator_role_definitions().roles[role].permissions)
 )
 
 
