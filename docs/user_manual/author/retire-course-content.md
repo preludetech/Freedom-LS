@@ -14,7 +14,7 @@ source_files:
   - claude_plugins/fls-content/skills/content-types/resources/file-layout.md
   - demo_content/functionality_demo_course_parts/01. Getting Started/02. what-to-expect/content.md
   - demo_content/functionality_demo_shuffled_quiz/2. quiz/2. the sky.yaml
-captured: f74bbfe20
+captured: d4da4f9ac
 ---
 
 # How to retire course content

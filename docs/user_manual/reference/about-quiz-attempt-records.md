@@ -32,7 +32,7 @@ source_files:
   - freedom_ls/educator_interface/templates/educator_interface/partials/quiz_attempt_version.html
   - freedom_ls/learner_progress/extra_attempts.py
   - freedom_ls/educator_interface/panels/learner/learner_course.py
-captured: 8d6b44764
+captured: d4da4f9ac
 ---
 
 # About quiz attempt records
@@ -85,8 +85,9 @@ account, which erases their attempts and their extra attempts, and records who d
 | Record | What it holds | Where you see it |
 | --- | --- | --- |
 | The paper | The pages, the questions on each page and the order of each question's options, as this learner saw them. Made when the attempt starts, and never changed | The attempt, in the educator interface |
-| Question versions | The wording, options and correct answers of each question when the paper was made, with when each version was saved and the commit it came from | The attempt, in the educator interface, on each question of the paper |
+| Question versions | The wording, options and correct answers of each question when the paper was made, with when each version was saved and the commit it came from | The attempt, in the educator interface: each question shows the wording the learner answered |
 | Answers and score | Each answer, the score, and whether the attempt passed | The attempt, the learner's course page and the cohort report |
+| Pass mark | The quiz's pass mark when the attempt ended. An attempt completed before the learning system recorded this has none | The attempt, beside the pass mark set now, when the two differ |
 | Mark moderations | Each change a mark moderator made to one question's mark: the new mark, who made it, when and why. The system's own mark is kept unchanged beside it | The attempt, in each question's mark details, and the cohort report PDF's moderation record |
 | Start and finish | When the attempt started and when it was completed | The attempt, and the Django admin |
 | Why it ended | **Learner submitted**, **Time ran out**, **Course restarted**, **Disturbance: failed** or **Disturbance: marked**. With the time limit that applied, and for a disturbance, how and when the learner left | The attempt, and the cohort report |
@@ -108,14 +109,20 @@ Every change to a question makes a new version, a typo fix included. The paper r
 version the learner was given. An attempt already under way keeps its versions when the quiz
 is edited, so an edit reaches only attempts started after it.
 
-Each question on the attempt's paper names the version the learner answered, when it was saved
-and the commit it came from. It also says whether that version is **Current**, has been
-**Superseded** by a later one, or whether the question is **Retired**. An attempt made before
+Each question on the attempt's paper shows the wording the learner answered. A badge above a
+question says when it has changed: **Changed since this attempt** when it has been revised, or
+**Retired** when it has been withdrawn. An attempt made before
 the learning system kept papers takes the version from each answer, and shows the question as
-that version read. A question with no recorded version reads **Version not recorded**. See
+that version read. See
 [How to review a quiz attempt](../educator/review-a-quiz-attempt.md). Stored scores are never
 recalculated. A cohort report is the exception: it counts answers against the question as it
 reads now.
+
+### Pass mark
+
+An attempt passes or fails against the pass mark the quiz has now. Its **Summary** shows that pass
+mark. When the quiz had a different one as the attempt ended, the **Summary** shows both, so you can
+see why a result changed.
 
 ### Mark moderations
 

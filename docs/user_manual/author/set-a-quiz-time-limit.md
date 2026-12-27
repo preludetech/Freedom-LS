@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/reports/templates/reports/partials/learner_detail.html
-captured: 323a28e7a
+captured: d4da4f9ac
 ---
 
 # How to set a quiz time limit
@@ -33,7 +33,7 @@ This is a quiz setting. Surveys and other forms can't have a time limit.
 
 | Name | Type | Description | Required | Examples |
 | --- | --- | --- | --- | --- |
-| `time_limit_minutes` | Whole number | The time limit: how many minutes the learner has for one attempt, counted from when they select **Start Form**. Left out, the quiz has no time limit | No | `10`, `45` |
+| `time_limit_minutes` | Whole number | The time limit: how many minutes the learner has for one attempt, counted from when they select **Start quiz**. Left out, the quiz has no time limit | No | `10`, `45` |
 
 Say the time limit in the quiz's introduction too, so learners know it before they start.
 
@@ -43,7 +43,7 @@ Say the time limit in the quiz's introduction too, so learners know it before th
 | --- | --- | --- |
 | `time_limit_minutes` | Whole number | Minutes the learner has for one attempt |
 
-- The clock starts when the learner selects **Start Form**.
+- The clock starts when the learner selects **Start quiz**.
 - On a quiz longer than 5 minutes, warnings appear with 5 minutes and 1 minute left. A time limit
   of 5 minutes or less shows only the 1-minute warning.
 - At 0:00 the quiz submits itself. The answers saved so far, and those on the open page, are
@@ -76,7 +76,7 @@ The setting is refused on a form that is not a quiz.
 
 The quiz page shows the time limit, with a line that the clock keeps running if they leave.
 
-![Quiz start page listing Questions 4, Pages 2, Pass mark 50% and Time limit 10 minutes, with the Start Form button outlined.](../images/learner-take-a-timed-quiz-02.png)
+![Quiz start page listing Questions 4, Pages 2, Pass mark 50% and Time limit 10 minutes, with the Start quiz button outlined.](../images/learner-take-a-timed-quiz-02.png)
 
 *As Aisha Khan: the quiz page shows the time limit before the learner starts.*
 

@@ -11,7 +11,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/learning_time_shortfall.html
   - freedom_ls/learner_progress/learning_time.py
   - freedom_ls/learner_interface/presence.py
-captured: 817cabc62
+captured: d4da4f9ac
 ---
 
 # How to meet a minimum learning time
@@ -34,7 +34,7 @@ can sit on one page, on a part of the course, or on the whole course before a qu
 have spent it:
 
 - **Next** on the page stays pale and off, or **Finish Course** on the last page
-- a quiz's **Start Form** stays pale and off
+- a quiz's **Start quiz** stays pale and off
 
 The time you still need shows beside the button. On a page, it counts down as you work, such as
 **Time left 0:22**. The button opens when the countdown ends. A quiz shows the time left in whole
@@ -76,11 +76,11 @@ back until it is met.
 
    *As Mina Park: Next opens once the minimum is met.*
 
-4. On a quiz held back by a minimum, read the learning time left beside **Start Form**. Go back to
+4. On a quiz held back by a minimum, read the learning time left beside **Start quiz**. Go back to
    the course's pages to spend it, then return to the quiz. When a part's minimum holds the quiz
    back, only time on that part's pages counts towards it.
 
-   ![The Safe Lifting Check page. Under a minute of learning time left and a pale Start Form button are outlined.](../images/learner-meet-a-minimum-learning-time-04.png)
+   ![The Safe Lifting Check page. Under a minute of learning time left and a pale Start quiz button are outlined.](../images/learner-meet-a-minimum-learning-time-04.png)
 
    *As Mina Park: the quiz opens after a little more time in this part of the course.*
 

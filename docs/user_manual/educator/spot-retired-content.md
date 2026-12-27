@@ -41,7 +41,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 8d6b44764
+captured: d4da4f9ac
 ---
 
 # How to spot retired content
@@ -90,7 +90,7 @@ Where the badge appears:
 | The **Learners** page | A course in a learner's list of courses |
 | A learner's **Courses** tab | A registered course |
 | A cohort's **Courses** tab | A registered course |
-| A quiz attempt's **Paper** | A question, in its version line: **Version 1 · Retired**. The paper still shows the wording the learner answered |
+| A quiz attempt's **Paper** | A question, with the badge above it. The paper still shows the wording the learner answered |
 | The **Courses** page and a course's page | The course (the **Courses** page lists it once you choose **Retired** in its **Status** filter), and its retired parts, topics, quizzes, questions and options in the content preview |
 
 What retiring changes in the numbers:

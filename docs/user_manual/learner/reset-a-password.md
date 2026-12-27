@@ -16,7 +16,7 @@ source_files:
   - freedom_ls/accounts/templates/account/email/unknown_account_message.txt
   - freedom_ls/accounts/allauth_account_adapter.py
   - freedom_ls/learner_interface/templates/learner_interface/dashboard.html
-captured: 4a6d767e7
+captured: d4da4f9ac
 ---
 
 # How to reset a password

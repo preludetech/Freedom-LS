@@ -10,13 +10,13 @@ source_files:
   - freedom_ls/learner_interface/urls.py
   - freedom_ls/learner_interface/templates/learner_interface/course_detail.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_card.html
-captured: a5395568a
+captured: d4da4f9ac
 ---
 
 # How to read a course's details page
 
 Find out what a course covers, how long it takes and what it contains, before or while you take
-it. This example signs in as Kofi Mensah, who is registered on Standard Markdown - Demo Finance
+it. This example signs in as Kofi Mensah, who is registered on Forklift Operator Refresher
 but hasn't started it.
 
 ## Who this is for
@@ -29,17 +29,17 @@ is registered on the course can open its topics and quizzes (see
 
 1. On your **Dashboard**, find the course's card and select **Details**. Every course card has a
    **Details** link, on any section of the dashboard and on the all courses list. Selecting the
-   card itself opens the course instead.
+   card itself, or its **Start** or **Continue** button, opens the course instead.
 
-   ![The Dashboard with the In progress section. The Details link on the Standard Markdown - Demo Finance card is outlined.](../images/learner-read-a-course-details-page-01.png)
+   ![The Dashboard with the In progress section. The Details link on the Forklift Operator Refresher card is outlined.](../images/learner-read-a-course-details-page-01.png)
 
-   *As Kofi Mensah: this example opens the details of Standard Markdown - Demo Finance.*
+   *As Kofi Mensah: this example opens the details of Forklift Operator Refresher.*
 
 2. Read the details page. It shows:
 
    - The course's title and subtitle, with its number of lessons, its level, how long it takes and
      how you join it, such as **Free · open**.
-   - **About this course**: the course's description.
+   - **About this course**: the course's description, when it has one.
    - **What you'll learn**: what you will be able to do by the end.
    - **Course content**: every part and item in the course, in order.
    - A box with the button that starts or continues the course, and what the course includes.
@@ -51,16 +51,16 @@ is registered on the course can open its topics and quizzes (see
 
    **Back**, at the top left, returns you to the page you came from.
 
-   ![The details page of Standard Markdown - Demo Finance: 3 lessons, Beginner, about 1 hour 30 minutes, Free · open, About this course, What you'll learn, Course content, and the Start course button.](../images/learner-read-a-course-details-page-02.png)
+   ![The details page of Forklift Operator Refresher: 2 lessons, Intermediate, about 45 minutes, Free · open, What you'll learn, and the Start course button.](../images/learner-read-a-course-details-page-02.png)
 
    *As Kofi Mensah: a course he has not started offers Start course.*
 
    On a phone: the page is one column, and the box with the course's button sits straight under
-   the title, above **About this course**.
+   the course's facts, above the description and **What you'll learn**.
 
    ![The details page on a phone. The box with the Start course button and This course includes, below the course's facts, is outlined.](../images/learner-read-a-course-details-page-02-phone.png)
 
-   *As Kofi Mensah, on a phone: Start course comes before the description.*
+   *As Kofi Mensah, on a phone: Start course comes before What you'll learn.*
 
 ## Result
 

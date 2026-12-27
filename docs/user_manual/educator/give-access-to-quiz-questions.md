@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/base_roles/roles.py
   - docs/product/security-and-data-handling.md
-captured: ed8d2dc43
+captured: d4da4f9ac
 ---
 
 # How to give access to quiz questions
@@ -68,8 +68,8 @@ gives you **Question bank viewer** too.
 Quiz questions, options and correct answers decide whether an assessment is fair. Staff without
 **Question bank viewer** still see scores and results, but not the questions behind them:
 
-- In a course's content, each quiz row shows a greyed-out **Needs permission** button in place
-  of **Preview**. Selecting it does nothing. See
+- In a course's content, each quiz row reads **Quiz questions hidden** in place of **Preview**, and
+  a line under the table names the role to ask for. See
   [How to view course content](view-course-content.md).
 - On a cohort's **Report** tab, the quiz confusions read "Question detail is hidden: you do not
   have permission to view questions."

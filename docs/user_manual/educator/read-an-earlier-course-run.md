@@ -19,7 +19,7 @@ source_files:
   - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 8d6b44764
+captured: d4da4f9ac
 ---
 
 # How to read a learner's earlier course run
@@ -98,7 +98,7 @@ Learners can't see their earlier runs. Only staff read them.
 
 3. Under **Quiz results**, select the arrow beside a quiz's name to list its attempts.
 
-   ![The Quiz results table. Schedule Check, 2 attempts, best 67%, latest 17%, Failed, is outlined.](../images/educator-read-an-earlier-course-run-03.png)
+   ![The Quiz results table. Schedule Check has 2 attempts, best 67%, latest 17%, Failed. The arrow beside its name is outlined.](../images/educator-read-an-earlier-course-run-03.png)
 
    *As Amara Okafor: each quiz row shows its attempts, best and latest scores.*
 
@@ -110,7 +110,7 @@ Learners can't see their earlier runs. Only staff read them.
 
 4. Select the attempt you want to read.
 
-   ![Schedule Check expanded. Attempt 2, 17% (1/6), Failed, is outlined below attempt 1.](../images/educator-read-an-earlier-course-run-04.png)
+   ![Schedule Check expanded to show two attempts. Attempt 2, 17% (1/6), Failed, has its name outlined below attempt 1.](../images/educator-read-an-earlier-course-run-04.png)
 
    *As Amara Okafor: every attempt from the run is listed.*
 

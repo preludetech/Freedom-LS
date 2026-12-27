@@ -11,7 +11,7 @@ source_files:
   - freedom_ls/form_engine/models.py
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/content_engine/validate.py
-captured: 4a6d767e7
+captured: d4da4f9ac
 ---
 
 # How to shuffle a quiz
@@ -97,7 +97,7 @@ A group is also refused when:
 The quiz page looks the same as for any other quiz. Any introduction text you write shows above
 the list, before the learner starts.
 
-![Quiz start page for Stock Counting Check listing Questions 6, Pages 3 and Pass mark 50%, with the Start Form button outlined.](../images/learner-take-a-quiz-02.png)
+![Quiz start page for Stock Counting Check listing Questions 6, Pages 3 and Pass mark 50%, with the Start quiz button outlined.](../images/learner-take-a-quiz-02.png)
 
 *As Aisha Khan: this quiz has no introduction. Nothing on the page says the order changes.*
 

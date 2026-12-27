@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/course_form.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/learning_time_shortfall.html
   - demo_content/functionality_demo_minimum_learning_time/course.md
-captured: 817cabc62
+captured: d4da4f9ac
 ---
 
 # How to set a minimum learning time
@@ -119,10 +119,10 @@ learner works.
 
 *As Mina Park (learner): a topic with a 1-minute minimum.*
 
-On a quiz held back by a minimum, **Start Form** is pale and off, with the learning time left
+On a quiz held back by a minimum, **Start quiz** is pale and off, with the learning time left
 beside it.
 
-![The Safe Lifting Check page. Under a minute of learning time left and a pale Start Form button are outlined.](../images/learner-meet-a-minimum-learning-time-04.png)
+![The Safe Lifting Check page. Under a minute of learning time left and a pale Start quiz button are outlined.](../images/learner-meet-a-minimum-learning-time-04.png)
 
 *As Mina Park (learner): a quiz whose part has a minimum that is not yet met.*
 

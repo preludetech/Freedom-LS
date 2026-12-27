@@ -28,7 +28,7 @@ source_files:
   - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: ed8d2dc43
+captured: d4da4f9ac
 ---
 
 # How to comment on course content
@@ -59,7 +59,7 @@ Educator.
 The table shows the standard roles. [About educator roles](../reference/about-educator-roles.md)
 says what each role covers.
 
-A quiz shows a greyed-out **Needs permission** button until you hold **Question bank viewer** or
+A quiz's row reads **Quiz questions hidden** until you hold **Question bank viewer** or
 **Mark moderator**. A content maintainer sees **Preview** there too. Without one of these roles you
 can't read a quiz's comments or add your own. Ask an organisation admin to follow [How to give a staff role](give-a-staff-role.md).
 

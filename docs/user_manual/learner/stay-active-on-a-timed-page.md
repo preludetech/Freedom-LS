@@ -24,7 +24,7 @@ source_files:
   - freedom_ls/learner_interface/static/learner_interface/js/alpine-components.js
   - freedom_ls/accounts/templates/account/login.html
   - freedom_ls/base/templates/partials/messages.html
-captured: 297d14c5f
+captured: d4da4f9ac
 ---
 
 # How to stay active on a timed page
@@ -83,7 +83,7 @@ marked on the answers you saved. See [How to take a quiz](take-a-quiz.md).
    *As Aisha Khan, on a phone: the outline covers the lower part of the page.*
 
 3. Work through the page. On a quiz's start page, read **Stay active** before you select **Start
-   Form**: it says how often the quiz needs your activity.
+   quiz**: it says how often the quiz needs your activity.
 
    ![The Dock Safety Check start page, with the row Stay active, Every 2 minutes 30 seconds outlined.](../images/learner-stay-active-on-a-timed-page-03.png)
 

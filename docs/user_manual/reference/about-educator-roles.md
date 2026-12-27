@@ -26,7 +26,7 @@ source_files:
   - freedom_ls/educator_interface/scoping.py
   - freedom_ls/base/templates/403_role_without_staff_member.html
   - freedom_ls/educator_interface/panels/audit_log/scope.py
-captured: 8d6b44764
+captured: d4da4f9ac
 ---
 
 # About educator roles
@@ -102,7 +102,7 @@ course's other forms, such as a survey.
 | Question bank viewer | Detail |
 | --- | --- |
 | Where it shows questions | Course content previews, the quiz confusions on a cohort's **Report** tab, a learner's quiz attempts, and a learner's answers under **Form answers** on their course page. |
-| What others see there | A greyed-out **Needs permission** button on each quiz row, or the sentence "Question detail is hidden: you do not have permission to view questions." |
+| What others see there | **Quiz questions hidden** on each quiz row, or the sentence "Question detail is hidden: you do not have permission to view questions." |
 | What it covers | The whole organisation. It cannot be given on one cohort. |
 | Who can give it | See [How to give a staff role](../educator/give-a-staff-role.md). |
 | What is logged | Each grant and removal, as **Role assigned** and **Role deactivated**. Each view of question detail, as **Question detail viewed**, superusers included. |

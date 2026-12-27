@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/content_engine/validate.py
   - freedom_ls/educator_interface/panels/course/content_preview.py
   - freedom_ls/educator_interface/templates/educator_interface/modal/content_preview.html
-captured: 4a6d767e7
+captured: d4da4f9ac
 ---
 
 # How to draw quiz questions from a pool
@@ -103,7 +103,7 @@ A drawing page is also refused when:
 The question count on the quiz page counts only what one attempt is served. A learner never sees
 how many questions the pool holds.
 
-![Quiz start page listing Questions 7, Pages 2 and Pass mark 50%, with the Start Form button outlined.](../images/learner-take-a-quiz-with-a-question-pool-02.png)
+![Quiz start page listing Questions 7, Pages 2 and Pass mark 50%, with the Start quiz button outlined.](../images/learner-take-a-quiz-with-a-question-pool-02.png)
 
 *As Aisha Khan: the question count is the number in one attempt, not the size of the pool.*
 

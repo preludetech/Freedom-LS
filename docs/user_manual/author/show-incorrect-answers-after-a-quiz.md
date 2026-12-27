@@ -8,7 +8,7 @@ source_files:
   - freedom_ls/learner_interface/views.py
   - freedom_ls/learner_interface/templates/learner_interface/course_form_complete.html
   - freedom_ls/educator_interface/panels/course/content_preview.py
-captured: 4a6d767e7
+captured: d4da4f9ac
 ---
 
 # How to choose what learners see after a quiz

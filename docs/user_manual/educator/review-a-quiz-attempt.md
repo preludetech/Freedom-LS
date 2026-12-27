@@ -34,7 +34,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 8d6b44764
+captured: d4da4f9ac
 ---
 
 # How to review a quiz attempt
@@ -77,13 +77,14 @@ whose roles include it.
 | **Started**, **Completed** | When the learner started the attempt and when it ended. |
 | **Completion reason** | **Learner submitted** when the learner selected **Submit**. **Time ran out** when the quiz's time limit ended the attempt. **Disturbance: failed** or **Disturbance: marked** when the learner left a quiz set to end the attempt; see [How to review a disturbed quiz attempt](review-a-disturbed-quiz-attempt.md). |
 | **Time limit** | The time limit that applied to this attempt. It shows only when the attempt had one. |
-| **Pass mark (current setting)** | The quiz's pass mark as it is set now, which may differ from when the learner sat it. |
-| **Attempts (current standing)** | How many attempts the learner has used by now, not when they sat this attempt. A **No attempts left** badge shows when none are left. It shows only on a quiz with an attempt limit. |
+| **Pass mark** | The quiz's pass mark as it is set now. When it was different as the attempt ended, both show, such as "50%. It was 70% when this attempt was completed." **No pass mark** when the quiz has none. |
+| **Attempts used** | How many attempts the learner has used by now, not when they sat this attempt, such as "1 of 2" or "2 of 2, no attempts left". It shows only on a quiz with an attempt limit. |
 | **Next attempt opens** | When the learner can start their next attempt, while a retry wait after a failed attempt runs. |
 | **Paper** | Every page in the order this learner was served it, with their answers and a mark per question. |
 
-**Pass mark (current setting)** matters because the result follows it. If a course author raises
-the pass mark, an attempt that passed can show **Failed**, while its score stays the same.
+**Pass mark** matters because the result follows the pass mark set now. If a course author raises
+the pass mark, an attempt that passed can show **Failed**, while its score stays the same. Attempts
+completed before the learning system recorded this show only the pass mark set now.
 
 Each question in the **Paper** ends with one of these marks:
 
@@ -92,22 +93,22 @@ Each question in the **Paper** ends with one of these marks:
 - **Not marked**. The question has no correct answer, such as a written answer.
 - **Did not answer**. The learner left the question blank.
 
-Above each question, a version line says which version of the question the learner answered,
-when that version was saved and, when one is recorded, the commit it came from. Its label reads:
+A badge above a question means the question has changed since the learner answered it:
 
-| Label | What it means |
+| Badge | What it means |
 | --- | --- |
-| **Version 1 · Current** | The learner answered the question as it reads now. |
-| **Version 1 · Superseded (latest is 2)** | The question has been revised since. The paper still shows the wording the learner answered. |
-| **Version 1 · Retired** | The question has been withdrawn from the course, whichever version the learner answered. |
-| **Version not recorded** | Nothing records which version the learner was given, such as a question left blank on an attempt made before the learning system kept papers. |
+| **Changed since this attempt** | The question has been revised since. The paper still shows the wording the learner answered. |
+| **Retired** | The question has been withdrawn from the course. |
+
+A question with no badge has no change to report.
 
 The clipboard icon beside a mark opens the question's mark details.
 
 An option marked **Added after this attempt** was not on the learner's paper, but today's
-marking counts it. A note at the top of the **Paper** says when the quiz has changed since the
-score was recorded, when served questions have been deleted, or when the attempt predates the
-record of the served order.
+marking counts it.
+
+A note at the top of the **Paper** shows when there is something to know before you read the
+marks. See [Read the note above the paper](#read-the-note-above-the-paper).
 
 For everything an attempt keeps, see
 [About quiz attempt records](../reference/about-quiz-attempt-records.md).
@@ -140,11 +141,11 @@ For everything an attempt keeps, see
 
 4. Scroll to **Paper** and read each page in the order the learner was served it.
 
-   ![The Paper, outlined. Each question has the line Version 1 · Current. Question 2, What does VFR stand for?, shows the learner's correct answer.](../images/educator-review-a-quiz-attempt-04.png)
+   ![The Paper, outlined. Question 2, What does VFR stand for?, shows the learner's correct answer and the mark Marked correct.](../images/educator-review-a-quiz-attempt-04.png)
 
    *As Amara Okafor: each option the learner chose is labelled Learner's answer, and the correct one Correct answer.*
 
-   Each question shows its version line, its number and its wording as the learner read it. The
+   Each question shows its number and its wording as the learner read it. The
    clipboard icon beside a mark opens the question's mark details. Without the **Question bank viewer**
    role, the **Paper** reads "Question detail is hidden: you do not have permission to view questions."
    Ask an organisation admin to give you the role (see
@@ -154,18 +155,43 @@ To see how many attempts a learner has used at each quiz, or to give them more, 
 [How to give a learner extra quiz attempts](give-extra-quiz-attempts.md). To change a mark, see
 [How to moderate a quiz mark](moderate-a-quiz-mark.md).
 
-## Check which version of a question the learner answered
+## Check whether a question has changed
 
-When a course author edits a question, the attempt keeps the version the learner answered. The
-version line above each question in the **Paper** (step 4) tells you whether the question has
-changed since. See the labels under [What the attempt shows](#what-the-attempt-shows). When the
-line shows a commit, quote it when you ask a course author which edit a version came from.
+When a course author edits a question, the attempt keeps the version the learner answered.
+
+5. In the **Paper**, look for a badge above the question. **Changed since this attempt** means the
+   question reads differently now.
+
+   ![Question 2 on Lerato's Radio Procedures attempt. The badge Changed since this attempt, above the question, is outlined.](../images/educator-review-a-quiz-attempt-05.png)
+
+   *As Amara Okafor: question 1 has no badge, so only question 2 has changed.*
+
+   To read the question as it is now, open the quiz in the course's content. See
+   [How to view quiz questions](view-quiz-questions.md).
+
+## Read the note above the paper
+
+6. When a note shows at the top of the **Paper**, read it before the marks. Select **Details**, when
+   it shows, to read what else applies to this attempt.
+
+   ![The Paper of a Weather for Pilots attempt. The note The order this learner saw was not recorded, with Details open, is outlined.](../images/educator-review-a-quiz-attempt-06.png)
+
+   *As Amara Okafor: this attempt is older than the record of question order.*
+
+One note shows at a time, the most serious first. The others move under **Details**.
+
+| Note | What it means for you |
+| --- | --- |
+| "Failed because of a disturbance. These marks are not counted." | The score is 0, whatever the marks say. See [How to review a disturbed quiz attempt](review-a-disturbed-quiz-attempt.md). |
+| "This quiz changed after the attempt was marked. The score was not recalculated, but the marks below use the current answers." | The marks may not add up to the score. The score is the one that counts. |
+| "Parts of this attempt were later removed from the quiz and are not shown." | The paper is shorter than the one the learner sat. |
+| "The order this learner saw was not recorded. The paper follows the quiz's current order." | The learner may have seen the questions in another order. |
 
 ## Result
 
 You see the attempt's recorded score, its result against today's pass mark, why it ended, and,
-with the **Question bank viewer** role, the paper as the learner was served it, with the version
-of each question they answered. On a quiz with an attempt limit, the **Summary** also shows how
+with the **Question bank viewer** role, the paper as the learner was served it, with a badge on
+each question that has changed since. On a quiz with an attempt limit, the **Summary** also shows how
 many attempts the learner has used, and when the next one opens.
 
 Each time you open the paper, the **Audit log** records it, and the learner's **History** tab

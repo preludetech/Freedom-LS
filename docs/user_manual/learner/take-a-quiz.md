@@ -30,7 +30,7 @@ source_files:
   - freedom_ls/form_engine/templates/form_engine/question.html
   - freedom_ls/form_engine/served_paper.py
   - freedom_ls/form_engine/models.py
-captured: 4a6d767e7
+captured: d4da4f9ac
 ---
 
 # How to take a quiz
@@ -47,10 +47,10 @@ Learner
 1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
 2. On the quiz page, read how many questions and pages the quiz has, and the score you need to
-   pass, then select **Start Form**.
+   pass, then select **Start quiz**.
    Your organisation's logo and name appear above the **Course outline**, here **Your Brand**.
 
-   ![Quiz start page for Stock Counting Check listing Questions 6, Pages 3 and Pass mark 50%, with the Start Form button outlined.](../images/learner-take-a-quiz-02.png)
+   ![Quiz start page for Stock Counting Check listing Questions 6, Pages 3 and Pass mark 50%, with the Start quiz button outlined.](../images/learner-take-a-quiz-02.png)
 
    *As Aisha Khan: the quiz page lists the quiz's settings before she starts.*
 
@@ -95,12 +95,12 @@ Learner
 
 The quiz page lists a time limit, an attempt limit or an auto exit before you start.
 
-- **Time limit.** The clock starts when you select **Start Form** and doesn't pause, even if you
+- **Time limit.** The clock starts when you select **Start quiz** and doesn't pause, even if you
   leave. A countdown at the top shows the time left. Warnings open at the bottom of the page with 5
   minutes and 1 minute left, and stay until you close them. The second replaces the first. A quiz of 5 minutes or less has only
   the 1-minute warning. At 0:00 the quiz submits itself with your saved answers and the answers on the open
   page. Questions you didn't answer count as wrong.
-- **Declaration.** After **Start Form**, read the declaration, tick **I make this declaration.**,
+- **Declaration.** After **Start quiz**, read the declaration, tick **I make this declaration.**,
   type your full name, then select **Sign and start**. You sign before every attempt.
 - **Leaving ends the attempt.** **Auto exit** on the quiz page says how long you may be away. Your
   attempt ends if you stay away longer, sign out, or are taken off the quiz for no activity. A line

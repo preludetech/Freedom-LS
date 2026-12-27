@@ -30,7 +30,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/quiz_settings.html
   - freedom_ls/base/templates/cotton/outcome-header.html
   - freedom_ls/form_engine/templates/form_engine/question.html
-captured: 4a6d767e7
+captured: d4da4f9ac
 ---
 
 # How to retake a quiz
@@ -52,8 +52,8 @@ failed one. A quiz can have a limit, waits, both or neither.
 - **Attempts used.** When a quiz has a limit, the quiz page and the result page show how many
   attempts you have used, such as **1 of 3 used**. An attempt counts once it is submitted. On a
   quiz without a limit there is no count.
-- **Waiting after a failure.** The time left counts down beside the **Retry quiz** or **Try
-  Again** button, such as **Opens in 0:59**. The button stays pale and off until the wait ends. The wait can get longer after each failure.
+- **Waiting after a failure.** The time left counts down beside the **Retry quiz**
+  button, such as **Opens in 0:59**. The button stays pale and off until the wait ends. The wait can get longer after each failure.
 - **No attempts left.** When your last allowed attempt fails, the page shows a **No
   attempts left** badge and there is no button to try again.
 - **After a pass.** On a quiz with a limit or waits, you can't sit the quiz again once you pass.
@@ -70,10 +70,10 @@ it. Your educators can see each attempt you make.
 
 1. Open your course at its course page (see [How to open a course](open-a-course.md)).
 
-2. On the quiz page, read **Attempts**, then select **Start Form**. Your
+2. On the quiz page, read **Attempts**, then select **Start quiz**. Your
    organisation's logo and name appear above the **Course outline**, here **Your Brand**.
 
-   ![Quiz start page listing Pass mark 80% and Attempts 0 of 3 used, with the Start Form button outlined.](../images/learner-retake-a-quiz-02.png)
+   ![Quiz start page listing Pass mark 80% and Attempts 0 of 3 used, with the Start quiz button outlined.](../images/learner-retake-a-quiz-02.png)
 
    *As Aisha Khan: the quiz page shows her attempts before she starts.*
 
@@ -113,17 +113,17 @@ You don't need to keep the page open during a wait.
 
 7. Open the quiz again from your course card on the **Dashboard** page. The quiz page lists
    your previous attempts and how many you have used. During a wait, the time left counts down
-   beside a pale **Try Again** button.
+   beside a pale **Retry quiz** button.
 
-   ![Quiz page with two previous attempts at 0% and Attempts 2 of 3 used. Opens in 1:59 and a pale Try Again button are outlined.](../images/learner-retake-a-quiz-07.png)
+   ![Quiz page with two previous attempts at 0% and Attempts 2 of 3 used. Opens in 1:59 and a pale Retry quiz button are outlined.](../images/learner-retake-a-quiz-07.png)
 
    *As Aisha Khan: the quiz page shows the same wait as the result page.*
 
-8. When the wait ends, the countdown goes away. Select **Try Again**.
+8. When the wait ends, the countdown goes away. Select **Retry quiz**.
 
-   ![Quiz page with the active Try Again button outlined and no countdown beside it.](../images/learner-retake-a-quiz-08.png)
+   ![Quiz page with the active Retry quiz button outlined and no countdown beside it.](../images/learner-retake-a-quiz-08.png)
 
-   *As Aisha Khan: Try Again turns on when the wait ends.*
+   *As Aisha Khan: she can start her third attempt from here.*
 
 ## When you have no attempts left
 

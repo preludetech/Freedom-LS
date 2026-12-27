@@ -21,7 +21,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/educator_interface/templates/educator_interface/partials/attempt_status_lines.html
   - freedom_ls/reports/at_risk.py
-captured: 4a6d767e7
+captured: d4da4f9ac
 ---
 
 # How to limit quiz attempts
@@ -110,7 +110,7 @@ used**. Without an attempt limit there is no count.
 
 The learner's organisation shows by logo and name above the course outline, here **Your Brand**.
 
-![Quiz start page listing Pass mark 80% and Attempts 0 of 3 used, with the Start Form button outlined.](../images/learner-retake-a-quiz-02.png)
+![Quiz start page listing Pass mark 80% and Attempts 0 of 3 used, with the Start quiz button outlined.](../images/learner-retake-a-quiz-02.png)
 
 *As Aisha Khan: the quiz page shows the attempts used and the limit.*
 

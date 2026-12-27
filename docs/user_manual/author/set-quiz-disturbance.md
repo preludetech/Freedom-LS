@@ -15,7 +15,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/partials/disturbance_note.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/quiz_settings.html
   - freedom_ls/educator_interface/templates/educator_interface/panels/quiz_attempt_paper_region.html
-captured: 6398a203d
+captured: d4da4f9ac
 ---
 
 # How to end a quiz attempt when the learner leaves
@@ -127,7 +127,7 @@ ended.
 
 The attempt's **Summary** shows why it ended, what made the learner leave and when.
 
-![An attempt Summary with Completion reason Disturbance: failed, Triggered by Away from the quiz and Disturbed at 26 Dec 2026, 08:23.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+![An attempt Summary with Completion reason Disturbance: failed, Triggered by Away from the quiz and Disturbed at 27 Dec 2026, 06:53.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
 *As Amara Okafor: the Summary of an auto-failed attempt.*
 

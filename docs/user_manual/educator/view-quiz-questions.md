@@ -30,7 +30,7 @@ source_files:
   - freedom_ls/learner_management/queries.py
   - freedom_ls/base_roles/roles.py
   - docs/product/security-and-data-handling.md
-captured: ed8d2dc43
+captured: d4da4f9ac
 ---
 
 # How to view quiz questions
@@ -74,11 +74,11 @@ page around it, such as a course's **Content** tab, is not logged.
 
 1. Open the course's **Content** tab (see [How to view course content](view-course-content.md)).
 
-2. Under **Course content**, select the arrow beside a part to open it, if the quiz sits inside one. The quiz rows show **Preview**, not **Needs permission**. A speech bubble on a closed part counts the open comments inside it, and selecting it opens the part too.
+2. Under **Course content**, select the arrow beside a part to open it, if the quiz sits inside one. The quiz rows show **Preview**, not **Quiz questions hidden**. A speech bubble on a closed part counts the open comments inside it, and selecting it opens the part too.
 
    ![The Course content table. Tools and tone quiz has a Preview button. The arrow beside Giving feedback is outlined.](../images/educator-view-quiz-questions-02.png)
 
-   *As Hannah Weber, with Question bank viewer: quiz rows show Preview, not Needs permission.*
+   *As Hannah Weber, with Question bank viewer: quiz rows show Preview, not Quiz questions hidden.*
 
    On a phone: each item is a card. The arrow sits to the left of the part's number.
 

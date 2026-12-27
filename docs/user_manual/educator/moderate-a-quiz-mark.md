@@ -31,7 +31,7 @@ source_files:
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
   - freedom_ls/learner_management/role_assignment.py
-captured: 8d6b44764
+captured: d4da4f9ac
 ---
 
 # How to moderate a quiz mark
@@ -116,15 +116,15 @@ What stays the same, whichever button you choose:
 
 3. On the attempt's page, read the **Score**, **Percentage** and **Result** at the top.
 
-   ![The attempt page for Fiona Ferreira: Score 3/5, Percentage 60% and Result Failed are outlined, above a Summary with Pass mark (current setting) 80%.](../images/educator-moderate-a-quiz-mark-03.png)
+   ![The attempt page for Fiona Ferreira: Score 3/5, Percentage 60% and Result Failed are outlined, above a Summary with Pass mark 80%.](../images/educator-moderate-a-quiz-mark-03.png)
 
    *As Moses Banda, mark moderator: Fiona's attempt is one question short of the pass mark.*
 
 ## Award a mark
 
 4. Scroll to **Paper** and find the question to change. Select the clipboard icon after its mark.
-   The line above each question names the version the learner answered; see
-   [Check which version of a question the learner answered](review-a-quiz-attempt.md#check-which-version-of-a-question-the-learner-answered).
+   A badge above a question means it has changed since the attempt; see
+   [Check whether a question has changed](review-a-quiz-attempt.md#check-whether-a-question-has-changed).
 
    ![Question 4 of the paper, with Mayday as the learner's answer and Marked incorrect. The clipboard icon after the mark is outlined.](../images/educator-moderate-a-quiz-mark-04.png)
 
@@ -143,7 +143,7 @@ What stays the same, whichever button you choose:
 
    ![The Question 4 quick view on a phone, covering the lower part of the screen. The Award mark button is outlined.](../images/educator-moderate-a-quiz-mark-05-phone.png)
 
-   *As Moses Banda, on a phone: the question stays visible above the quick view.*
+   *As Moses Banda, on a phone: the paper stays visible above the quick view.*
 
 6. In the **Award the mark for question 4?** dialog, check the next quiz score and status. Type
    your reason in **Reason**, then select **Award mark**. This example gives the reason "The

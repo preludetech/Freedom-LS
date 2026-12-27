@@ -17,7 +17,7 @@ source_files:
   - freedom_ls/form_engine/paging.py
   - freedom_ls/form_engine/models.py
   - freedom_ls/learner_interface/templates/learner_interface/partials/course_minimal_toc.html
-captured: 4a6d767e7
+captured: d4da4f9ac
 ---
 
 # How to resume a form
@@ -49,9 +49,9 @@ Some quizzes run differently while you are away:
 
 1. Open the course page at the form (see [How to open a course](open-a-course.md)).
 
-2. On the form's page, select **Start Form**. The page says how many questions and pages the form has.
+2. On the form's page, select **Start**. On a quiz, the button reads **Start quiz**. The page says how many questions and pages the form has.
 
-   ![The Stock Counting Check page, listing Questions 6, Pages 3 and Pass mark 50%, with the Start Form button outlined.](../images/learner-resume-a-form-02.png)
+   ![The Stock Counting Check page, listing Questions 6, Pages 3 and Pass mark 50%, with the Start quiz button outlined.](../images/learner-resume-a-form-02.png)
 
    *As Rachel Ndlovu: the form's page before she starts.*
 
@@ -77,12 +77,12 @@ Some quizzes run differently while you are away:
 
 6. When you come back, open the course page again, which opens at the form (see [How to open a course](open-a-course.md)).
 
-7. On the form's page, select **Continue Form**. In the course outline, the form now reads
+7. On the form's page, select **Continue**. On a quiz, the button reads **Continue quiz**. In the course outline, the form now reads
    **In progress**.
 
-   ![The Stock Counting Check page with the Continue Form button outlined. In the course outline, the quiz reads In progress.](../images/learner-resume-a-form-07.png)
+   ![The Stock Counting Check page with the Continue quiz button outlined. In the course outline, the quiz reads In progress.](../images/learner-resume-a-form-07.png)
 
-   *As Rachel Ndlovu: Continue Form takes the place of Start Form.*
+   *As Rachel Ndlovu: this form is a quiz, so Continue quiz takes the place of Start quiz.*
 
 8. The form opens at the first page with questions still to answer. The count shows the answers
    you saved.

@@ -18,7 +18,7 @@ source_files:
   - freedom_ls/educator_interface/panels/learner/quiz_attempt.py
   - freedom_ls/reports/at_risk.py
   - freedom_ls/reports/templates/reports/partials/methodology.html
-captured: 4a6d767e7
+captured: d4da4f9ac
 ---
 
 # How to set a quiz pass mark
@@ -54,7 +54,8 @@ mark of `50`, a learner who gets 2 of 4 marks scores 50% and passes.
   [How to limit quiz attempts](limit-quiz-attempts.md).
 - **Changes later.** Each attempt is judged against the pass mark the quiz has now. If you
   change the pass mark, earlier attempts keep their scores, but may change from failed to
-  passed or back.
+  passed or back. An educator reading such an attempt sees both pass marks, the one set now and the
+  one in force when it ended.
 
 The pass mark leaves the questions, the marking and the scores alone.
 

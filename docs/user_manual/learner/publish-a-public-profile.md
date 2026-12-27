@@ -31,7 +31,7 @@ source_files:
   - freedom_ls/accounts/templates/accounts/account_page.html
   - freedom_ls/accounts/templates/accounts/partials/sidebar_nav.html
   - freedom_ls/base/templates/partials/header_bar_user_menu.html
-captured: ec3ce72a0
+captured: d4da4f9ac
 ---
 
 # How to publish a public profile

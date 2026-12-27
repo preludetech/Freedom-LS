@@ -24,7 +24,7 @@ source_files:
   - freedom_ls/comms/templates/comms/partials/participant_avatar.html
   - freedom_ls/base/templates/partials/header_bar.html
   - freedom_ls/base/templates/_base.html
-captured: 8d6b44764
+captured: d4da4f9ac
 ---
 
 # How to reply to a message

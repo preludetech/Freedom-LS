@@ -37,7 +37,7 @@ source_files:
   - freedom_ls/base/templates/partials/page_title.html
   - freedom_ls/base/templates/_base.html
   - freedom_ls/learner_interface/templates/learner_interface/_course_base.html
-captured: 4a6d767e7
+captured: d4da4f9ac
 ---
 
 # How to continue a course
@@ -57,7 +57,8 @@ Learner
 
 2. On the course page, read the topic, then select **Next**. **Next** marks the topic as finished
    and opens the item after it. Your organisation's logo and name appear above the
-   **Course outline**.
+   **Course outline**. When the course has deadlines, your next one shows there too, as **Next
+   deadline**.
 
    ![The topic Welcome in Warehouse Induction, with the Course outline on the left and the Next button outlined below the text.](../images/learner-continue-a-course-02.png)
 
@@ -121,10 +122,10 @@ Learner
 
 The items you finished are marked as completed in the **Course outline**, and the next item is
 open. Your course card on the **Dashboard** page shows **In progress**, the item you have reached,
-your percentage and your next deadline. Select the course card again at any time to return to the
+your percentage and your next deadline. Select the course card, or its **Continue** button, at any time to return to the
 item you have reached, even after rereading an earlier item.
 
-![The course card for Warehouse Induction, marked In progress at 29%, with Next up: Key Ideas and its deadline.](../images/learner-continue-a-course-07.png)
+![The course card for Warehouse Induction, marked In progress at 29%, with Next up: Key Ideas, its deadline and a Continue button.](../images/learner-continue-a-course-07.png)
 
 *As Chloe Martin: the card shows where she stopped.*
 

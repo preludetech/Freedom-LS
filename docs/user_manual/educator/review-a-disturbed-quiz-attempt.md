@@ -25,7 +25,7 @@ source_files:
   - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 8d6b44764
+captured: d4da4f9ac
 ---
 
 # How to review a disturbed quiz attempt
@@ -108,7 +108,7 @@ A disturbed attempt is listed like any other, with its score and result.
 3. On the attempt's page, read **Completion reason**, **Triggered by** and **Disturbed at** in
    the **Summary**.
 
-   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 26 Dec 2026, 08:23, and the attempt standing.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
+   ![The Summary, outlined: Completion reason Disturbance: failed, Triggered by Away from the quiz, Disturbed at 27 Dec 2026, 06:53, and Attempts used.](../images/educator-review-a-disturbed-quiz-attempt-03.png)
 
    *As Amara Okafor: David stayed away from the quiz past the timeout, and the attempt failed.*
 
@@ -119,9 +119,9 @@ A disturbed attempt is listed like any other, with its score and result.
    attempts. See
    [About quiz attempt records](../reference/about-quiz-attempt-records.md).
 
-4. Scroll to **Paper**. On a failed attempt, read the note at the top before the marks. The
-   line above each question names the version the learner answered; see
-   [Check which version of a question the learner answered](review-a-quiz-attempt.md#check-which-version-of-a-question-the-learner-answered).
+4. Scroll to **Paper**. On a failed attempt, read the note at the top before the marks. When
+   something else applies to the attempt, **Details** under the note says what; see
+   [Read the note above the paper](review-a-quiz-attempt.md#read-the-note-above-the-paper).
 
    ![The Paper section. The note Failed because of a disturbance. These marks are not counted. is outlined, above question 1 marked correct.](../images/educator-review-a-disturbed-quiz-attempt-04.png)
 
@@ -132,7 +132,7 @@ A disturbed attempt is listed like any other, with its score and result.
 6. In the quick view, select the **Open full page** icon. The attempt's **Summary** shows
    **Disturbance: marked**.
 
-   ![The Summary of Manual Handling Assessment, attempt 1, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 26 Dec 2026, 08:13.](../images/educator-review-a-disturbed-quiz-attempt-06.png)
+   ![The Manual Handling Assessment Summary, outlined: Completion reason Disturbance: marked, Triggered by Signed out, Disturbed at 27 Dec 2026, 06:41.](../images/educator-review-a-disturbed-quiz-attempt-06.png)
 
    *As Amara Okafor: David signed out, and the answers saved by then were marked.*
 

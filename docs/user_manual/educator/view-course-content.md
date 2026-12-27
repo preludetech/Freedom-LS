@@ -22,7 +22,7 @@ source_files:
   - freedom_ls/base_roles/roles.py
   - freedom_ls/learner_management/capabilities.py
   - freedom_ls/learner_management/queries.py
-captured: 8d6b44764
+captured: d4da4f9ac
 ends_on: Content
 ---
 
@@ -89,24 +89,23 @@ says what each role covers.
 
    *As Nadia Hassan: the tabs sit under the course name.*
 
-5. Under **Course content**, read the quiz rows. Each one shows a greyed-out **Needs permission** button where other rows show **Preview**. Select the arrow beside a part to see the rows inside it.
+5. Under **Course content**, read the quiz rows, marked **Quiz** in the **Type** column. Each one reads **Quiz questions hidden** where other rows show **Preview**. Select the arrow beside a part to see the rows inside it.
 
    A speech bubble with a number beside **Preview** counts the open comments educators have left on that item. Select it to open the preview and read them. To add your own or reply, see [How to comment on course content](comment-on-course-content.md).
 
    While a part is closed, its speech bubble counts the open comments on everything inside it. Here **Giving feedback** shows 1. Select the speech bubble to open the part, and the number moves to the row the comment is on. A form with an arrow, such as **Feedback survey**, works the same way: closed, its number adds the form's own comments to those on its pages.
 
-   The quiz rows show **Needs permission** until someone gives you the **Question bank viewer** role. A holder sees **Preview** there instead. To get the role, ask an organisation admin to follow [How to give a staff role](give-a-staff-role.md).
+   The line under the table says which role you need: "To see quiz questions, you need the Question bank viewer role." A holder sees **Preview** on the quiz rows instead. To get the role, ask an organisation admin to follow [How to give a staff role](give-a-staff-role.md).
 
-   ![The Course content table. A closed part shows a speech bubble with 1. The greyed-out Needs permission button on Tools and tone quiz is outlined.](../images/educator-view-course-content-05.png)
+   ![The Course content table. A closed part shows a speech bubble with 1. The words Quiz questions hidden on Tools and tone quiz are outlined.](../images/educator-view-course-content-05.png)
 
    *As Nadia Hassan: topics and surveys still preview, quizzes do not.*
 
-   On a phone: each item is a card, with its **Preview** or **Needs permission** button under its
-   type.
+   On a phone: each item is a card, with **Preview** or **Quiz questions hidden** under its type.
 
-   ![The Course content cards on a phone. The greyed-out Needs permission button on Tools and tone quiz is outlined.](../images/educator-view-course-content-05-phone.png)
+   ![The Course content cards on a phone. The words Quiz questions hidden on Tools and tone quiz are outlined.](../images/educator-view-course-content-05-phone.png)
 
-   *As Nadia Hassan, on a phone: the quiz card shows Needs permission.*
+   *As Nadia Hassan, on a phone: the line about the role sits under the last card.*
 
 ## Result
 
