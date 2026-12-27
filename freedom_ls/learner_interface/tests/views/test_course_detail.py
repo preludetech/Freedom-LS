@@ -413,10 +413,10 @@ def test_coming_soon_detail_interested_state_when_interest_exists(
 
 @pytest.mark.django_db
 @pytest.mark.parametrize("part_count", [0, 1], ids=["no_children", "an_empty_part"])
-def test_registered_learner_on_a_course_with_no_items_is_offered_no_button(
+def test_registered_learner_on_a_course_with_no_items_sees_no_button_or_outline(
     mock_site_context, logged_in_client, part_count
 ):
-    """A button would lead back to this page."""
+    """A button would lead back to this page, and the outline would have no items."""
     course = CourseFactory()
     ContentCollectionItemFactory.create_batch(
         part_count, collection_object=course, child_object=CoursePartFactory()
@@ -430,6 +430,7 @@ def test_registered_learner_on_a_course_with_no_items_is_offered_no_button(
     assert response.context["start_url"] is None
     assert page.cssselect('[data-testid="course-no-lessons"]')
     assert not page.cssselect(".signup-panel a, .signup-panel button")
+    assert not page.cssselect('[data-testid="course-content"]')
 
 
 @pytest.mark.django_db
