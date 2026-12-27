@@ -15,6 +15,7 @@ from django.urls import reverse
 
 from freedom_ls.content_engine.factories import ArticleFactory
 from freedom_ls.content_engine.models import Article, Course, CourseVisibility
+from freedom_ls.course_access.tests.stand_in_backends import STAND_IN_GATED_ACCESS_TYPE
 from freedom_ls.tests.retire import retire
 
 # Tests for basic SEO / discoverability.
@@ -165,12 +166,12 @@ def test_course_detail_json_ld_for_a_course_with_nothing_optional_set(
 
 @pytest.mark.django_db
 def test_course_detail_json_ld_gated_course_is_not_accessible_for_free(
-    mock_site_context, course_with_topic
+    stand_in_gated_backend, mock_site_context, course_with_topic
 ):
-    """An application-gated course has isAccessibleForFree: false in its JSON-LD."""
+    """A gated course has isAccessibleForFree: false in its JSON-LD."""
     course = course_with_topic(
         slug="gated-seo-course",
-        access_type="application_gated",
+        access_type=STAND_IN_GATED_ACCESS_TYPE,
     )
     body = _get("learner_interface:course_detail", kwargs={"course_slug": course.slug})
     assert _extract_json_ld(body, "course-jsonld")["isAccessibleForFree"] is False

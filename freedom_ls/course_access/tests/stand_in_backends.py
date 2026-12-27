@@ -25,6 +25,9 @@ STAND_IN_GATED_ACCESS_TYPE = "stand_in_gated"
 STAND_IN_GATED_CTA_URL = "/stand-in/gated-access/"
 STAND_IN_GATED_CTA_LABEL = "Stand-in access"
 STAND_IN_GATED_BADGE = AccessBadge(label="Stand-in gated")
+STAND_IN_GATED_ENROLMENT_SUMMARY = "Stand-in enrolment"
+STAND_IN_GATED_ACQUISITION_HEADING = "Stand-in heading"
+STAND_IN_GATED_ACQUISITION_SUBTEXT = "Stand-in subtext"
 STAND_IN_GATED_CONTRIBUTION = DashboardContribution(
     template_name="stand_in_course_access/dashboard_panel.html", context={}
 )
@@ -53,6 +56,9 @@ class StandInGatedBackend(FreeOnlyCourseAccessBackend):
             cta_url=STAND_IN_GATED_CTA_URL,
             can_self_register=False,
             can_access_content=False,
+            enrolment_summary=STAND_IN_GATED_ENROLMENT_SUMMARY,
+            acquisition_heading=STAND_IN_GATED_ACQUISITION_HEADING,
+            acquisition_subtext=STAND_IN_GATED_ACQUISITION_SUBTEXT,
             is_accessible_for_free=False,
         )
 

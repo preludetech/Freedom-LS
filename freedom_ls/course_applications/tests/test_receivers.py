@@ -153,7 +153,7 @@ def _application_messages(client: Client) -> list[str]:
     message, these are informational."""
     return [
         str(m)
-        for m in get_messages(client.get("/").wsgi_request)
+        for m in get_messages(client.get("/robots.txt").wsgi_request)
         if m.level == message_levels.INFO
     ]
 

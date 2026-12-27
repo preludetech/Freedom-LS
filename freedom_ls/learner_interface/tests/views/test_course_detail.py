@@ -44,6 +44,10 @@ from freedom_ls.content_engine.models import (
 )
 from freedom_ls.content_engine.prices import CoursePrice
 from freedom_ls.course_access.loader import get_course_access_backend
+from freedom_ls.course_access.tests.stand_in_backends import (
+    STAND_IN_GATED_ACCESS_TYPE,
+    STAND_IN_GATED_CTA_URL,
+)
 from freedom_ls.course_interest.factories import CourseInterestFactory
 from freedom_ls.deadlines.factories import CourseDeadlineConfigFactory
 from freedom_ls.form_engine.factories import FormFactory
@@ -75,7 +79,6 @@ from freedom_ls.revision.tests.helpers import (
     place_topic,
     question_testing_topic,
 )
-from freedom_ls.tests.app_guards import app_not_installed
 
 # The wrapper the express-interest partial renders around its call to action.
 EXPRESS_INTEREST_CTA = 'id="express-interest-cta-'
@@ -116,130 +119,6 @@ def test_course_detail_shows_an_anonymous_visitor_a_free_course(
     assert not page.cssselect('[data-testid="course-reference-outline"]')
     assert page.cssselect("nav[aria-label='Course outline']")
     assert page.cssselect("[hx-boost]") == []
-
-
-needs_course_applications = pytest.mark.skipif(
-    app_not_installed("freedom_ls.course_applications"),
-    reason="course_applications not installed",
-)
-
-_DETAILS = {"email": "ada@example.com", "first_name": "Ada", "last_name": "Lovelace"}
-
-
-def _gated_form_course() -> Course:
-    return cast(
-        Course,
-        CourseFactory(
-            access_config={"access_type": "application_gated"},
-            application_form=FormFactory(strategy=FormStrategy.UNSCORED),
-        ),
-    )
-
-
-def _details_post_url(course: Course) -> str:
-    return reverse(
-        "course_applications:applicant_details", kwargs={"course_slug": course.slug}
-    )
-
-
-@needs_course_applications
-@pytest.mark.django_db
-def test_course_detail_offers_an_anonymous_visitor_the_application_for_a_gated_course(
-    mock_site_context, course_with_topic
-):
-    """The access backend must not query applications for an anonymous user."""
-    course = course_with_topic(access_type="application_gated")
-
-    response = Client().get(_detail_url(course))
-
-    apply_url = reverse(
-        "course_applications:apply", kwargs={"course_slug": course.slug}
-    )
-    children = response.context["children"]
-    assert response.status_code == 200
-    assert apply_url in response.content.decode()
-    assert response.context["cta_label"]
-    assert children, "Expected at least one ToC item"
-    assert all(child["status"] == BLOCKED for child in children)
-
-
-@needs_course_applications
-@pytest.mark.django_db
-def test_anonymous_applicant_sees_view_my_application_on_the_course_page(
-    mock_site_context, settings
-):
-    settings.REQUIRE_TERMS_ACCEPTANCE = False
-    course = _gated_form_course()
-    client = Client()
-    posted = client.post(_details_post_url(course), _DETAILS)
-    application_pk = re.findall(r"[0-9a-f-]{36}", posted["Location"])[0]
-
-    response = client.get(_detail_url(course))
-
-    status_url = reverse("course_applications:status", kwargs={"pk": application_pk})
-    content = response.content.decode()
-    assert response.context["start_url"] == status_url
-    assert status_url in content
-
-
-@needs_course_applications
-@pytest.mark.django_db
-def test_closed_application_shows_apply_again_with_a_link_to_the_previous_one(
-    mock_site_context: Site,
-) -> None:
-    course = _gated_form_course()
-    user = UserFactory()
-    client = Client()
-    client.force_login(user)
-    apply_url = reverse(
-        "course_applications:apply", kwargs={"course_slug": course.slug}
-    )
-    applied = client.get(apply_url)
-    application_pk = re.findall(r"[0-9a-f-]{36}", applied["Location"])[0]
-    client.post(reverse("course_applications:withdraw", kwargs={"pk": application_pk}))
-
-    response = client.get(_detail_url(course))
-
-    content = response.content.decode()
-    status_url = reverse("course_applications:status", kwargs={"pk": application_pk})
-    assert response.context["start_url"] == apply_url
-    assert response.context["secondary_cta_url"] == status_url
-    assert response.context["secondary_cta_label"]
-    assert f'href="{status_url}"' in content
-
-
-@needs_course_applications
-@pytest.mark.django_db
-def test_gated_course_without_an_application_has_no_secondary_link(
-    mock_site_context: Site,
-) -> None:
-    course = _gated_form_course()
-    user = UserFactory()
-    client = Client()
-    client.force_login(user)
-
-    response = client.get(_detail_url(course))
-
-    assert response.context["start_url"] == reverse(
-        "course_applications:apply", kwargs={"course_slug": course.slug}
-    )
-    assert response.context["secondary_cta_url"] is None
-
-
-@needs_course_applications
-@pytest.mark.django_db
-def test_fresh_anonymous_visitor_is_still_offered_the_application_on_a_gated_course(
-    mock_site_context, settings
-):
-    settings.REQUIRE_TERMS_ACCEPTANCE = False
-    course = _gated_form_course()
-    Client().post(_details_post_url(course), _DETAILS)
-
-    response = Client().get(_detail_url(course))
-
-    assert response.context["start_url"] == reverse(
-        "course_applications:apply", kwargs={"course_slug": course.slug}
-    )
 
 
 def _detail_url(course: Course) -> str:
@@ -456,15 +335,14 @@ def test_coming_soon_registered_user_gets_generic_cta_not_express_interest(
     assert EXPRESS_INTEREST_CTA not in body
 
 
-@needs_course_applications
 @pytest.mark.django_db
 def test_course_detail_offers_an_unregistered_learner_the_action_for_each_access_type(
-    mock_site_context, course_with_topic, logged_in_client
+    stand_in_gated_backend, mock_site_context, course_with_topic, logged_in_client
 ):
     """The funnel copy comes from the access backend, so a gated course shows the
-    application's enrolment summary and sign-up text rather than the free ones."""
+    backend's enrolment summary and sign-up text rather than the free ones."""
     free = course_with_topic(access_type="free", slug="free")
-    gated = course_with_topic(access_type="application_gated", slug="gated")
+    gated = course_with_topic(access_type=STAND_IN_GATED_ACCESS_TYPE, slug="gated")
     client = logged_in_client(UserFactory())
 
     free_response = client.get(_detail_url(free))
@@ -484,10 +362,9 @@ def test_course_detail_offers_an_unregistered_learner_the_action_for_each_access
 
     context = gated_response.context
     body = gated_response.content.decode()
-    apply_url = reverse("course_applications:apply", kwargs={"course_slug": gated.slug})
     assert gated_response.status_code == 200
-    assert context["start_url"] == apply_url
-    assert apply_url in body
+    assert context["start_url"] == STAND_IN_GATED_CTA_URL
+    assert STAND_IN_GATED_CTA_URL in body
     assert all(child["status"] == BLOCKED for child in context["children"])
     for key in ("extra_stats", "acquisition_heading", "acquisition_subtext"):
         assert context[key]
@@ -507,7 +384,6 @@ def test_hidden_course_unregistered_user_gets_200_with_visibility_override(
     client = logged_in_client(UserFactory())
 
     with override_settings(OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE=True):
-        get_course_access_backend.cache_clear()
         response = client.get(_detail_url(course))
 
     assert response.status_code == 200
@@ -525,7 +401,6 @@ def test_coming_soon_detail_shows_generic_cta_with_visibility_override(
     client = logged_in_client(UserFactory())
 
     with override_settings(OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE=True):
-        get_course_access_backend.cache_clear()
         response = client.get(_detail_url(course))
     body = response.content.decode()
 
@@ -789,10 +664,10 @@ def test_course_detail_shows_price_once_for_registered_learner(
 
 
 @pytest.mark.django_db
-def test_course_detail_application_gated_priced_course_still_shows_apply_cta(
-    mock_site_context, course_with_topic
+def test_course_detail_gated_priced_course_still_shows_the_gated_cta(
+    stand_in_gated_backend, mock_site_context, course_with_topic
 ):
-    course = _priced(course_with_topic, access_type="application_gated")
+    course = _priced(course_with_topic, access_type=STAND_IN_GATED_ACCESS_TYPE)
     client = Client()
 
     url = reverse(
@@ -800,10 +675,7 @@ def test_course_detail_application_gated_priced_course_still_shows_apply_cta(
     )
     body = client.get(url).content.decode()
 
-    assert (
-        reverse("course_applications:apply", kwargs={"course_slug": course.slug})
-        in body
-    )
+    assert STAND_IN_GATED_CTA_URL in body
     assert PRICE_TESTID in body
 
 

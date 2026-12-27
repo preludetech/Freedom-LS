@@ -1625,7 +1625,6 @@ def test_card_shows_no_deadline_line_when_content_access_is_withheld(deadline_ca
     topic_completion(course, user, topics[0], complete_time=timezone.now())
 
     with override_settings(COURSE_ACCESS_BACKEND=f"{__name__}.ContentWithheldBackend"):
-        get_course_access_backend.cache_clear()
         response = client.get(reverse("learner_interface:dashboard"))
 
     card = _in_progress_card(response)

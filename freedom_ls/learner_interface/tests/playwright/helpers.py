@@ -1,13 +1,29 @@
-"""Steps a learner takes through a form, shared by the learner Playwright flows."""
+"""Steps and page setup shared by the learner Playwright flows."""
 
 from __future__ import annotations
 
 import re
+from datetime import date
 
-from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import FloatRect, Locator, Page, expect
 
+from freedom_ls.accounts.models import User
 from freedom_ls.conftest import reverse_url
+from freedom_ls.content_engine.factories import (
+    ContentCollectionItemFactory,
+    CourseFactory,
+    TopicFactory,
+)
 from freedom_ls.content_engine.models import Course
+from freedom_ls.learner_interface.tests.helpers import set_due_date
+from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
+from freedom_ls.organisations.factories import OrganisationFactory
+
+# Long enough that it cannot fit a 375px phone's outline, so the row has to
+# truncate rather than widen the page.
+LONG_TOPIC_TITLE = (
+    "Understanding Advanced Assessment Design and Rubric Calibration in Practice"
+)
 
 # Dispatches a cancelable beforeunload and reports whether the runner's guard
 # called preventDefault on it, i.e. whether the browser would show its native
@@ -93,3 +109,46 @@ def submit_form(page: Page) -> None:
     dialog = page.get_by_role("dialog", name="Ready to submit?")
     expect(dialog).to_be_visible()
     dialog.get_by_role("button", name="Submit", exact=True).click()
+
+
+def box_of(locator: Locator) -> FloatRect:
+    box = locator.bounding_box()
+    assert box is not None
+    return box
+
+
+def computed_style(locator: Locator, prop: str) -> str:
+    style: str = locator.evaluate(f"el => getComputedStyle(el).{prop}")
+    return style
+
+
+def course_detail_url(live_server: object, course: Course) -> str:
+    return str(
+        reverse_url(
+            live_server,
+            "learner_interface:course_detail",
+            kwargs={"course_slug": course.slug},
+        )
+    )
+
+
+def create_dashboard_courses(user: User) -> None:
+    """A registered course past its due date, and four free courses to page through."""
+    dated = CourseFactory(
+        title="Dated Course",
+        slug="dated-course",
+        access_config={"access_type": "free"},
+    )
+    dated.organisations.add(OrganisationFactory(name="Plain Academy"))
+    long_topic = TopicFactory(title=LONG_TOPIC_TITLE, slug="dated-topic")
+    ContentCollectionItemFactory(
+        collection_object=dated, child_object=long_topic, order=0
+    )
+    LearnerCourseRegistrationFactory(learner__user=user, course=dated, is_active=True)
+    set_due_date(dated, long_topic, due_date=date(2000, 1, 1))
+    for letter in "ABCD":
+        CourseFactory(
+            title=f"Free Course {letter}",
+            slug=f"free-course-{letter.lower()}",
+            access_config={"access_type": "free"},
+        )

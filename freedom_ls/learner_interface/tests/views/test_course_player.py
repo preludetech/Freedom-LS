@@ -38,7 +38,6 @@ from freedom_ls.course_access.backends import (
     CourseAccessDecision,
     FreeOnlyCourseAccessBackend,
 )
-from freedom_ls.course_access.loader import get_course_access_backend
 from freedom_ls.deadlines.factories import (
     CourseDeadlineConfigFactory,
     CoursePauseFactory,
@@ -2790,7 +2789,6 @@ def test_the_player_is_read_only_for_a_learner_with_no_registration(
     client.force_login(user)
 
     with override_settings(COURSE_ACCESS_BACKEND=BACKEND_PATH):
-        get_course_access_backend.cache_clear()
         response = client.get(_item_url(course, 1))
 
     assert response.status_code == 200
@@ -2808,7 +2806,6 @@ def test_marking_complete_without_a_registration_is_a_404(mock_site_context, cli
     client.force_login(user)
 
     with override_settings(COURSE_ACCESS_BACKEND=BACKEND_PATH):
-        get_course_access_backend.cache_clear()
         response = client.post(_item_url(course, 1), {"mark_complete": "1"})
 
     assert response.status_code == 404

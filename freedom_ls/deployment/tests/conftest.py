@@ -5,6 +5,7 @@ import os
 import pytest
 
 from freedom_ls.accounts.tests.playwright_fixtures import logged_in_page, logged_in_user
+from freedom_ls.content_engine.tests.fixtures import course_with_topic
 from freedom_ls.deployment.tests.helpers import PRODUCTION_ENV, set_env
 from freedom_ls.learner_management.tests.stand_in_roles import (
     stand_in_role_definitions,

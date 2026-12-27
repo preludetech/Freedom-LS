@@ -234,7 +234,7 @@ def test_a_page_outside_the_learner_interface_is_not_checked(
     _, _, client = _learner()
 
     with time_machine.travel(PAST_TOLERANCE, tick=False):
-        client.get(reverse("educator_interface:root"))
+        client.get(reverse("comms:notification_list"))
 
     assert not AutoExit.objects.exists()
 

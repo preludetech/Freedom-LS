@@ -8,12 +8,14 @@ from typing import cast
 
 import pytest
 
-from django.test import override_settings
 from django.urls import reverse
 
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import CourseAudience, CourseVisibility, Topic
-from freedom_ls.course_access.loader import get_course_access_backend
+from freedom_ls.course_access.tests.stand_in_backends import (
+    STAND_IN_GATED_ACCESS_TYPE,
+    STAND_IN_GATED_BADGE,
+)
 from freedom_ls.learner_interface.templatetags.course_card_tags import (
     course_access_badge,
     get_course_by_path,
@@ -21,10 +23,6 @@ from freedom_ls.learner_interface.templatetags.course_card_tags import (
 from freedom_ls.markdown_rendering.markdown_utils import render_markdown
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.tests.factories import SiteFactory
-
-APPLICATION_BACKEND = (
-    "freedom_ls.course_applications.backends.ApplicationCourseAccessBackend"
-)
 
 
 @pytest.fixture
@@ -94,10 +92,9 @@ class TestGetCourseByPath:
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("stand_in_gated_backend")
 class TestCourseAccessBadge:
-    @override_settings(COURSE_ACCESS_BACKEND=APPLICATION_BACKEND)
     def test_free_course_reads_free(self, mock_site_context) -> None:
-        get_course_access_backend.cache_clear()
         course = CourseFactory()
 
         badge = course_access_badge(course)
@@ -105,26 +102,17 @@ class TestCourseAccessBadge:
         assert badge is not None
         assert badge.label == "Free"
 
-    @override_settings(COURSE_ACCESS_BACKEND=APPLICATION_BACKEND)
-    def test_gated_course_reads_by_application(self, mock_site_context) -> None:
-        get_course_access_backend.cache_clear()
-        course = CourseFactory(access_config={"access_type": "application_gated"})
+    def test_gated_course_reads_the_backends_badge(self, mock_site_context) -> None:
+        course = CourseFactory(
+            access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE}
+        )
 
-        badge = course_access_badge(course)
-
-        assert badge is not None
-        assert badge.label == "By application"
+        assert course_access_badge(course) == STAND_IN_GATED_BADGE
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("stand_in_gated_backend")
 class TestCourseCardWidget:
-    @pytest.fixture(autouse=True)
-    def _application_backend(self):
-        with override_settings(COURSE_ACCESS_BACKEND=APPLICATION_BACKEND):
-            get_course_access_backend.cache_clear()
-            yield
-        get_course_access_backend.cache_clear()
-
     @pytest.mark.parametrize("variant", [None, "compact"])
     def test_variant_links_the_title_and_shows_the_badge(
         self, source_topic: Topic, variant: str | None

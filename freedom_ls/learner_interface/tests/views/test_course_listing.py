@@ -33,6 +33,7 @@ from freedom_ls.content_engine.factories import (
 )
 from freedom_ls.content_engine.models import Course, CourseAudience, CourseVisibility
 from freedom_ls.course_access.loader import get_course_access_backend
+from freedom_ls.course_access.tests.stand_in_backends import STAND_IN_GATED_ACCESS_TYPE
 from freedom_ls.course_interest.factories import CourseInterestFactory
 from freedom_ls.course_recommendations.factories import RecommendedCourseFactory
 from freedom_ls.deadlines.factories import (
@@ -55,7 +56,6 @@ from freedom_ls.learner_management.factories import (
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
-from freedom_ls.tests.app_guards import app_not_installed
 from freedom_ls.tests.factories import SiteFactory
 
 # Tests for the all_courses view at the context level.
@@ -428,15 +428,10 @@ def test_all_courses_lists_courses_to_an_anonymous_visitor_with_named_details_li
 
 
 @pytest.mark.django_db
-@override_settings(
-    COURSE_ACCESS_BACKEND="freedom_ls.course_applications.backends.ApplicationCourseAccessBackend"
-)
-def test_all_courses_free_course_row_shows_free_badge(mock_site_context):
+def test_all_courses_free_course_row_shows_free_badge(
+    stand_in_gated_backend, mock_site_context
+):
     """A free course row shows the backend's free access badge to anonymous users."""
-    # override_settings already activated by decorator; re-clear so the correct
-    # backend is resolved (the autouse fixture clears before the decorator runs).
-    get_course_access_backend.cache_clear()
-
     # Default access_config is free (no access_type set)
     course = CourseFactory(title="Free Course", slug="free-course")
     topic = TopicFactory(slug="t-free", content="content")
@@ -452,20 +447,15 @@ def test_all_courses_free_course_row_shows_free_badge(mock_site_context):
 
 
 @pytest.mark.django_db
-@override_settings(
-    COURSE_ACCESS_BACKEND="freedom_ls.course_applications.backends.ApplicationCourseAccessBackend"
-)
-def test_all_courses_gated_course_row_shows_by_application_badge(mock_site_context):
-    """An application-gated course row shows the backend's gated badge to
+def test_all_courses_gated_course_row_shows_gated_badge(
+    stand_in_gated_backend, mock_site_context
+):
+    """A gated course row shows the backend's gated badge to
     anonymous users."""
-    # override_settings already activated by decorator; re-clear so the correct
-    # backend is resolved (the autouse fixture clears before the decorator runs).
-    get_course_access_backend.cache_clear()
-
     gated_course = CourseFactory(
         title="Gated Course",
         slug="gated-course",
-        access_config={"access_type": "application_gated"},
+        access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE},
     )
     topic = TopicFactory(slug="t-gated", content="content")
     gated_course.items.create(child=topic, order=0)
@@ -1304,124 +1294,6 @@ def test_anonymous_dashboard_hides_signup_when_disallowed(mock_site_context):
     response = client.get(reverse("learner_interface:dashboard"))
     signup_url = reverse("account_signup")
     assert f'href="{signup_url}"' not in response.content.decode()
-
-
-needs_course_applications = pytest.mark.skipif(
-    app_not_installed("freedom_ls.course_applications"),
-    reason="course_applications not installed",
-)
-
-_APPLICANT_DETAILS = {
-    "email": "ada@example.com",
-    "first_name": "Ada",
-    "last_name": "Lovelace",
-}
-
-
-def _gated_form_course(title: str) -> Course:
-    from freedom_ls.form_engine.factories import FormFactory
-    from freedom_ls.form_engine.models import FormStrategy
-
-    return cast(
-        Course,
-        CourseFactory(
-            title=title,
-            access_config={"access_type": "application_gated"},
-            application_form=FormFactory(strategy=FormStrategy.UNSCORED),
-        ),
-    )
-
-
-def _post_applicant_details(client: Client, course: Course) -> HttpResponse:
-    return cast(
-        HttpResponse,
-        client.post(
-            reverse(
-                "course_applications:applicant_details",
-                kwargs={"course_slug": course.slug},
-            ),
-            _APPLICANT_DETAILS,
-        ),
-    )
-
-
-def _start_anonymous_application(client: Client, course: Course) -> str:
-    """Post the details step for the course and return the new application's pk."""
-    response = _post_applicant_details(client, course)
-    return str(re.findall(r"[0-9a-f-]{36}", response["Location"])[0])
-
-
-@needs_course_applications
-@pytest.mark.django_db
-def test_anonymous_dashboard_lists_the_drafts_the_session_holds(
-    mock_site_context, settings
-):
-    """Each draft row links to its status page and names no applicant."""
-    settings.REQUIRE_TERMS_ACCEPTANCE = False
-    client = Client()
-    first = _start_anonymous_application(client, _gated_form_course("Cartography"))
-    second = _start_anonymous_application(client, _gated_form_course("Metallurgy"))
-
-    body = client.get(reverse("learner_interface:dashboard")).content.decode()
-
-    assert 'id="applications-page"' in body
-    assert "Cartography" in body
-    assert "Metallurgy" in body
-    for pk in (first, second):
-        status_url = reverse("course_applications:status", kwargs={"pk": pk})
-        assert f'href="{status_url}"' in body
-    assert "Ada" not in body
-    assert "ada@example.com" not in body
-
-
-@needs_course_applications
-@pytest.mark.django_db
-def test_anonymous_dashboard_omits_a_submitted_application(mock_site_context, settings):
-    settings.REQUIRE_TERMS_ACCEPTANCE = False
-    course = CourseFactory(
-        title="Cartography", access_config={"access_type": "application_gated"}
-    )
-    client = Client()
-    _post_applicant_details(client, course)
-
-    body = client.get(reverse("learner_interface:dashboard")).content.decode()
-
-    assert 'id="applications-page"' not in body
-
-
-@needs_course_applications
-@pytest.mark.django_db
-def test_paging_the_applications_panel_returns_the_panel_alone(
-    mock_site_context, logged_in_client
-):
-    """A swap of the panel's own page never pays for, or carries, the rest of the dashboard."""
-    client = logged_in_client(UserFactory())
-    # Applying to a gated course without a form submits the application outright.
-    for title in ("Cartography", "Metallurgy", "Astronomy", "Botany"):
-        course = CourseFactory(
-            title=title, access_config={"access_type": "application_gated"}
-        )
-        client.post(
-            reverse("course_applications:apply", kwargs={"course_slug": course.slug})
-        )
-
-    response = client.get(
-        reverse("learner_interface:dashboard") + "?page_applications=2",
-        HTTP_HX_REQUEST="true",
-        HTTP_HX_TARGET="applications-page",
-    )
-    body = response.content.decode()
-
-    assert response.status_code == 200
-    assert 'id="applications-page"' in body
-    assert "<h1" not in body
-    assert 'id="section-page-available"' not in body
-    # Newest first, three per page: the oldest application alone fills page two.
-    assert "Cartography" in body
-    assert "Botany" not in body
-    assert 'id="applications-status"' in body
-    assert 'hx-swap-oob="true"' in body
-    assert "Your applications: showing 4 to 4 of 4" in body
 
 
 # Measured with three registered courses; the next-up walk still fetches each

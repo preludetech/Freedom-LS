@@ -10,6 +10,7 @@ import re
 
 import pytest
 from playwright.sync_api import Page, expect
+from pytest_django.fixtures import SettingsWrapper
 from pytest_django.live_server_helper import LiveServer
 
 from django.contrib.sites.models import Site
@@ -17,9 +18,6 @@ from django.contrib.sites.models import Site
 from freedom_ls.accounts.models import User
 from freedom_ls.base.page_links import page_link
 from freedom_ls.conftest import reverse_url
-from freedom_ls.course_applications.factories import CourseApplicationFactory
-from freedom_ls.course_applications.models import CourseApplication
-from freedom_ls.course_applications.tests.helpers import gated_course_with_form
 from freedom_ls.tests.app_guards import app_not_installed
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
@@ -28,8 +26,20 @@ from freedom_ls.tests.playwright_helpers import (
 
 if app_not_installed("freedom_ls.course_applications"):
     pytest.skip("course_applications not installed", allow_module_level=True)
+if app_not_installed("freedom_ls.learner_interface"):
+    pytest.skip("learner_interface not installed", allow_module_level=True)
+
+from freedom_ls.course_applications.factories import CourseApplicationFactory
+from freedom_ls.course_applications.models import CourseApplication
+from freedom_ls.course_applications.tests.helpers import gated_course_with_form
 
 _PAGE_ONE_URL = re.compile(r"/application/.+/page/1/")
+
+
+@pytest.fixture(autouse=True)
+def _terms_not_required(settings: SettingsWrapper) -> None:
+    """Consent would add checkboxes to the details step that the flow does not tick."""
+    settings.REQUIRE_TERMS_ACCEPTANCE = False
 
 
 def _apply_again_from_a_declined_row(

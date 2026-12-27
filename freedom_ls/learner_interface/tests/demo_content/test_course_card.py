@@ -11,14 +11,8 @@ import pytest
 from django.urls import reverse
 
 from freedom_ls.content_engine.models import Article, Course
-from freedom_ls.tests.app_guards import app_not_installed
 
-pytestmark = [
-    pytest.mark.fls_internal,
-    pytest.mark.skipif(
-        app_not_installed("freedom_ls.blog"), reason="blog not installed"
-    ),
-]
+pytestmark = pytest.mark.fls_internal
 
 
 @pytest.mark.django_db

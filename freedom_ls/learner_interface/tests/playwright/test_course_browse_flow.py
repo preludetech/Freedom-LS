@@ -29,13 +29,13 @@ from playwright.sync_api import (
 )
 from pytest_django.live_server_helper import LiveServer
 
-from django.apps import apps
 from django.contrib.sites.models import Site
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
+from freedom_ls.base.page_links import page_link
 from freedom_ls.conftest import reverse_url
 from freedom_ls.content_engine.factories import (
     ArticleFactory,
@@ -58,12 +58,17 @@ from freedom_ls.learner_interface.tests.helpers import (
     set_due_date,
     topic_completion,
 )
+from freedom_ls.learner_interface.tests.playwright.helpers import (
+    LONG_TOPIC_TITLE,
+    box_of,
+    computed_style,
+    course_detail_url,
+    create_dashboard_courses,
+)
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
-from freedom_ls.organisations.utils import get_default_organisation
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
-from freedom_ls.tests.app_guards import app_not_installed
 from freedom_ls.tests.playwright_fixtures import sign_in
 from freedom_ls.tests.playwright_helpers import (
     QA_VIEWPORTS,
@@ -71,18 +76,10 @@ from freedom_ls.tests.playwright_helpers import (
     contrast_ratio,
 )
 
-# The application path exists only when course_applications is installed.
-course_applications_installed = not app_not_installed("freedom_ls.course_applications")
-
 # transaction=True so the live server's own DB connection sees the fixture
 # data this test's connection committed.
 pytestmark = [pytest.mark.playwright, pytest.mark.django_db(transaction=True)]
 
-# Long enough that it cannot fit a 375px phone's outline, so the row has to
-# truncate rather than widen the page.
-LONG_TOPIC_TITLE = (
-    "Understanding Advanced Assessment Design and Rubric Calibration in Practice"
-)
 LONG_COURSE_TITLE = "Beta Course With A Rather Long Title To Force Wrapping"
 QUESTION = "Which status code for a failed write?"
 PICTURE_TITLE = "Lone tree at dawn"
@@ -123,17 +120,6 @@ COURSE_GRID = """
 """
 
 
-def _box(locator: Locator) -> FloatRect:
-    box = locator.bounding_box()
-    assert box is not None
-    return box
-
-
-def _computed(locator: Locator, prop: str) -> str:
-    style: str = locator.evaluate(f"el => getComputedStyle(el).{prop}")
-    return style
-
-
 def _card_of(link: Locator) -> Locator:
     return link.locator(
         "xpath=ancestor::*[self::article or contains(@class, 'surface')][1]"
@@ -142,13 +128,13 @@ def _card_of(link: Locator) -> Locator:
 
 def _click_card_corner(card: Locator) -> None:
     """Click the card near its bottom-right corner, away from its title link."""
-    box = _box(card)
+    box = box_of(card)
     card.click(position={"x": box["width"] - 6, "y": box["height"] - 6})
 
 
 def _assert_link_sits_inside_card(link: Locator) -> None:
-    link_box = _box(link)
-    card_box = _box(_card_of(link))
+    link_box = box_of(link)
+    card_box = box_of(_card_of(link))
     assert link_box["x"] >= card_box["x"]
     assert link_box["y"] >= card_box["y"]
     assert link_box["x"] + link_box["width"] <= card_box["x"] + card_box["width"]
@@ -161,16 +147,6 @@ def _item_url(live_server: object, course: Course, index: int) -> str:
             live_server,
             "learner_interface:view_course_item",
             kwargs={"course_slug": course.slug, "index": index},
-        )
-    )
-
-
-def _detail_url(live_server: object, course: Course) -> str:
-    return str(
-        reverse_url(
-            live_server,
-            "learner_interface:course_detail",
-            kwargs={"course_slug": course.slug},
         )
     )
 
@@ -386,12 +362,12 @@ def _assert_the_sign_up_price_and_tax_note_stay_in_the_panel(
         price_tax_note="incl. VAT",
     )
     page.set_viewport_size({"width": 1024, "height": 768})
-    page.goto(_detail_url(live_server, unregistered))
+    page.goto(course_detail_url(live_server, unregistered))
     panel = page.get_by_role("complementary")
     price = panel.get_by_test_id("course-price")
     expect(price).to_contain_text("incl. VAT")
-    panel_box = _box(panel)
-    price_box = _box(price)
+    panel_box = box_of(panel)
+    price_box = box_of(price)
     assert price_box["x"] + price_box["width"] <= panel_box["x"] + panel_box["width"]
 
 
@@ -428,7 +404,7 @@ def test_learner_browses_a_course(
     page.goto(grid_url)
     card = _card_of(page.get_by_role("link", name="Browse Course").last)
     _click_card_corner(card)
-    expect(page).to_have_url(_detail_url(live_server, course))
+    expect(page).to_have_url(course_detail_url(live_server, course))
 
     # The outline's part opens and closes, and stays open across pages.
     page.goto(grid_url)
@@ -465,7 +441,7 @@ def test_learner_browses_a_course(
     back = page.locator(".flashcard-back")
     # The faces pass pointer events through to the flip trigger beneath them, so
     # a raw mouse click, not Locator.click, which would read that as obscured.
-    page.mouse.click(_box(back)["x"] + 12, _box(back)["y"] + 12)
+    page.mouse.click(box_of(back)["x"] + 12, box_of(back)["y"] + 12)
     table = page.locator(".flashcard-back table")
     metrics = table.evaluate("el => ({scroll: el.scrollWidth, client: el.clientWidth})")
     assert metrics["scroll"] > metrics["client"]
@@ -474,7 +450,7 @@ def test_learner_browses_a_course(
     page.goto(flashcard_url)
     trigger = page.get_by_role("button", name="Flip card")
     expect(trigger).to_have_attribute("aria-pressed", "false")
-    prose = _box(page.get_by_text(QUESTION))
+    prose = box_of(page.get_by_text(QUESTION))
     page.mouse.click(prose["x"] + prose["width"] / 2, prose["y"] + prose["height"] / 2)
     expect(trigger).to_have_attribute("aria-pressed", "true")
 
@@ -504,7 +480,7 @@ def test_learner_browses_a_course(
     page.get_by_role("button", name="Expand").click()
     heading = page.get_by_role("heading", name=PICTURE_TITLE)
     expect(heading).to_be_visible()
-    assert _box(heading)["y"] >= 0
+    assert box_of(heading)["y"] >= 0
 
     # A speak button loads nothing until pressed, plays on one press and stops
     # on the next.
@@ -527,8 +503,10 @@ def test_learner_browses_a_course(
     card_a = button_a.locator("xpath=..")
     card_b = button_b.locator("xpath=..")
     page.mouse.move(0, 0)
-    assert _computed(card_b, "borderColor") != _computed(card_a, "borderColor")
-    assert _computed(button_b, "backgroundColor") != _computed(
+    assert computed_style(card_b, "borderColor") != computed_style(
+        card_a, "borderColor"
+    )
+    assert computed_style(button_b, "backgroundColor") != computed_style(
         button_a, "backgroundColor"
     )
     expect(button_b.locator("[data-icon='audio_playing']")).to_be_visible()
@@ -591,11 +569,11 @@ def test_learner_browses_a_course(
             _assert_link_sits_inside_card(link)
         assert_no_horizontal_overflow(page)
 
-        page.goto(_detail_url(live_server, course))
+        page.goto(course_detail_url(live_server, course))
         stat = page.get_by_test_id("price-stat")
         expect(stat).to_be_visible()
-        stat_box = _box(stat)
-        price_box = _box(stat.get_by_test_id("course-price"))
+        stat_box = box_of(stat)
+        price_box = box_of(stat.get_by_test_id("course-price"))
         assert price_box["x"] + price_box["width"] <= stat_box["x"] + stat_box["width"]
         assert_no_horizontal_overflow(page)
 
@@ -616,17 +594,17 @@ def test_learner_browses_a_course(
             assert row_title.evaluate("el => el.scrollWidth > el.clientWidth")
             date_element = row.locator("time")
             expect(date_element).to_have_text(re.compile(r"^(Jan 1, 2000|1 Jan 2000)$"))
-            date_box = _box(date_element)
-            sheet_box = _box(sheet)
+            date_box = box_of(date_element)
+            sheet_box = box_of(sheet)
             assert date_box["x"] >= sheet_box["x"]
             assert (
                 date_box["x"] + date_box["width"] <= sheet_box["x"] + sheet_box["width"]
             )
-            assert _box(row)["height"] < 2 * date_box["height"] + 16
+            assert box_of(row)["height"] < 2 * date_box["height"] + 16
 
         page.goto(_item_url(live_server, course, 6))
-        title_box = _box(page.locator("#page-title"))
-        deadline_box = _box(page.get_by_test_id("player-item-deadline"))
+        title_box = box_of(page.locator("#page-title"))
+        deadline_box = box_of(page.get_by_test_id("player-item-deadline"))
         # The close date sits above the title, left-aligned, at every width.
         assert deadline_box["y"] + deadline_box["height"] <= title_box["y"]
         assert abs(deadline_box["x"] - title_box["x"]) < 2
@@ -635,10 +613,10 @@ def test_learner_browses_a_course(
     # Below md the stat cells stack, each spanning the strip so dividers line up.
     for width in (375, 640):
         page.set_viewport_size({"width": width, "height": 900})
-        page.goto(_detail_url(live_server, course))
+        page.goto(course_detail_url(live_server, course))
         cells = page.get_by_test_id("price-stat").locator("xpath=../*")
         expect(cells.first).to_be_visible()
-        boxes = [_box(cells.nth(i)) for i in range(cells.count())]
+        boxes = [box_of(cells.nth(i)) for i in range(cells.count())]
         assert len(boxes) >= 2
         assert len({round(box["x"] + box["width"]) for box in boxes}) == 1
 
@@ -652,7 +630,7 @@ def test_learner_browses_a_course(
     # The clipping box, not the text inside it: an overflowing text node still
     # reports its full width while the box that hides it is zero wide.
     missed_title_box = outline.locator("span.truncate", has_text=LONG_TOPIC_TITLE)
-    assert _box(missed_title_box)["width"] > 0, (
+    assert box_of(missed_title_box)["width"] > 0, (
         "missed-deadline outline row title has no width at 1920px"
     )
 
@@ -725,7 +703,7 @@ def test_audio_widgets_flow(
     # Revealing moves nothing: the card keeps its box.
     page.set_viewport_size({"width": 1280, "height": 800})
     card = widget.locator("div.rounded-lg").first
-    card_before = _box(card)
+    card_before = box_of(card)
 
     # Revealing shows the answer, plays it from the start and moves focus to
     # the play button, since the reveal button is now out of reach.
@@ -736,7 +714,7 @@ def test_audio_widgets_flow(
     expect(play).to_have_attribute("aria-pressed", "true")
     expect(play).to_be_focused()
     assert [url for url in requested if "/content/audio/" in url]
-    assert _box(card) == card_before
+    assert box_of(card) == card_before
 
     # The play button inside the answer stops and replays it.
     play.click()
@@ -762,7 +740,7 @@ def test_audio_widgets_flow(
     expect(play).to_have_count(0)
     expect(reveal).to_have_attribute("aria-expanded", "false")
     expect(reveal).to_be_focused()
-    assert _box(card) == card_before
+    assert box_of(card) == card_before
 
     # Enter and Space both reveal and play from the start.
     page.keyboard.press("Enter")
@@ -803,7 +781,7 @@ def test_audio_widgets_flow(
     for viewport in (ViewportSize(width=320, height=568), *QA_VIEWPORTS):
         page.set_viewport_size(viewport)
         assert_no_horizontal_overflow(page)
-        box = _box(reveal)
+        box = box_of(reveal)
         assert box["width"] >= 44
         assert box["height"] >= 44
 
@@ -828,7 +806,7 @@ def test_audio_widgets_flow(
     expect(flip).to_have_attribute("aria-pressed", "false")
 
     # Prose on the face still flips it, and the answer's button is then reachable.
-    prose = _box(page.get_by_text(FLASHCARD_PROMPT))
+    prose = box_of(page.get_by_text(FLASHCARD_PROMPT))
     page.mouse.click(prose["x"] + prose["width"] / 2, prose["y"] + prose["height"] / 2)
     expect(flip).to_have_attribute("aria-pressed", "true")
     expect(back_play).to_have_count(1)
@@ -920,10 +898,10 @@ def _assert_reference_parts_are_spaced_more_than_topics(
         topics = page.locator("#interface-main").get_by_role(
             "navigation", name="Reference topics"
         )
-        first = _box(topics.get_by_role("link", name="Formulas Sheet 0", exact=True))
-        second = _box(topics.get_by_role("link", name="Formulas Sheet 1", exact=True))
-        last = _box(topics.get_by_role("link", name="Formulas Sheet 11", exact=True))
-        next_heading = _box(topics.get_by_role("button", name="Glossary"))
+        first = box_of(topics.get_by_role("link", name="Formulas Sheet 0", exact=True))
+        second = box_of(topics.get_by_role("link", name="Formulas Sheet 1", exact=True))
+        last = box_of(topics.get_by_role("link", name="Formulas Sheet 11", exact=True))
+        next_heading = box_of(topics.get_by_role("button", name="Glossary"))
         topic_gap = second["y"] - (first["y"] + first["height"])
         part_gap = next_heading["y"] - (last["y"] + last["height"])
         assert part_gap > topic_gap, ("part spacing", viewport, part_gap, topic_gap)
@@ -946,7 +924,7 @@ def _assert_a_part_anchor_lands_on_its_part(page: Page, listing_url: str) -> Non
         page.evaluate(
             "new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
         )
-        row = _box(page.locator("#part-2"))
+        row = box_of(page.locator("#part-2"))
         assert 0 <= row["y"] < viewport["height"], (step, row)
 
 
@@ -1026,12 +1004,11 @@ def test_learner_reads_course_reference(
     )
 
 
-@pytest.mark.skipif(
-    app_not_installed("freedom_ls.blog"), reason="the article card needs the blog"
-)
 def test_learner_browses_a_grid_of_article_and_course_cards(
+    stand_in_pages: None,
     live_server: LiveServer,
-    page: Page,
+    logged_in_page: Page,
+    logged_in_user: User,
     live_server_site: Site,
     mock_site_context: Site,
 ) -> None:
@@ -1047,19 +1024,26 @@ def test_learner_browses_a_grid_of_article_and_course_cards(
         description="A course description long enough to wrap on a phone screen.",
         access_config={"access_type": "free"},
     )
-    host = ArticleFactory(
-        title="Host Article",
-        slug="host-article",
-        file_path="articles/host.md",
+    host = CourseFactory(title="Host Course", slug="host-course")
+    topic = TopicFactory(
+        title="Host Topic",
+        slug="host-topic",
+        file_path="courses/host/topic.md",
         content=(
             "<c-grid>\n"
-            '<c-article-card path="../articles/card.md"></c-article-card>\n'
-            '<c-course-card path="../courses/alpha/course.md"></c-course-card>\n'
+            '<c-article-card path="../../articles/card.md"></c-article-card>\n'
+            '<c-course-card path="../alpha/course.md"></c-course-card>\n'
             "</c-grid>"
         ),
     )
-    host_url = str(
-        reverse_url(live_server, "blog:article_detail", kwargs={"slug": host.slug})
+    ContentCollectionItemFactory(collection_object=host, child_object=topic, order=0)
+    LearnerCourseRegistrationFactory(
+        learner__user=logged_in_user, course=host, is_active=True
+    )
+    page = logged_in_page
+    host_url = _item_url(live_server, host, 1)
+    article_url = (
+        f"{live_server.url}{page_link('article_detail', slug='card-target-article')}"
     )
 
     for viewport in QA_VIEWPORTS:
@@ -1076,13 +1060,7 @@ def test_learner_browses_a_grid_of_article_and_course_cards(
         _click_card_corner(
             _card_of(page.get_by_role("link", name="Card Target Article"))
         )
-        expect(page).to_have_url(
-            reverse_url(
-                live_server,
-                "blog:article_detail",
-                kwargs={"slug": "card-target-article"},
-            )
-        )
+        expect(page).to_have_url(article_url)
         page.goto(host_url)
         _click_card_corner(_card_of(page.get_by_role("link", name="Alpha Course")))
         expect(page).to_have_url(
@@ -1113,45 +1091,23 @@ def _assert_deadline_line_ends_the_card(page: Page) -> None:
     expect(line).to_be_visible()
     expect(line).to_contain_text("Missed deadline")
     expect(line).to_contain_text(LONG_TOPIC_TITLE)
-    card_box = _box(card)
-    line_box = _box(line)
-    date_box = _box(line.locator("time"))
+    card_box = box_of(card)
+    line_box = box_of(line)
+    date_box = box_of(line.locator("time"))
     for box in (line_box, date_box):
         assert box["x"] >= card_box["x"]
         assert box["x"] + box["width"] <= card_box["x"] + card_box["width"]
     assert line_box["y"] + line_box["height"] <= card_box["y"] + card_box["height"]
-    progress_box = _box(card.get_by_role("progressbar"))
+    progress_box = box_of(card.get_by_role("progressbar"))
     assert progress_box["y"] + progress_box["height"] <= line_box["y"]
-    details_box = _box(card.get_by_role("link", name=re.compile(r"^Details")))
+    details_box = box_of(card.get_by_role("link", name=re.compile(r"^Details")))
     assert details_box["y"] >= line_box["y"] or details_box["x"] >= (
         line_box["x"] + line_box["width"]
     )
-    mark_box = _box(
+    mark_box = box_of(
         card.get_by_test_id("organisation-byline").locator(":scope > *").first
     )
     assert not _boxes_overlap(line_box, mark_box)
-
-
-def _dashboard_courses(user: User) -> None:
-    """A registered course past its due date, and four free courses to page through."""
-    dated = CourseFactory(
-        title="Dated Course",
-        slug="dated-course",
-        access_config={"access_type": "free"},
-    )
-    dated.organisations.add(OrganisationFactory(name="Plain Academy"))
-    long_topic = TopicFactory(title=LONG_TOPIC_TITLE, slug="dated-topic")
-    ContentCollectionItemFactory(
-        collection_object=dated, child_object=long_topic, order=0
-    )
-    LearnerCourseRegistrationFactory(learner__user=user, course=dated, is_active=True)
-    set_due_date(dated, long_topic, due_date=date(2000, 1, 1))
-    for letter in "ABCD":
-        CourseFactory(
-            title=f"Free Course {letter}",
-            slug=f"free-course-{letter.lower()}",
-            access_config={"access_type": "free"},
-        )
 
 
 def _assert_available_courses_page_as_rows_below_lg(
@@ -1167,15 +1123,15 @@ def _assert_available_courses_page_as_rows_below_lg(
         page.goto(dashboard_url)
         expect(rows, step).to_be_visible()
         expect(section.get_by_test_id("section-card-grid"), step).to_be_hidden()
-        pager = _box(section.get_by_role("navigation"))
-        first_row = _box(rows.locator("li").first)
+        pager = box_of(section.get_by_role("navigation"))
+        first_row = box_of(rows.locator("li").first)
         assert pager["y"] + pager["height"] <= first_row["y"], (step, pager, first_row)
         # The rows line up with the heading, not indented by the list's margin.
-        assert first_row["x"] == _box(heading)["x"], (step, first_row)
+        assert first_row["x"] == box_of(heading)["x"], (step, first_row)
         browse_all = rows.get_by_role("link", name="Browse all courses")
         expect(browse_all, step).to_be_visible()
-        link_box = _box(browse_all)
-        section_box = _box(section.locator(".."))
+        link_box = box_of(browse_all)
+        section_box = box_of(section.locator(".."))
         link_centre = link_box["x"] + link_box["width"] / 2
         assert abs(link_centre - (section_box["x"] + section_box["width"] / 2)) <= 4, (
             step,
@@ -1252,12 +1208,12 @@ def _assert_a_learner_continues_a_course_from_the_dashboard(
         assert_no_horizontal_overflow(page)
 
         # Both labels fit inside the minimum width, so neither stretches its button.
-        min_width = float(_computed(button, "minWidth").removesuffix("px"))
-        widths = (_box(button)["width"], _box(start)["width"])
+        min_width = float(computed_style(button, "minWidth").removesuffix("px"))
+        widths = (box_of(button)["width"], box_of(start)["width"])
         assert widths == (min_width, min_width), (step, widths, min_width)
 
-        footer = _box(article.get_by_test_id("course-footer-line"))
-        controls = _box(article.get_by_test_id("course-controls"))
+        footer = box_of(article.get_by_test_id("course-footer-line"))
+        controls = box_of(article.get_by_test_id("course-controls"))
         assert abs(controls["y"] - footer["y"]) <= 1, (step, footer, controls)
         assert abs(controls["height"] - footer["height"]) <= 1, (step, footer, controls)
 
@@ -1265,48 +1221,12 @@ def _assert_a_learner_continues_a_course_from_the_dashboard(
         expect(page, step).to_have_url(next_item_url)
 
 
-def _assert_an_application_row_title_is_as_heavy_as_a_course_row_title(
-    page: Page, dashboard_url: str, user: User
-) -> None:
-    # Resolved through the app registry: learner_interface tests may not import
-    # course_applications directly.
-    application_model = apps.get_model(
-        "freedom_ls_course_applications", "CourseApplication"
-    )
-    applied = CourseFactory(
-        title="Applied Course",
-        slug="applied-course",
-        access_config={"access_type": "application_gated"},
-    )
-    application_model.objects.create(
-        user=user,
-        course=applied,
-        organisation=get_default_organisation(applied.site),
-        state=application_model.State.DRAFT,
-    )
-    page.set_viewport_size({"width": 375, "height": 900})
-    page.goto(dashboard_url)
-    application_title = (
-        page.locator("section")
-        .filter(has=page.get_by_role("heading", name="Your applications"))
-        .get_by_role("heading", name="Applied Course")
-    )
-    course_title = (
-        page.locator("#section-page-available")
-        .get_by_test_id("section-row-list")
-        .get_by_role("heading", name="Free Course A")
-    )
-    assert _computed(application_title, "fontWeight") == _computed(
-        course_title, "fontWeight"
-    ), "application row title weight"
-
-
 def _assert_back_returns_to_where_the_learner_came_from(
     page: Page, live_server: LiveServer, dashboard_url: str
 ) -> None:
     course = Course.objects.get(slug="free-course-a")
     courses_url = str(reverse_url(live_server, "learner_interface:courses"))
-    detail_url = _detail_url(live_server, course)
+    detail_url = course_detail_url(live_server, course)
     details = page.locator("article", has_text=course.title).get_by_role(
         "link", name="Details"
     )
@@ -1376,75 +1296,10 @@ def _assert_a_page_with_no_outline_takes_no_desktop_column(
             outline = page.locator("dialog.side-panel-dialog")
             assert outline.evaluate("el => !el.open"), step
             wrapper = page.locator("[data-storage-key='sidebar-course-toc']")
-            assert _box(page.locator("#interface-main"))["x"] == wrapper.evaluate(
+            assert box_of(page.locator("#interface-main"))["x"] == wrapper.evaluate(
                 "el => el.getBoundingClientRect().left"
                 " + parseFloat(getComputedStyle(el).paddingLeft)"
             ), step
-
-
-def _assert_the_previous_application_link_stays_on_one_line(
-    page: Page, live_server: LiveServer, user: User
-) -> None:
-    """The "View your previous application" label used to wrap at 375px."""
-    # Resolved through the app registry: learner_interface tests may not import
-    # course_applications directly.
-    application_model = apps.get_model(
-        "freedom_ls_course_applications", "CourseApplication"
-    )
-    course = CourseFactory(
-        title="Closed Application Course",
-        slug="closed-application-course",
-        access_config={"access_type": "application_gated"},
-    )
-    application_model.objects.create(
-        user=user,
-        course=course,
-        organisation=get_default_organisation(course.site),
-        state=application_model.State.WITHDRAWN,
-        withdrawn_at=timezone.now(),
-    )
-
-    for viewport in QA_VIEWPORTS:
-        step = f"previous application link at {viewport['width']}px"
-        page.set_viewport_size(viewport)
-        page.goto(_detail_url(live_server, course))
-        link = page.get_by_role("link", name="View your previous application")
-        expect(link, step).to_be_visible()
-        line_height = link.evaluate("el => parseFloat(getComputedStyle(el).lineHeight)")
-        padding = link.evaluate(
-            "el => parseFloat(getComputedStyle(el).paddingTop)"
-            " + parseFloat(getComputedStyle(el).paddingBottom)"
-        )
-        height = _box(link)["height"]
-        assert height <= line_height + padding + 1, (step, "label wraps", height)
-        assert_no_horizontal_overflow(page)
-
-
-def _assert_back_leaves_the_course_after_a_cancelled_application(
-    page: Page, live_server: LiveServer, dashboard_url: str
-) -> None:
-    """Back used to bounce to the application the learner had just cancelled."""
-    # The title sorts first, so the card is on the Available section's first page.
-    course = CourseFactory(
-        title="Application Back Course",
-        slug="application-back-course",
-        access_config={"access_type": "application_gated"},
-    )
-    detail_url = _detail_url(live_server, course)
-
-    page.set_viewport_size({"width": 1280, "height": 800})
-    page.goto(dashboard_url)
-    page.locator("article", has_text=course.title).get_by_role(
-        "link", name="Details"
-    ).click()
-    expect(page, "application: course page").to_have_url(detail_url)
-    page.get_by_role("link", name="Apply now").click()
-    page.get_by_role("link", name="Cancel").click()
-    expect(page, "application: cancelled").to_have_url(detail_url)
-
-    page.get_by_role("link", name="Back").click()
-
-    expect(page, "application: Back after cancelling").to_have_url(dashboard_url)
 
 
 def test_learner_browses_courses_from_the_dashboard(
@@ -1459,11 +1314,9 @@ def test_learner_browses_courses_from_the_dashboard(
     - A started course opens at its next item from its button, on desktop and phone.
     - Back on a course page returns to where the learner came from.
     - A results page with no outline takes no desktop column.
-    - Where course_applications is installed, application rows and links read
-      well, and cancelling an application leaves Back working.
     """
     page = logged_in_page
-    _dashboard_courses(logged_in_user)
+    create_dashboard_courses(logged_in_user)
     dashboard_url = str(reverse_url(live_server, "learner_interface:dashboard"))
 
     # Runs before any other course is added: more courses change the paging.
@@ -1472,23 +1325,12 @@ def test_learner_browses_courses_from_the_dashboard(
     _assert_a_learner_continues_a_course_from_the_dashboard(
         page, live_server, dashboard_url, logged_in_user
     )
-    if course_applications_installed:
-        _assert_an_application_row_title_is_as_heavy_as_a_course_row_title(
-            page, dashboard_url, logged_in_user
-        )
     _assert_back_returns_to_where_the_learner_came_from(
         page, live_server, dashboard_url
     )
     _assert_a_page_with_no_outline_takes_no_desktop_column(
         page, live_server, logged_in_user
     )
-    if course_applications_installed:
-        _assert_the_previous_application_link_stays_on_one_line(
-            page, live_server, logged_in_user
-        )
-        _assert_back_leaves_the_course_after_a_cancelled_application(
-            page, live_server, dashboard_url
-        )
 
 
 def _long_page_course(user: User) -> Course:
@@ -1521,10 +1363,10 @@ def _desktop_outline_row(page: Page, title: str) -> Locator:
 
 
 def _assert_number_and_icon_sit_beside_the_title(row: Locator, step: str) -> FloatRect:
-    title = _box(row.locator("span.truncate").filter(has_text="Knowledge Check"))
+    title = box_of(row.locator("span.truncate").filter(has_text="Knowledge Check"))
     title_middle = title["y"] + title["height"] / 2
     for part in (row.locator(".toc-counter"), row.locator("svg").first):
-        box = _box(part)
+        box = box_of(part)
         assert abs(box["y"] + box["height"] / 2 - title_middle) <= 3, (step, title, box)
     return title
 
@@ -1539,7 +1381,7 @@ def _assert_the_chip_and_date_leave_the_title_readable(page: Page) -> None:
         row.get_by_test_id("outline-row-date"), "chip and date: date"
     ).to_be_visible()
     title = row.locator("span.truncate").filter(has_text="Knowledge Check")
-    assert _box(title)["width"] >= 100, ("chip and date: title width", _box(title))
+    assert box_of(title)["width"] >= 100, ("chip and date: title width", box_of(title))
 
 
 def _assert_a_reload_keeps_the_outline_viewport_high(page: Page) -> None:
@@ -1551,7 +1393,7 @@ def _assert_a_reload_keeps_the_outline_viewport_high(page: Page) -> None:
 
     outline = page.locator("dialog.side-panel-dialog").first
     expect(outline, "reload of a scrolled page: outline").to_be_visible()
-    box = _box(outline)
+    box = box_of(outline)
     assert box["height"] <= 1080, ("reload of a scrolled page: outline height", box)
     assert box["y"] >= 0, ("reload of a scrolled page: outline top", box)
 
@@ -1563,7 +1405,7 @@ def _assert_a_tall_chip_keeps_the_number_and_icon_beside_the_title(page: Page) -
 
     title = _assert_number_and_icon_sit_beside_the_title(row, "tall chip")
 
-    chip = _box(row.get_by_test_id("outline-row-in-progress"))
+    chip = box_of(row.get_by_test_id("outline-row-in-progress"))
     assert chip["y"] < title["y"] + title["height"], ("tall chip", title, chip)
 
 
@@ -1576,7 +1418,7 @@ def _assert_a_wrapped_chip_keeps_the_number_and_icon_beside_the_title(
 
     title = _assert_number_and_icon_sit_beside_the_title(row, "wrapped chip")
 
-    chip = _box(row.get_by_test_id("outline-row-in-progress"))
+    chip = box_of(row.get_by_test_id("outline-row-in-progress"))
     assert chip["y"] >= title["y"] + title["height"], ("wrapped chip", title, chip)
 
 
@@ -1718,13 +1560,13 @@ def _assert_the_outline_sheet_and_drawer_stay_within_the_viewport(
     expect(sheet, "outline sheet: open").to_be_visible()
     # The sheet slides up on open; measuring mid-flight reads a transient offset.
     expect(sheet, "outline sheet: settled").to_have_css("transform", "none")
-    sheet_box = _box(sheet)
+    sheet_box = box_of(sheet)
     assert sheet_box["y"] >= 0, ("outline sheet: top", sheet_box)
     assert sheet_box["height"] <= viewport_height * 0.85 + 1, (
         "outline sheet: height",
         sheet_box,
     )
-    chip_box = _box(page.locator("#course-organisation-chip"))
+    chip_box = box_of(page.locator("#course-organisation-chip"))
     assert chip_box["y"] >= 0, ("outline sheet: organisation chip", chip_box)
     assert chip_box["y"] + chip_box["height"] <= viewport_height, (
         "outline sheet: organisation chip",
@@ -1745,7 +1587,7 @@ def _assert_the_outline_sheet_and_drawer_stay_within_the_viewport(
     page.get_by_role("button", name="Open course outline").click()
     expect(dialog, "outline drawer: open").to_be_visible()
     expect(dialog, "outline drawer: settled").to_have_css("transform", "none")
-    drawer_box = _box(dialog)
+    drawer_box = box_of(dialog)
     assert drawer_box["width"] <= 384, ("outline drawer: width", drawer_box)
     # It is the cap doing the work, not a narrow viewport.
     assert drawer_box["width"] < 900 * 0.8, ("outline drawer: width", drawer_box)

@@ -148,7 +148,7 @@ def test_form_course_details_step_sends_one_email_and_redirects_to_page_one(
 @pytest.mark.django_db
 def test_draft_and_submitted_emails_say_different_things(mock_site_context, client):
     application = CourseApplicationFactory(anonymous_draft=True)
-    request = client.get("/").wsgi_request
+    request = client.get("/robots.txt").wsgi_request
 
     with request_context(request):
         for is_submitted in (False, True):

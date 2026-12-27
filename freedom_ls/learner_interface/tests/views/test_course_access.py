@@ -7,9 +7,8 @@ Covers:
 4. Content-access gate (view_course_item, get_course_index, course_home)
 5. Dashboard contributions (plugin dashboard seam)
 
-These tests import course_applications factories/models to *build state* but
-learner_interface production code must NOT import course_applications — that rule
-is enforced by the architecture, not these tests.
+A gated course here uses the stand-in backend's gated access type: these tests
+cover what the views do with a backend's answer.
 """
 
 from __future__ import annotations
@@ -33,6 +32,10 @@ from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import CourseAudience, CourseVisibility
 from freedom_ls.course_access.loader import get_course_access_backend
+from freedom_ls.course_access.tests.stand_in_backends import (
+    STAND_IN_GATED_ACCESS_TYPE,
+    STAND_IN_GATED_CTA_URL,
+)
 from freedom_ls.course_recommendations.factories import RecommendedCourseFactory
 from freedom_ls.course_recommendations.models import RecommendedCourse
 from freedom_ls.deadlines.factories import (
@@ -51,13 +54,6 @@ from freedom_ls.form_engine.factories import (
     FormQuestionFactory,
 )
 from freedom_ls.form_engine.models import FormStrategy
-from freedom_ls.referral_tracking.models import Conversion, ConversionKind
-from freedom_ls.tests.app_guards import app_not_installed
-
-if app_not_installed("freedom_ls.course_applications"):
-    pytest.skip("course_applications not installed", allow_module_level=True)
-
-from freedom_ls.course_applications.factories import CourseApplicationFactory
 from freedom_ls.learner_interface.tests.helpers import (
     form_attempt,
     learner_with_two_grants,
@@ -77,13 +73,14 @@ from freedom_ls.learner_progress.models import CourseFormAttempt
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
+from freedom_ls.referral_tracking.models import Conversion, ConversionKind
 
 
 @pytest.mark.django_db
-def test_posting_to_initiate_access_on_a_gated_course_only_redirects_to_apply(
-    mock_site_context, logged_in_client, course_with_topic
+def test_posting_to_initiate_access_on_a_gated_course_only_redirects_to_the_backends_cta(
+    stand_in_gated_backend, mock_site_context, logged_in_client, course_with_topic
 ):
-    course = course_with_topic(access_type="application_gated")
+    course = course_with_topic(access_type=STAND_IN_GATED_ACCESS_TYPE)
     user = UserFactory()
     client = logged_in_client(user)
 
@@ -92,11 +89,8 @@ def test_posting_to_initiate_access_on_a_gated_course_only_redirects_to_apply(
     )
     response = client.post(url)
 
-    apply_url = reverse(
-        "course_applications:apply", kwargs={"course_slug": course.slug}
-    )
     assert response.status_code == 302
-    assert response["Location"] == apply_url
+    assert response["Location"] == STAND_IN_GATED_CTA_URL
     assert not LearnerCourseRegistration.objects.filter(
         learner__user=user, course=course
     ).exists()
@@ -123,10 +117,10 @@ def test_initiate_access_gets_404_for_an_organisation_course_outside_the_audienc
 
 @pytest.mark.django_db
 def test_initiate_access_gated_course_get_also_redirects(
-    mock_site_context, logged_in_client, course_with_topic
+    stand_in_gated_backend, mock_site_context, logged_in_client, course_with_topic
 ):
     """GET initiate_course_access for a gated course also redirects (no self-register)."""
-    course = course_with_topic(access_type="application_gated")
+    course = course_with_topic(access_type=STAND_IN_GATED_ACCESS_TYPE)
     user = UserFactory()
     client = logged_in_client(user)
 
@@ -135,11 +129,8 @@ def test_initiate_access_gated_course_get_also_redirects(
     )
     response = client.get(url)
 
-    apply_url = reverse(
-        "course_applications:apply", kwargs={"course_slug": course.slug}
-    )
     assert response.status_code == 302
-    assert response["Location"] == apply_url
+    assert response["Location"] == STAND_IN_GATED_CTA_URL
 
 
 @pytest.mark.django_db
@@ -451,11 +442,11 @@ def test_a_learner_registered_through_a_share_opens_the_course_content(
 
 
 @pytest.mark.django_db
-def test_a_learner_registered_through_a_share_on_a_gated_course_needs_no_application(
-    mock_site_context, logged_in_client, course_with_topic
+def test_a_learner_registered_through_a_share_on_a_gated_course_passes_the_gate(
+    stand_in_gated_backend, mock_site_context, logged_in_client, course_with_topic
 ):
     course = course_with_topic(
-        access_type="application_gated", audience=CourseAudience.PUBLIC
+        access_type=STAND_IN_GATED_ACCESS_TYPE, audience=CourseAudience.PUBLIC
     )
     course.organisations.add(OrganisationFactory())
     learner = LearnerFactory()
@@ -474,10 +465,10 @@ def test_a_learner_registered_through_a_share_on_a_gated_course_needs_no_applica
 
 @pytest.mark.django_db
 def test_an_unregistered_learner_of_the_shared_with_organisation_still_meets_the_gate(
-    mock_site_context, logged_in_client, course_with_topic
+    stand_in_gated_backend, mock_site_context, logged_in_client, course_with_topic
 ):
     course = course_with_topic(
-        access_type="application_gated", audience=CourseAudience.PUBLIC
+        access_type=STAND_IN_GATED_ACCESS_TYPE, audience=CourseAudience.PUBLIC
     )
     course.organisations.add(OrganisationFactory())
     learner = LearnerFactory()
@@ -498,9 +489,7 @@ def test_an_unregistered_learner_of_the_shared_with_organisation_still_meets_the
     )
 
     assert content.status_code == 302
-    assert initiate["Location"] == reverse(
-        "course_applications:apply", kwargs={"course_slug": course.slug}
-    )
+    assert initiate["Location"] == STAND_IN_GATED_CTA_URL
 
 
 @pytest.mark.django_db
@@ -649,10 +638,10 @@ def test_course_home_removed_learner_redirects_to_course_detail(
 
 @pytest.mark.django_db
 def test_view_course_item_gated_unregistered_redirects_to_course_detail(
-    mock_site_context, logged_in_client, course_with_topic
+    stand_in_gated_backend, mock_site_context, logged_in_client, course_with_topic
 ):
     """view_course_item for a gated course with an unregistered learner redirects to course_detail."""
-    course = course_with_topic(access_type="application_gated")
+    course = course_with_topic(access_type=STAND_IN_GATED_ACCESS_TYPE)
     user = UserFactory()
     client = logged_in_client(user)
 
@@ -669,34 +658,13 @@ def test_view_course_item_gated_unregistered_redirects_to_course_detail(
 
 
 @pytest.mark.django_db
-def test_dashboard_with_active_application_shows_status_link(
-    mock_site_context, logged_in_client, course_with_topic
-):
-    """Dashboard shows the status link for an in-flight application (via ApplicationCourseAccessBackend)."""
-    course = course_with_topic(access_type="application_gated")
-    user = UserFactory()
-    application = CourseApplicationFactory(user=user, course=course)
-    client = logged_in_client(user)
-
-    response = client.get(reverse("learner_interface:dashboard"))
-
-    assert response.status_code == 200
-    body = response.content.decode()
-    status_url = reverse("course_applications:status", kwargs={"pk": application.pk})
-    assert status_url in body
-
-
-@pytest.mark.django_db
 def test_dashboard_without_applications_shows_no_extra_panel(
     mock_site_context, logged_in_client
 ):
     """Dashboard with no active applications shows no application panel.
 
     Uses FreeOnlyCourseAccessBackend (which returns [] for get_dashboard_contributions)
-    to isolate this test from any active applications that might exist on the site.
-    The autouse _clear_course_access_backend_cache fixture clears before/after each
-    test; we also clear inside the override_settings context to ensure the override
-    takes effect within this test body.
+    so no configured backend can add a panel.
     """
     user = UserFactory()
     client = logged_in_client(user)
@@ -704,7 +672,6 @@ def test_dashboard_without_applications_shows_no_extra_panel(
     with override_settings(
         COURSE_ACCESS_BACKEND="freedom_ls.course_access.backends.FreeOnlyCourseAccessBackend"
     ):
-        get_course_access_backend.cache_clear()
         response = client.get(reverse("learner_interface:dashboard"))
 
     assert response.status_code == 200
@@ -880,7 +847,6 @@ def test_initiate_access_coming_soon_self_registers_with_visibility_override(
         "learner_interface:initiate_course_access", kwargs={"course_slug": course.slug}
     )
     with override_settings(OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE=True):
-        get_course_access_backend.cache_clear()
         response = client.post(url)
 
     assert response.status_code == 302
