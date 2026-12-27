@@ -137,10 +137,15 @@ buttons between the figures and the quiz results.
 Stats: Score "8/10", Percentage "80%", Result "Passed" / "Failed" / "No pass mark".
 
 - Card "Summary", a three-column definition grid: Started, Completed, Completion reason,
-  Time limit (when set), Pass mark (current setting).
-- Card "Paper": "Page 1 of 3: {page title}", then questions in a 672px column, 24px apart. Each
-  question is a bold "3. {question text}", a muted monospace id line, then one bordered row per
-  option (radio or checkbox, option text; right-aligned "Learner's answer" in blue on the chosen
+  Time limit (when set), Pass mark, Attempts used (an attempt-limited quiz on the learner's
+  current run). Pass mark reads "70%" or "No pass mark", and adds "It was 60% when this attempt
+  was completed." when the recorded one differs. Attempts used reads "1 of 2", or "2 of 2, no
+  attempts left".
+- Card "Paper": at most one callout at the top (warning or info, with any further messages under
+  a closed "Details" disclosure), then "Page 1 of 3: {page title}" and questions in a 672px
+  column, 24px apart. Each question is a bold "3. {question text}", with a "Retired" (muted) or
+  "Changed since this attempt" (warning) badge above it when either holds, then one bordered row
+  per option (radio or checkbox, option text; right-aligned "Learner's answer" in blue on the chosen
   row and "Correct answer" in green on the correct one; the chosen row has a blue border and pale
   blue tint). Under the options, the verdict line, 14px: green ✓ "Marked correct", red ✗
   "Marked incorrect", or muted "Not marked".
