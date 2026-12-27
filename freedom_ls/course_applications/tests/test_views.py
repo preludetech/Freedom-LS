@@ -129,6 +129,21 @@ class TestApplyViewGet:
         assert course.title in response.content.decode()
         assert not CourseApplication.objects.filter(course=course).exists()
 
+    @pytest.mark.usefixtures("stand_in_pages")
+    def test_going_back_to_the_course_is_a_link_above_the_heading_not_a_form_action(
+        self, client: Client, mock_site_context: Site
+    ) -> None:
+        """A secondary button among the form's actions used to be the way back."""
+        course = CourseFactory(access_config={"access_type": "application_gated"})
+        client.force_login(UserFactory())
+
+        page = _html(client.get(_apply_url(course)))
+
+        course_url = page_link("course_detail", course_slug=course.slug)
+        back_links = page.xpath('//h1/preceding::a[@data-testid="application-back"]')
+        assert [link.get("href") for link in back_links] == [course_url]
+        assert not page.xpath(f'//main//form//a[@href="{course_url}"]')
+
     def test_get_unauthenticated_redirects_to_applicant_details(
         self, client, mock_site_context
     ):

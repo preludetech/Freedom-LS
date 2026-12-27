@@ -120,7 +120,7 @@ def _assert_back_leaves_the_course_after_a_cancelled_application(
     ).click()
     expect(page, "application: course page").to_have_url(detail_url)
     page.get_by_role("link", name="Apply now").click()
-    page.get_by_role("link", name="Cancel").click()
+    page.get_by_role("link", name="Back").click()
     expect(page, "application: cancelled").to_have_url(detail_url)
 
     page.get_by_role("link", name="Back").click()

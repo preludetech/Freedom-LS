@@ -4,7 +4,20 @@
 {% block head_title %}Apply — {{ course.title }}{% endblock %}
 
 {% block content %}
-    <c-page width="narrow">
+    {% comment %}The back link sits just under the site header, so c-page's default
+    top padding is trimmed, as on the course details page.{% endcomment %}
+    <c-page width="narrow" class="{% if not previous_page_url %}pt-2 lg:pt-2{% endif %}">
+        {% comment %}The details step's applicant goes back with "Previous", a step of that
+        wizard, so only the signed-in page has a back link.{% endcomment %}
+        {% if not previous_page_url %}
+            {% page_link 'course_detail' course_slug=course.slug as page_url %}
+            {% if page_url %}
+                <c-back-link href="{{ page_url }}"
+                             data-testid="application-back"
+                             x-data="historyBackLink"
+                             x-on:click="goBack">Back</c-back-link>
+            {% endif %}
+        {% endif %}
         <div class="space-y-6">
             <h1>Apply to {{ course.title }}</h1>
 
@@ -23,13 +36,6 @@
                         <c-button href="{{ previous_page_url }}" variant="secondary" icon_left="previous">
                             Previous
                         </c-button>
-                    {% else %}
-                        {% page_link 'course_detail' course_slug=course.slug as page_url %}
-                        {% if page_url %}
-                            <c-button href="{{ page_url }}" variant="secondary">
-                                Cancel
-                            </c-button>
-                        {% endif %}
                     {% endif %}
                 </div>
             </form>
