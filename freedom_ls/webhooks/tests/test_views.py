@@ -5,23 +5,24 @@ import httpx
 import pytest
 from lxml import html
 
+from django.contrib.sites.models import Site
 from django.urls import reverse
 
-from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.tests.users import create_user_on
 from freedom_ls.webhooks.factories import WebhookEndpointFactory, WebhookSecretFactory
 from freedom_ls.webhooks.models import WebhookDelivery, WebhookEvent
 
 
 @pytest.fixture
-def admin_user(mock_site_context: object) -> object:
+def admin_user(mock_site_context: Site) -> object:
     """Create a superuser for admin access."""
-    return UserFactory(is_staff=True, is_superuser=True)
+    return create_user_on(mock_site_context, is_staff=True, is_superuser=True)
 
 
 @pytest.fixture
-def regular_user(mock_site_context: object) -> object:
+def regular_user(mock_site_context: Site) -> object:
     """Create a non-staff user."""
-    return UserFactory(is_staff=False, is_superuser=False)
+    return create_user_on(mock_site_context)
 
 
 def _send_test_form_url(endpoint_pk: object) -> str:

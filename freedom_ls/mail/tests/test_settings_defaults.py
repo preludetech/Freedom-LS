@@ -42,11 +42,3 @@ def test_prod_settings_let_a_deployment_send_through_smtp_directly(
     prod = importlib.reload(importlib.import_module("config.settings_prod"))
 
     assert prod.EMAIL_BACKEND == "django.core.mail.backends.smtp.EmailBackend"
-
-
-def test_email_timeout_is_well_inside_the_worker_task_ceiling() -> None:
-    # A hung SMTP socket holds the single worker for this long. Anywhere near
-    # WORKER_MAX_TASK_SECONDS and one wedged mail host stalls the whole queue.
-    from freedom_ls.deployment.config import config
-
-    assert settings_defaults.EMAIL_TIMEOUT_SECONDS < config.WORKER_MAX_TASK_SECONDS / 10

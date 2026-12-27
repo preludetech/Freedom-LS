@@ -65,6 +65,7 @@ from freedom_ls.learner_management.factories import (
 )
 from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
+from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.site_aware_models.factories import (
     SiteAwareFactory,
     SiteTimeZoneConfigFactory,
@@ -874,3 +875,21 @@ def test_a_learner_config_entry_names_the_learner_without_their_email(
     assert "Ann Lee" in label
     assert registration.course.title in label
     assert registration.learner.user.email not in label
+
+
+@pytest.mark.django_db
+def test_the_organisation_autocomplete_answers(staff_client: Client) -> None:
+    organisation = OrganisationFactory(name="Acme")
+
+    response = staff_client.get(
+        reverse("admin:autocomplete"),
+        {
+            "term": "Acm",
+            "app_label": "freedom_ls_deadlines",
+            "model_name": "organisationdeadlineconfig",
+            "field_name": "organisation",
+        },
+    )
+
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()["results"]] == [str(organisation.pk)]

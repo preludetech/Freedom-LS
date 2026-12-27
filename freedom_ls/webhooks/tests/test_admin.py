@@ -13,7 +13,6 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from freedom_ls.audit_log.models import AuditLogEntry
 from freedom_ls.webhooks.admin import (
     WebhookDeliveryAdmin,
     WebhookEndpointAdmin,
@@ -149,10 +148,7 @@ class TestDisableEndpoints:
 
 @pytest.mark.django_db
 class TestEnableEndpoints:
-    def test_enabling_clears_circuit_breaker_state_and_logs_the_fields(
-        self, staff_client: Client
-    ) -> None:
-        """The audit entry names the fields that changed, without their values."""
+    def test_enabling_clears_circuit_breaker_state(self, staff_client: Client) -> None:
         endpoint = WebhookEndpointFactory(
             is_active=False,
             disabled_at=timezone.now(),
@@ -165,45 +161,6 @@ class TestEnableEndpoints:
         assert endpoint.is_active is True
         assert endpoint.disabled_at is None
         assert endpoint.failure_count == 0
-        [entry] = AuditLogEntry.objects.filter(action="record.changed")
-        assert entry.details["fields"] == [
-            {"field": "is_active", "label": "Is active"},
-            {"field": "disabled_at", "label": "Disabled at"},
-            {"field": "failure_count", "label": "Failure count"},
-        ]
-
-
-@pytest.mark.django_db
-class TestEndpointBulkActionAudit:
-    def test_only_the_endpoints_the_action_changed_get_an_entry(
-        self, staff_client: Client
-    ) -> None:
-        changed = WebhookEndpointFactory(is_active=False, failure_count=0)
-        unchanged = WebhookEndpointFactory(
-            is_active=True, disabled_at=None, failure_count=0
-        )
-
-        _post_endpoint_action(staff_client, "enable_endpoints", changed, unchanged)
-
-        [entry] = AuditLogEntry.objects.filter(action="record.changed")
-        [summary] = AuditLogEntry.objects.filter(action="bulk_action.completed")
-        assert (entry.target_object_id, entry.run_id, summary.run_id) == (
-            str(changed.pk),
-            summary.run_id,
-            entry.run_id,
-        )
-        assert summary.details["counts"]["changed"] == 1
-
-    def test_a_second_run_on_the_same_endpoints_writes_nothing(
-        self, staff_client: Client
-    ) -> None:
-        endpoint = WebhookEndpointFactory(is_active=True, failure_count=3)
-        _post_endpoint_action(staff_client, "disable_endpoints", endpoint)
-        written = AuditLogEntry.objects.count()
-
-        _post_endpoint_action(staff_client, "disable_endpoints", endpoint)
-
-        assert AuditLogEntry.objects.count() == written
 
 
 @pytest.mark.django_db

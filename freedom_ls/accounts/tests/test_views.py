@@ -231,9 +231,9 @@ def test_get_with_next_renders_hidden_field(authed_client, site):
 
 
 @pytest.fixture
-def apply_url(course_with_topic):
-    course = course_with_topic(access_type="application_gated")
-    return reverse("course_applications:apply", kwargs={"course_slug": course.slug})
+def apply_url() -> str:
+    """A page behind sign-in, as the page a visitor was on their way to."""
+    return reverse("accounts:account_profile")
 
 
 # The dev settings have no password validators, and with none no page could

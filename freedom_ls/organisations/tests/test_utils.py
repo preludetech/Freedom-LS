@@ -7,7 +7,6 @@ import pytest
 from django.contrib.sites.models import Site
 from django.db import IntegrityError
 
-from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.organisations.utils import (
@@ -15,6 +14,7 @@ from freedom_ls.organisations.utils import (
     get_default_organisation,
     organisation_of,
 )
+from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
 
 
 @pytest.mark.django_db
@@ -110,4 +110,4 @@ def test_organisation_of_a_site_is_none(mock_site_context):
 
 @pytest.mark.django_db
 def test_organisation_of_an_object_without_one_is_none(mock_site_context):
-    assert organisation_of(UserFactory()) is None
+    assert organisation_of(SiteTimeZoneConfigFactory()) is None

@@ -8,13 +8,13 @@ from django.contrib import admin
 from django.test import Client, RequestFactory
 from django.urls import reverse
 
-from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.organisations.admin import (
     SUMMARIES_FIELD,
     OrganisationAdmin,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
+from freedom_ls.tests.users import create_user_on
 
 ADD_URL_NAME = "admin:freedom_ls_organisations_organisation_add"
 CHANGE_URL_NAME = "admin:freedom_ls_organisations_organisation_change"
@@ -28,13 +28,13 @@ def admin_instance() -> OrganisationAdmin:
 @pytest.fixture
 def superuser_request(db, mock_site_context) -> object:
     request = RequestFactory().get("/")
-    request.user = UserFactory(superuser=True)
+    request.user = create_user_on(mock_site_context, is_staff=True, is_superuser=True)
     return request
 
 
 @pytest.fixture
 def staff_client(mock_site_context, db):
-    user = UserFactory(superuser=True)
+    user = create_user_on(mock_site_context, is_staff=True, is_superuser=True)
     client = Client()
     client.force_login(user)
     return client
@@ -109,24 +109,6 @@ class TestViewOnly:
         assert history_url in content
         assert permissions_url not in content
 
-    def test_the_autocomplete_still_answers(self, staff_client: Client) -> None:
-        organisation = OrganisationFactory(name="Acme")
-
-        response = staff_client.get(
-            reverse("admin:autocomplete"),
-            {
-                "term": "Acm",
-                "app_label": "freedom_ls_deadlines",
-                "model_name": "organisationdeadlineconfig",
-                "field_name": "organisation",
-            },
-        )
-
-        assert response.status_code == 200
-        assert [row["id"] for row in response.json()["results"]] == [
-            str(organisation.pk)
-        ]
-
 
 @pytest.mark.django_db
 class TestSummariesRow:
@@ -178,7 +160,7 @@ class TestObjectPermissionsPage:
     ):
         organisation = OrganisationFactory()
         client = Client()
-        client.force_login(UserFactory(staff=True))
+        client.force_login(create_user_on(mock_site_context, is_staff=True))
 
         response = client.get(
             reverse(

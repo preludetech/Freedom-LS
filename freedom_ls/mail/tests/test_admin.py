@@ -10,16 +10,17 @@ import time_machine
 from django.contrib import admin, messages
 from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.messages import get_messages
+from django.contrib.sites.models import Site
 from django.core.mail import EmailMessage
 from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.mail.admin import OutboundEmailAdmin, resend_blocker
 from freedom_ls.mail.factories import OutboundEmailFactory
 from freedom_ls.mail.models import OutboundEmail
 from freedom_ls.mail.serialisation import SerialisedMessage, serialise_message
+from freedom_ls.tests.users import create_user_on
 
 BODY_MARKER = "zebra-crossing-body-marker"
 BODY_REMOVED_HOOK = 'data-testid="mail-body-removed"'
@@ -48,16 +49,16 @@ def body_marker_payload() -> SerialisedMessage:
 
 
 @pytest.fixture
-def superuser_client(mock_site_context: object) -> Client:
+def superuser_client(current_site: Site) -> Client:
     client = Client()
-    client.force_login(UserFactory(superuser=True))
+    client.force_login(create_user_on(current_site, is_staff=True, is_superuser=True))
     return client
 
 
 @pytest.fixture
-def staff_client(mock_site_context: object) -> Client:
+def staff_client(current_site: Site) -> Client:
     client = Client()
-    client.force_login(UserFactory(staff=True))
+    client.force_login(create_user_on(current_site, is_staff=True))
     return client
 
 
@@ -297,21 +298,21 @@ def test_resend_post_by_non_superuser_changes_nothing(
 
 
 def test_resend_action_not_offered_to_staff_user_without_superuser(
-    mock_site_context: object,
+    current_site: Site,
 ) -> None:
     request = RequestFactory().get(changelist_url())
-    request.user = UserFactory(staff=True)
+    request.user = create_user_on(current_site, is_staff=True)
     model_admin = OutboundEmailAdmin(OutboundEmail, admin.site)
 
     assert "resend_selected" not in model_admin.get_actions(request)
 
 
 def test_resend_post_without_csrf_token_is_refused(
-    superuser_client: Client, database_task_backend: None
+    superuser_client: Client, current_site: Site, database_task_backend: None
 ) -> None:
     dead = OutboundEmailFactory(dead_letter=True)
     client = Client(enforce_csrf_checks=True)
-    client.force_login(UserFactory(superuser=True))
+    client.force_login(create_user_on(current_site, is_staff=True, is_superuser=True))
 
     response = client.post(
         changelist_url(),
@@ -444,7 +445,7 @@ def test_resend_confirmation_refused_for_staff_user_without_superuser(
 
 
 def test_resend_confirmation_redirects_anonymous_user_to_login(
-    mock_site_context: object,
+    current_site: Site,
 ) -> None:
     dead = OutboundEmailFactory(dead_letter=True)
 
@@ -455,11 +456,11 @@ def test_resend_confirmation_redirects_anonymous_user_to_login(
 
 
 def test_resend_confirmation_post_without_csrf_token_is_refused(
-    mock_site_context: object,
+    current_site: Site,
 ) -> None:
     dead = OutboundEmailFactory(dead_letter=True)
     client = Client(enforce_csrf_checks=True)
-    client.force_login(UserFactory(superuser=True))
+    client.force_login(create_user_on(current_site, is_staff=True, is_superuser=True))
 
     response = client.post(resend_confirm_url(dead))
 
@@ -479,10 +480,10 @@ def test_resend_confirmation_gives_404_for_malformed_or_unknown_id(
     assert response.status_code == 404
 
 
-def test_admin_queryset_does_not_load_the_body(mock_site_context: object) -> None:
+def test_admin_queryset_does_not_load_the_body(current_site: Site) -> None:
     OutboundEmailFactory()
     request = RequestFactory().get(changelist_url())
-    request.user = UserFactory(superuser=True)
+    request.user = create_user_on(current_site, is_staff=True, is_superuser=True)
     model_admin = OutboundEmailAdmin(OutboundEmail, admin.site)
 
     email = model_admin.get_queryset(request).get()

@@ -17,9 +17,9 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.models import Site
 from django.urls import reverse
 
-from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.mail.factories import OutboundEmailFactory
 from freedom_ls.tests.playwright_fixtures import sign_in
+from freedom_ls.tests.users import create_user_on
 
 # transaction=True so the live server's own DB connection sees the fixture
 # data this test's connection committed.
@@ -42,10 +42,10 @@ _LINE_COUNT_JS = """(el) => {
 
 @pytest.fixture
 def admin_user(
-    db: None, live_server_site: Site, mock_site_context: Site
+    db: None, live_server_site: Site, current_site: Site
 ) -> AbstractBaseUser:
     """A fresh, email-verified superuser."""
-    user: AbstractBaseUser = UserFactory(superuser=True)
+    user = create_user_on(current_site, is_staff=True, is_superuser=True)
     EmailAddress.objects.get_or_create(
         user=user,
         email=user.email,

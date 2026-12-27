@@ -2,9 +2,12 @@
 
 import pytest
 
+from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.base_roles.registry import PERMISSIONS
 from freedom_ls.base_roles.roles import BASE_ROLES
+from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, SCOPE_SITE
+from freedom_ls.role_based_permissions.utils import assign_object_role
 
 
 class TestBaseRoles:
@@ -209,3 +212,18 @@ def test_only_the_site_admin_holds_the_permission_to_assign_content_maintainers(
     assert {
         key for key, role in BASE_ROLES.items() if permission in role.permissions
     } == {"site_admin"}
+
+
+@pytest.mark.django_db
+class TestOrganisationAdminRole:
+    def test_role_holder_may_view_the_organisation(self, mock_site_context: object):
+        """The organisation_admin role grants view_organisation on the object
+        it was assigned against, and not on any other organisation."""
+        organisation = OrganisationFactory()
+        other = OrganisationFactory()
+        user = UserFactory()
+
+        assign_object_role(user, organisation, "organisation_admin")
+
+        assert user.has_perm("freedom_ls_organisations.view_organisation", organisation)
+        assert not user.has_perm("freedom_ls_organisations.view_organisation", other)

@@ -16,7 +16,6 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, transaction
 from django.forms import modelform_factory
 
-from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import (
     Organisation,
@@ -24,7 +23,6 @@ from freedom_ls.organisations.models import (
     organisation_logo_upload_to,
     organisation_profile_logo_upload_to,
 )
-from freedom_ls.role_based_permissions.utils import assign_object_role
 from freedom_ls.tests.factories import SiteFactory
 
 
@@ -378,18 +376,3 @@ class TestOrganisationConstraints:
         OrganisationFactory(site=other_site, slug="acme")
 
         assert Organisation._base_manager.filter(slug="acme").count() == 2
-
-
-@pytest.mark.django_db
-class TestOrganisationAdminRole:
-    def test_role_holder_may_view_the_organisation(self, mock_site_context: object):
-        """The organisation_admin role grants view_organisation on the object
-        it was assigned against, and not on any other organisation."""
-        organisation = OrganisationFactory()
-        other = OrganisationFactory()
-        user = UserFactory()
-
-        assign_object_role(user, organisation, "organisation_admin")
-
-        assert user.has_perm("freedom_ls_organisations.view_organisation", organisation)
-        assert not user.has_perm("freedom_ls_organisations.view_organisation", other)

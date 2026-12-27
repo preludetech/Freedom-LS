@@ -12,6 +12,7 @@ from django.middleware.security import SecurityMiddleware
 from django.test import RequestFactory, override_settings
 
 from freedom_ls.deployment import settings_defaults
+from freedom_ls.mail import settings_defaults as mail_settings_defaults
 
 
 def test_require_secret_key_missing_env_raises_improperly_configured(
@@ -240,3 +241,14 @@ def test_production_task_default_raises_no_task_backend_warning() -> None:
 
     # Assert
     assert "panel_framework.W001" not in message_ids
+
+
+def test_email_timeout_is_well_inside_the_worker_task_ceiling() -> None:
+    # A hung SMTP socket holds the single worker for this long. Anywhere near
+    # WORKER_MAX_TASK_SECONDS and one wedged mail host stalls the whole queue.
+    from freedom_ls.deployment.config import config
+
+    assert (
+        mail_settings_defaults.EMAIL_TIMEOUT_SECONDS
+        < config.WORKER_MAX_TASK_SECONDS / 10
+    )

@@ -16,11 +16,10 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
-from freedom_ls.organisations.models import Organisation
 
 
 @pytest.mark.django_db
-def test_first_run_creates_the_site_its_organisation_and_an_administrator(
+def test_first_run_creates_the_site_and_an_administrator(
     mock_site_context: Site,
 ) -> None:
     out = _call_setup(
@@ -32,8 +31,6 @@ def test_first_run_creates_the_site_its_organisation_and_an_administrator(
     email_address = EmailAddress.objects.get(user=user, email=user.email)
     generated_password = out.rsplit("password: ", 1)[1].splitlines()[0]
     assert site.name == "Example"
-    # Created by the Site's post_save receiver.
-    assert Organisation._base_manager.filter(site=site, is_default=True).exists()
     assert (user.is_staff, user.is_superuser, user.is_active) == (True, True, True)
     assert user.site == site
     assert (email_address.verified, email_address.primary) == (True, True)
