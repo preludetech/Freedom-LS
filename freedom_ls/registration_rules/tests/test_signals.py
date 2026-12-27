@@ -13,7 +13,6 @@ from django.core import serializers
 from django.db import connection, transaction
 from django.db.models import ProtectedError
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.tests.app_guards import app_not_installed
@@ -37,6 +36,7 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
+from freedom_ls.learner_management.learner_actions import self_register
 from freedom_ls.learner_management.models import (
     Cohort,
     CohortCourseRegistration,
@@ -286,7 +286,7 @@ def test_changing_is_active_detaches_the_rule(
 
 @pytest.mark.django_db
 def test_a_learner_registering_again_detaches_the_rule_from_a_retracted_row(
-    mock_site_context, logged_in_client, rule_made_registration
+    mock_site_context, rule_made_registration
 ):
     # Arrange
     registration = rule_made_registration.registration
@@ -296,14 +296,12 @@ def test_a_learner_registering_again_detaches_the_rule_from_a_retracted_row(
     RuleRegistration._base_manager.filter(pk=rule_made_registration.pk).update(
         is_retracted=True
     )
-    client = logged_in_client(registration.learner.user)
 
     # Act
-    client.post(
-        reverse(
-            "learner_interface:initiate_course_access",
-            kwargs={"course_slug": registration.course.slug},
-        )
+    self_register(
+        registration.learner.user,
+        registration.learner.organisation,
+        registration.course,
     )
 
     # Assert

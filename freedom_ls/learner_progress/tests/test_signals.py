@@ -10,8 +10,6 @@ from pytest_django.fixtures import DjangoCaptureOnCommitCallbacks
 
 from django.apps import apps
 from django.core import serializers
-from django.test import Client
-from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
@@ -37,6 +35,7 @@ from freedom_ls.learner_management.learner_actions import (
     move_between_cohorts,
     register_for_course,
     restart_course,
+    self_register,
 )
 from freedom_ls.learner_management.models import (
     CohortCourseRegistration,
@@ -69,9 +68,11 @@ from freedom_ls.learner_progress.tests.helpers import (
     cohort_record,
     cohort_registration,
     course_progress_record,
+    individual_run,
     make_move_world,
 )
 from freedom_ls.learner_progress.tests.quiz_fixtures import ScoredQuiz, SitQuiz
+from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.site_aware_models.tests.site_context import drop_ambient_request
 from freedom_ls.tests.retire import retire
 
@@ -880,21 +881,17 @@ class TestReactivationAnnouncesTheRegistration:
         ]
         assert not Notification._base_manager.exists()
 
-    def test_the_self_registration_view_records_the_event_and_no_notification(
+    def test_registering_oneself_again_records_the_reactivation_and_no_notification(
         self,
         mock_site_context,
-        logged_in_client,
         course_with_topic,
         django_capture_on_commit_callbacks,
     ) -> None:
         course = course_with_topic(access_type="free")
-        client = logged_in_client(UserFactory())
-        url = reverse(
-            "learner_interface:initiate_course_access",
-            kwargs={"course_slug": course.slug},
-        )
+        organisation = OrganisationFactory()
+        user = UserFactory()
         with django_capture_on_commit_callbacks(execute=True):
-            client.post(url)
+            self_register(user, organisation, course)
         LearnerCourseRegistration.objects.update(is_active=False)
         Notification._base_manager.all().delete()
 
@@ -902,7 +899,7 @@ class TestReactivationAnnouncesTheRegistration:
             patch("freedom_ls.webhooks.events.fire_webhook_event_for_site") as fire,
             django_capture_on_commit_callbacks(execute=True),
         ):
-            client.post(url)
+            self_register(user, organisation, course)
 
         assert [call.args[0] for call in fire.call_args_list] == [
             "registration.reactivated"
@@ -1213,14 +1210,6 @@ def test_a_course_left_with_nothing_to_complete_keeps_its_stored_percentage_and_
     assert (record.progress_percentage, record.completed_time) == (100, finished_at)
 
 
-def _individual_run(capture: DjangoCaptureOnCommitCallbacks) -> CourseProgress:
-    with capture(execute=True):
-        registration = LearnerCourseRegistrationFactory()
-    return cast(
-        "CourseProgress", CourseProgress.objects.get(learner_registration=registration)
-    )
-
-
 def _cohort_run(capture: DjangoCaptureOnCommitCallbacks) -> CourseProgress:
     with capture(execute=True):
         learner = LearnerFactory()
@@ -1235,7 +1224,7 @@ def _cohort_run(capture: DjangoCaptureOnCommitCallbacks) -> CourseProgress:
 
 @pytest.mark.parametrize(
     ("make_run", "previous_kind"),
-    [(_individual_run, "learner"), (_cohort_run, "cohort")],
+    [(individual_run, "learner"), (_cohort_run, "cohort")],
 )
 @pytest.mark.django_db
 def test_a_restart_by_staff_fires_one_webhook_and_notifies_the_learner_once(
@@ -1292,7 +1281,7 @@ def test_a_restart_by_the_learner_raises_no_notification_and_still_fires_the_web
     mock_site_context: object,
     django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
-    previous_record = _individual_run(django_capture_on_commit_callbacks)
+    previous_record = individual_run(django_capture_on_commit_callbacks)
     learner = previous_record.learner
 
     with (
@@ -1312,7 +1301,7 @@ def test_reactivating_a_restart_registration_fires_registration_reactivated(
     mock_site_context: object,
     django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
 ) -> None:
-    previous_record = _individual_run(django_capture_on_commit_callbacks)
+    previous_record = individual_run(django_capture_on_commit_callbacks)
     new = restart_course(
         previous_record.learner,
         previous_record.course,
@@ -1331,41 +1320,6 @@ def test_reactivating_a_restart_registration_fires_registration_reactivated(
         new.save(update_fields=["is_active"])
 
     assert [c.args[0] for c in mock_fire.call_args_list] == ["registration.reactivated"]
-
-
-@pytest.mark.django_db
-def test_completing_the_new_run_fires_course_completed_with_the_new_records_id(
-    mock_site_context: object,
-    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
-    client: Client,
-) -> None:
-    previous_record = _individual_run(django_capture_on_commit_callbacks)
-    learner = previous_record.learner
-    CourseProgress.objects.filter(pk=previous_record.pk).update(
-        completed_time=timezone.now()
-    )
-    new = restart_course(
-        learner, previous_record.course, actor=UserFactory(), reason="Again"
-    )
-    new_record = CourseProgress.objects.get(learner_registration=new)
-    client.force_login(learner.user)
-
-    with (
-        patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire,
-        django_capture_on_commit_callbacks(execute=True),
-    ):
-        client.get(
-            reverse(
-                "learner_interface:course_finish",
-                kwargs={"course_slug": previous_record.course.slug},
-            )
-        )
-
-    event_type, payload = mock_fire.call_args.args
-    assert (event_type, payload["course_progress_id"]) == (
-        "course.completed",
-        str(new_record.pk),
-    )
 
 
 @pytest.mark.django_db

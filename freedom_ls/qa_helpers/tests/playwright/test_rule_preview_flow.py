@@ -13,11 +13,6 @@ from django.urls import reverse
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.content_engine.factories import CourseFactory
-from freedom_ls.hr_attributes.factories import (
-    DepartmentFactory,
-    LearnerHRAttributesFactory,
-    OrganisationHRSettingsFactory,
-)
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.tests.app_guards import app_not_installed
 from freedom_ls.tests.playwright_fixtures import sign_in
@@ -28,6 +23,12 @@ from freedom_ls.tests.playwright_helpers import (
 
 if app_not_installed("freedom_ls.registration_rules"):
     pytest.skip("registration_rules not installed", allow_module_level=True)
+
+from freedom_ls.hr_attributes.factories import (
+    DepartmentFactory,
+    LearnerHRAttributesFactory,
+    OrganisationHRSettingsFactory,
+)
 
 # transaction=True so the live server's own DB connection sees the fixture
 # data this test's connection committed.

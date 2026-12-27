@@ -9,13 +9,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import cast
+from unittest.mock import patch
 
 import pytest
+from pytest_django.fixtures import DjangoCaptureOnCommitCallbacks
 from pytest_mock import MockerFixture
 
 from django.http import HttpResponse
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_engine.factories import (
@@ -33,7 +36,10 @@ from freedom_ls.learner_interface.views import EARLIER_RUN_MESSAGE
 from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_progress.factories import CourseFormAttemptFactory
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
-from freedom_ls.learner_progress.tests.helpers import course_progress_record
+from freedom_ls.learner_progress.tests.helpers import (
+    course_progress_record,
+    individual_run,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -134,4 +140,39 @@ def test_a_plain_write_to_an_earlier_run_redirects_to_the_course_home(
     assert response.status_code == 302
     assert response["Location"] == reverse(
         "learner_interface:course_home", kwargs={"course_slug": course_slug}
+    )
+
+
+@pytest.mark.django_db
+def test_completing_the_new_run_fires_course_completed_with_the_new_records_id(
+    mock_site_context: object,
+    django_capture_on_commit_callbacks: DjangoCaptureOnCommitCallbacks,
+    client: Client,
+) -> None:
+    previous_record = individual_run(django_capture_on_commit_callbacks)
+    learner = previous_record.learner
+    CourseProgress.objects.filter(pk=previous_record.pk).update(
+        completed_time=timezone.now()
+    )
+    new = restart_course(
+        learner, previous_record.course, actor=UserFactory(), reason="Again"
+    )
+    new_record = CourseProgress.objects.get(learner_registration=new)
+    client.force_login(learner.user)
+
+    with (
+        patch("freedom_ls.webhooks.events.fire_webhook_event") as mock_fire,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        client.get(
+            reverse(
+                "learner_interface:course_finish",
+                kwargs={"course_slug": previous_record.course.slug},
+            )
+        )
+
+    event_type, payload = mock_fire.call_args.args
+    assert (event_type, payload["course_progress_id"]) == (
+        "course.completed",
+        str(new_record.pk),
     )

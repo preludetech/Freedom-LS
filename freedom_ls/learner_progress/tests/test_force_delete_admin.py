@@ -22,6 +22,7 @@ from freedom_ls.accounts import admin as accounts_admin
 from freedom_ls.accounts.factories import LegalConsentFactory, UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import REASON_LENGTH, AuditLogEntry
+from freedom_ls.base.page_links import page_link
 from freedom_ls.form_engine.models import FormProgress
 from freedom_ls.learner_management.factories import LearnerFactory
 from freedom_ls.learner_management.models import Learner
@@ -459,17 +460,16 @@ def staff_with_every_learner_permission(
 def test_learner_page_says_what_stays_and_links_to_the_learner_and_change_pages(
     mock_site_context: Site,
     staff_client: Client,
+    stand_in_pages: None,
 ) -> None:
     learner = LearnerFactory()
 
     response = staff_client.get(_learner_url(learner))
 
-    learner_page = reverse(
-        "educator_interface:interface",
-        kwargs={
-            "organisation_slug": learner.organisation.slug,
-            "path_string": f"learners/{learner.pk}",
-        },
+    learner_page = page_link(
+        "educator_page",
+        organisation_slug=learner.organisation.slug,
+        path_string=f"learners/{learner.pk}",
     )
     assert response.status_code == 200
     assert response.context["noun"] == "learner"

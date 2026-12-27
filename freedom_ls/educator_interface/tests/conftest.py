@@ -14,6 +14,7 @@ from freedom_ls.accounts.tests._resend_guard_fixtures import (
     _clear_resend_guard,
 )
 from freedom_ls.base.tests.analytics_fixtures import stand_in_analytics
+from freedom_ls.base.tests.page_link_fixtures import stand_in_pages
 from freedom_ls.content_engine.tests.fixtures import course_with_topic
 from freedom_ls.educator_interface.tests.helpers import RoleHolderClient
 from freedom_ls.educator_interface.tests.stand_in_roles import (

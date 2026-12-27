@@ -17,11 +17,11 @@ from django.db import connection
 from django.db.models import Model
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
-from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.base.page_links import page_link
 from freedom_ls.content_comments.factories import ContentCommentFactory
 from freedom_ls.content_comments.models import ContentComment
 from freedom_ls.content_engine.factories import (
@@ -85,6 +85,7 @@ if TYPE_CHECKING:
 def test_the_content_tab_offers_only_preview_triggers_and_loads_what_previews_need(
     mock_site_context: Site,
     staff_client: Client,
+    stand_in_pages: None,
 ) -> None:
     organisation = OrganisationFactory()
     course, item = _course_with_topic(TopicFactory(title="Intro"))
@@ -123,7 +124,7 @@ def test_the_content_tab_offers_only_preview_triggers_and_loads_what_previews_ne
         f"/__actions/preview_content?item={item.pk}"
     )
     assert "view_course_item" not in html
-    assert reverse("learner_interface:course_detail", args=[course.slug]) not in html
+    assert page_link("course_detail", course_slug=course.slug) not in html
     # A previewed equation typesets only when KaTeX is on the page by the time
     # the equation component starts.
     assert "content_engine/vendor/katex/katex.min.css" in html
@@ -1729,6 +1730,7 @@ def _course_details_preview_url(organisation: Organisation, course: CourseModel)
 def test_the_course_details_preview_renders_the_learner_page_and_writes_nothing(
     mock_site_context: Site,
     staff_client: Client,
+    stand_in_pages: None,
 ) -> None:
     organisation = OrganisationFactory()
     course, _item = _course_with_topic()
@@ -1771,7 +1773,7 @@ def test_the_course_details_preview_renders_the_learner_page_and_writes_nothing(
     ]
     for absent in (
         "<form",
-        reverse("learner_interface:course_detail", args=[course.slug]) + "start",
+        page_link("course_detail", course_slug=course.slug) + "start",
     ):
         assert absent not in _previewed_content(html)
     assert [model.objects.count() for model in counted] == before

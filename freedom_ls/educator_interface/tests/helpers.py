@@ -49,6 +49,7 @@ from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
 )
 from freedom_ls.form_engine.factories import FormFactory, FormPageFactory
+from freedom_ls.form_engine.models import FormProgress, FormStrategy
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -65,7 +66,11 @@ from freedom_ls.learner_management.models import (
     LearnerCourseRegistration,
 )
 from freedom_ls.learner_management.role_assignment import assign_role
-from freedom_ls.learner_progress.factories import ExtraAttemptEntryFactory
+from freedom_ls.learner_progress.factories import (
+    CourseFormAttemptFactory,
+    CourseProgressFactory,
+    ExtraAttemptEntryFactory,
+)
 from freedom_ls.learner_progress.tests.helpers import course_progress_record
 from freedom_ls.learner_progress.utils import ensure_course_progress_record
 from freedom_ls.organisations.factories import OrganisationFactory
@@ -1280,3 +1285,55 @@ def trigger_places(triggers: Sequence[lxml.html.HtmlElement]) -> set[str]:
         "table" if trigger.xpath("ancestor::*[@data-table-region]") else "header"
         for trigger in triggers
     }
+
+
+def _sitting(
+    learner: Learner,
+    *,
+    strategy: str = FormStrategy.QUIZ,
+    completed: bool = True,
+    pass_percentage: int | None = 50,
+    scores: dict[str, int] | None = None,
+    title: str = "Safety quiz",
+    course_title: str = "Aviation basics",
+    **attempt_kwargs: object,
+) -> FormProgress:
+    attempt = CourseFormAttemptFactory(
+        form=FormFactory(
+            title=title, strategy=strategy, quiz_pass_percentage=pass_percentage
+        ),
+        course_progress=CourseProgressFactory(
+            learner=learner, course=CourseFactory(title=course_title)
+        ),
+        form_progress__completed_time=timezone.now() if completed else None,
+        form_progress__scores=scores or {"score": 2, "max_score": 3},
+        **attempt_kwargs,
+    )
+    return cast(FormProgress, attempt.form_progress)
+
+
+def _admin_client(
+    organisation: Organisation, logged_in_client: Callable[[User], Client]
+) -> Client:
+    return logged_in_client(organisation_admin_viewer(organisation))
+
+
+def _element_text(element: lxml.html.HtmlElement) -> str:
+    return " ".join(element.text_content().split())
+
+
+def _review_response(
+    organisation: Organisation,
+    logged_in_client: Callable[[User], Client],
+    sitting: FormProgress,
+) -> _MonkeyPatchedWSGIResponse:
+    response = _admin_client(organisation, logged_in_client).get(
+        _interface_url(organisation.slug, f"quiz-attempts/{sitting.pk}")
+    )
+    assert response.status_code == 200
+    return response
+
+
+def _rows_of_response(response: _MonkeyPatchedWSGIResponse) -> dict[str, object]:
+    """The Summary panel's values, by row name."""
+    return {row["name"]: row["value"] for row in response.context["rows"]}

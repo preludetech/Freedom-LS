@@ -11,6 +11,7 @@ from typing import cast
 from uuid import UUID
 
 import pytest
+from pytest_django.fixtures import DjangoCaptureOnCommitCallbacks
 
 from django.db import connection
 from django.db.models import Model
@@ -26,6 +27,7 @@ from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
     CohortMembershipFactory,
+    LearnerCourseRegistrationFactory,
     LearnerFactory,
 )
 from freedom_ls.learner_management.learner_actions import restart_course
@@ -258,6 +260,15 @@ def earlier_run_record(*, cohort: bool, course: Course | None = None) -> CourseP
         learner = record.learner
     restart_course(learner, course, actor=UserFactory(), reason="Fresh start")
     return record
+
+
+def individual_run(capture: DjangoCaptureOnCommitCallbacks) -> CourseProgress:
+    """The record of a new individual registration, minted as a commit would."""
+    with capture(execute=True):
+        registration = LearnerCourseRegistrationFactory()
+    return cast(
+        "CourseProgress", CourseProgress.objects.get(learner_registration=registration)
+    )
 
 
 def offered_admin_actions(response: HttpResponse) -> set[str]:

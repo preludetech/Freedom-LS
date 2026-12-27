@@ -18,6 +18,7 @@ from freedom_ls.content_engine.factories import (
     TopicFactory,
 )
 from freedom_ls.content_engine.models import Course, Topic
+from freedom_ls.educator_interface.tests.playwright.helpers import interface_url
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -32,8 +33,6 @@ from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.reports.tests.helpers import topic_progress
 from freedom_ls.tests.playwright_fixtures import sign_in
 from freedom_ls.tests.playwright_helpers import assert_canvas_holds_only_boxes
-
-from .helpers import interface_url
 
 # transaction=True so the live server's own DB connection sees the fixture
 # data this test's connection committed.

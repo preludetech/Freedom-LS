@@ -48,7 +48,6 @@ from freedom_ls.contrib.conformance.test_urls import _Probe
 from freedom_ls.contrib.conformance.test_urls import (
     test_fls_namespace_reverses as probe_namespace_reverses,
 )
-from freedom_ls.course_access.loader import get_course_access_backend
 
 pytestmark = pytest.mark.fls_internal
 
@@ -117,11 +116,11 @@ def test_drop_does_not_exempt_contract_tier_probes() -> None:
 
 
 def test_configured_backend_instantiates_raises_for_unimportable_backend() -> None:
-    with override_settings(COURSE_ACCESS_BACKEND="does.not.Exist"):
-        get_course_access_backend.cache_clear()
-
-        with pytest.raises(ImportError):
-            probe_backend_instantiates()
+    with (
+        override_settings(COURSE_ACCESS_BACKEND="does.not.Exist"),
+        pytest.raises(ImportError),
+    ):
+        probe_backend_instantiates()
 
 
 def test_migration_state_consistent_detects_drift(
