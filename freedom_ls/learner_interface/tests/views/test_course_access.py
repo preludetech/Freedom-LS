@@ -28,6 +28,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import CourseAudience, CourseVisibility
 from freedom_ls.course_access.loader import get_course_access_backend
@@ -1474,3 +1475,31 @@ def test_a_completed_topic_opens_with_links_only_on_completed_rows_for_an_ended_
     assert response.status_code == 200
     assert topic_row["url"] is not None
     assert form_row["url"] is None
+
+
+@pytest.mark.django_db
+def test_self_registering_for_a_course_notifies_nothing(
+    mock_site_context,
+    logged_in_client,
+    course_with_topic,
+    django_capture_on_commit_callbacks,
+    settings,
+) -> None:
+    # Off by default, which would leave nothing to raise.
+    settings.NOTIFICATIONS_ENABLED = True
+    course = course_with_topic(access_type="free")
+    user = UserFactory()
+    client = logged_in_client(user)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.post(
+            reverse(
+                "learner_interface:initiate_course_access",
+                kwargs={"course_slug": course.slug},
+            )
+        )
+
+    assert response["Location"] != reverse(
+        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
+    )
+    assert not Notification._base_manager.filter(user=user).exists()

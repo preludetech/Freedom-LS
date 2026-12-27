@@ -1,1 +1,2 @@
+from freedom_ls.accounts.tests.playwright_fixtures import logged_in_page, logged_in_user
 from freedom_ls.site_aware_models.tests.site_context import mock_site_context

@@ -200,31 +200,6 @@ def test_completing_a_course_notifies_nothing(
     ).exists()
 
 
-@pytest.mark.django_db
-def test_self_registering_for_a_course_notifies_nothing(
-    mock_site_context,
-    logged_in_client,
-    course_with_topic,
-    django_capture_on_commit_callbacks,
-) -> None:
-    course = course_with_topic(access_type="free")
-    user = UserFactory()
-    client = logged_in_client(user)
-
-    with django_capture_on_commit_callbacks(execute=True):
-        response = client.post(
-            reverse(
-                "learner_interface:initiate_course_access",
-                kwargs={"course_slug": course.slug},
-            )
-        )
-
-    assert response["Location"] != reverse(
-        "learner_interface:course_detail", kwargs={"course_slug": course.slug}
-    )
-    assert not Notification._base_manager.filter(user=user).exists()
-
-
 def _raise_rolled_up(user, conversation, site_id, sender_name="Sam"):
     raise_notification(
         user=user,

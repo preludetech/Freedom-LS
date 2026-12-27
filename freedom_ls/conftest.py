@@ -1,10 +1,9 @@
 """Shared pytest fixtures for all tests."""
 
-import base64
 import tempfile
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 from urllib.parse import urlparse
 
 import pytest
@@ -20,22 +19,12 @@ from freedom_ls.tests.factories import SiteFactory
 
 # Playwright tests in every app's tests/playwright/ directory, and downstream projects
 # that star-import this module, reach these fixtures through the root conftest. Naming
-# them keeps the module's own imports (User, expect, Page, ...) from travelling too.
+# them keeps the module's own imports (Page, Client, ...) from travelling too.
 from freedom_ls.tests.playwright_fixtures import (
-    logged_in_page,
-    logged_in_user,
     playwright,
     reset_local_storage,
 )
-from freedom_ls.tests.storages import (
-    PathlessFileSystemStorage,
-    bind_pathless_storage,
-)
 from freedom_ls.tests.users import create_user_on
-
-_ONE_PIXEL_PNG = base64.b64decode(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
-)
 
 _MD5_HASHER = (
     "django.contrib.auth.hashers.MD5PasswordHasher"  # pragma: allowlist secret
@@ -44,8 +33,6 @@ _MD5_HASHER = (
 if TYPE_CHECKING:
     from pytest_django.fixtures import SettingsWrapper
     from pytest_django.live_server_helper import LiveServer
-
-    from freedom_ls.content_engine.models import Course
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -104,38 +91,6 @@ def _isolate_media_root(settings, tmp_path):
     disk fills up.
     """
     settings.MEDIA_ROOT = tmp_path
-
-
-@pytest.fixture
-def pathless_logo_storage(tmp_path, monkeypatch) -> PathlessFileSystemStorage:
-    """Put a storage double whose `.path()` raises behind the logo fields.
-
-    Not autouse: most tests want the ordinary storage. This one exists to
-    prove that a specific code path never calls `.path()`, whatever backend
-    is configured -- so it is opted into only by the tests making that claim.
-    """
-    from freedom_ls.organisations.models import Organisation
-
-    return bind_pathless_storage(
-        monkeypatch,
-        tmp_path,
-        Organisation._meta.get_field("logo"),
-        Organisation._meta.get_field("logo_on_dark"),
-    )
-
-
-@pytest.fixture
-def pathless_profile_picture_storage(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> PathlessFileSystemStorage:
-    """Put a storage double whose `.path()` raises behind `User.profile_picture`."""
-    from django.contrib.auth import get_user_model
-
-    return bind_pathless_storage(
-        monkeypatch,
-        tmp_path,
-        get_user_model()._meta.get_field("profile_picture"),
-    )
 
 
 @pytest.fixture(autouse=True)
@@ -279,114 +234,12 @@ def staff_client(
 
 
 @pytest.fixture
-def course_with_topic(mock_site_context):
-    """Factory: a course (default free) with one topic item — the minimum viewable course."""
-    from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
-
-    def _make(*, access_type: str = "free", **kwargs) -> "Course":
-        course = cast(
-            "Course",
-            CourseFactory(access_config={"access_type": access_type}, **kwargs),
-        )
-        course.items.create(child=TopicFactory(), order=0)
-        return course
-
-    return _make
-
-
-@pytest.fixture
-def article_with_image(mock_site_context):
-    """A published article whose `image` resolves to a one-pixel PNG File."""
-    from django.core.files.base import ContentFile
-
-    from freedom_ls.content_engine.factories import ArticleFactory, FileFactory
-
-    FileFactory(
-        file_path="articles/photo.png",
-        file=ContentFile(_ONE_PIXEL_PNG, "photo.png"),
-    )
-    return ArticleFactory(
-        file_path="articles/with-image.md",
-        image="photo.png",
-        image_alt="A grey square",
-    )
-
-
-@pytest.fixture
 def live_server_site(live_server, site):
     # Update site domain to match the live_server
     parsed_url = urlparse(live_server.url)
     site.domain = parsed_url.netloc
     site.save()
     return site
-
-
-@pytest.fixture
-def mock_legal_blobs(monkeypatch, tmp_path: Path, settings):
-    """Replace `read_blob_at_head` with an in-memory blob store.
-
-    Avoids spinning up a real git repo for tests that only care about
-    higher-level legal-doc behaviour. Returns a function the test calls to
-    register `(rel_path, content)` pairs; SHA is auto-derived from the path.
-
-    Behaviour mirrors the real loader: missing rel_paths raise
-    ``FileNotFoundError`` so the production code path is exercised.
-    """
-    blobs: dict[str, tuple[str, str]] = {}
-
-    def fake_read_blob_at_head(rel_path: str) -> tuple[str, str]:
-        if rel_path not in blobs:
-            raise FileNotFoundError(f"no blob for {rel_path}")
-        return blobs[rel_path]
-
-    monkeypatch.setattr(
-        "freedom_ls.accounts.legal_docs.read_blob_at_head",
-        fake_read_blob_at_head,
-    )
-
-    # Repointed for the legal-doc loader, which reads fixture blobs under it.
-    settings.BASE_DIR = tmp_path
-    settings.LEGAL_DOCS_MANIFEST_PATH = None
-
-    def add(rel_path: str, content: str, sha: str | None = None) -> None:
-        # Synthesise a deterministic 40-char hex SHA from the path so tests
-        # can still assert on `git_hash` length / uniqueness.
-        derived = sha or (f"{abs(hash(rel_path)):040x}"[:40])
-        blobs[rel_path] = (derived, content)
-
-    return add
-
-
-def _seed_default_legal_docs(
-    add: Callable[..., None],
-    docs: Iterable[tuple[str, str]] = (),
-) -> None:
-    """Helper: register the standard `_default/<type>.md` blobs."""
-    for doc_type, content in docs:
-        add(f"legal_docs/_default/{doc_type}.md", content)
-
-
-@pytest.fixture
-def legal_repo_mock(mock_legal_blobs):
-    """Pre-seed `_default/{terms,privacy}.md` with minimal frontmatter.
-
-    Drop-in replacement for the previous on-disk `legal_repo` fixture, but
-    without ``subprocess`` calls. Returns the same ``add`` function so tests
-    can layer site-specific overrides.
-    """
-    terms = (
-        '---\nversion: "1.5"\ntitle: "Terms"\ntype: "terms"\n'
-        'effective_date: "2026-04-27"\n---\n\nBody.\n'
-    )
-    privacy = (
-        '---\nversion: "1.5"\ntitle: "Privacy"\ntype: "privacy"\n'
-        'effective_date: "2026-04-27"\n---\n\nBody.\n'
-    )
-    _seed_default_legal_docs(
-        mock_legal_blobs,
-        docs=(("terms", terms), ("privacy", privacy)),
-    )
-    return mock_legal_blobs
 
 
 @pytest.fixture

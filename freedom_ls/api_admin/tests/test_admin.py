@@ -19,7 +19,7 @@ from freedom_ls.api.scopes import ApiScope
 from freedom_ls.api_admin.admin import ApiKeyAdmin
 from freedom_ls.api_admin.tests.helpers import offered_actions, offset_from
 from freedom_ls.audit_log.models import AuditLogEntry
-from freedom_ls.tests.audit_assertions import assert_entry
+from freedom_ls.audit_log.tests.assertions import assert_entry
 
 pytestmark = pytest.mark.django_db
 

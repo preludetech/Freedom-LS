@@ -9,6 +9,7 @@ from freedom_ls.base.tests.page_link_fixtures import stand_in_pages
 from freedom_ls.content_engine.factories import ContentRepoFactory
 from freedom_ls.content_engine.models import ContentRepo, ContentRepoSave
 from freedom_ls.content_engine.signals import content_repo_save_finished
+from freedom_ls.content_engine.tests.fixtures import article_with_image
 from freedom_ls.site_aware_models.tests.site_context import (
     mock_site_context,
     site_aware_request,

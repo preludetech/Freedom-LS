@@ -1,1 +1,2 @@
+from freedom_ls.organisations.tests.fixtures import pathless_logo_storage
 from freedom_ls.site_aware_models.tests.site_context import mock_site_context

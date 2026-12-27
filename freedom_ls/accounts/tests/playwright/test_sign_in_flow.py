@@ -10,8 +10,11 @@ from playwright.sync_api import Browser, Locator, Page, Route, expect
 from pytest_django.live_server_helper import LiveServer
 
 from freedom_ls.accounts.models import User
+from freedom_ls.accounts.tests.playwright_fixtures import (
+    LOGGED_IN_PASSWORD,
+    login_via_ui,
+)
 from freedom_ls.conftest import reverse_url
-from freedom_ls.tests.playwright_fixtures import _LOGGED_IN_PASSWORD, _login_via_ui
 
 # transaction=True so the live server's own DB connection sees the fixture
 # data this test's connection committed.
@@ -201,4 +204,4 @@ def test_a_visitor_signs_in_through_the_login_form(
     _check_a_restored_page_masks_the_password(page, live_server)
     _check_the_field_stays_masked_without_javascript(browser, live_server)
     # Last, because it leaves the browser signed in.
-    _login_via_ui(page, live_server, str(logged_in_user.email), _LOGGED_IN_PASSWORD)
+    login_via_ui(page, live_server, str(logged_in_user.email), LOGGED_IN_PASSWORD)

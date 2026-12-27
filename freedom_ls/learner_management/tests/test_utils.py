@@ -26,6 +26,7 @@ from django.utils import timezone
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.tests.assertions import assert_entry
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseAudience
 from freedom_ls.learner_management.factories import (
@@ -55,7 +56,6 @@ from freedom_ls.learner_management.utils import (
     register_cohort_for_course,
 )
 from freedom_ls.organisations.factories import OrganisationFactory
-from freedom_ls.tests.audit_assertions import assert_entry
 from freedom_ls.tests.factories import SiteFactory
 from freedom_ls.tests.retire import retire
 from freedom_ls.webhooks.models import WebhookEvent

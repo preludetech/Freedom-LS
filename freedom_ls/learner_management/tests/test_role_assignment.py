@@ -17,6 +17,7 @@ from django.test.utils import CaptureQueriesContext
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.tests.assertions import assert_entry
 from freedom_ls.learner_management.factories import (
     CohortFactory,
     StaffMemberFactory,
@@ -48,7 +49,6 @@ from freedom_ls.role_based_permissions.models import (
 )
 from freedom_ls.role_based_permissions.types import SCOPE_OBJECT, Role, SiteRolesConfig
 from freedom_ls.role_based_permissions.utils import assign_object_role, assign_site_role
-from freedom_ls.tests.audit_assertions import assert_entry
 from freedom_ls.tests.factories import SiteFactory
 
 

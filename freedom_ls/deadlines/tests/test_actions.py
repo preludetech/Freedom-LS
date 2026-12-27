@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import REASON_LENGTH, AuditLogEntry
+from freedom_ls.audit_log.tests.assertions import assert_entry
 from freedom_ls.comms.models import Notification
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import ContentCollectionItem, Course
@@ -51,7 +52,6 @@ from freedom_ls.learner_progress.tests.helpers import (
     earlier_run_record,
 )
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
-from freedom_ls.tests.audit_assertions import assert_entry
 from freedom_ls.tests.retire import retired
 
 NOW = datetime(2026, 3, 10, 10, 0, tzinfo=UTC)

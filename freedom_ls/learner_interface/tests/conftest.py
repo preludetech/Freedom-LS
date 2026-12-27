@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import pytest
 
+from freedom_ls.accounts.tests.playwright_fixtures import logged_in_page, logged_in_user
 from freedom_ls.base.tests.analytics_fixtures import stand_in_analytics
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Course
+from freedom_ls.content_engine.tests.fixtures import course_with_topic
 from freedom_ls.learner_progress.tests.quiz_fixtures import (
     course_with_scored_quiz,
     sit_quiz,

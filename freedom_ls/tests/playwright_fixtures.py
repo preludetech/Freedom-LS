@@ -12,18 +12,12 @@ Available fixtures
   via context teardown, which keeps in-test persistence semantics
   (writing to localStorage and navigating again still finds the value)
   intact.
-- ``logged_in_page`` (function): yields a Playwright ``Page`` signed in as
-  ``logged_in_user``, a freshly created, email-verified learner. It calls
-  ``sign_in``, so the browser holds a session without the login form.
 
 ``sign_in(page, live_server, user)`` gives a page's browser context a session
 for ``user``. It builds the session with the Django test client's
 ``force_login`` and adds the session cookie to the context. It does not
-navigate. The educator fixtures in ``educator_interface`` and any test that
-needs a second user or a fresh context use it too.
-
-``_login_via_ui`` drives the allauth login form. It is for a test whose
-subject is signing in; every other test signs in with ``sign_in``.
+navigate. Any signed-in page fixture, and any test that needs a second user or a
+fresh context, uses it.
 
 Why the session is made per test
 --------------------------------
@@ -34,27 +28,14 @@ Playwright browser (a separate DB connection) sees data the test set up.
 of every test, which deletes the user and the ``django_session`` row a cookie
 points at. A ``storage_state`` saved once is therefore dead by the second
 test, so each test builds its session after its user exists.
-
-Composition
------------
-
-``logged_in_page`` depends on ``live_server_site`` (sets the test
-``Site``'s domain to match ``live_server.url`` so site-aware queries hit the
-right row) and ``mock_site_context`` (patches ``_thread_locals.request`` and
-``get_current_site`` for code that runs in the test's own thread: factories,
-view helpers called directly from the test, etc.). The live server itself
-runs in a separate thread and does its own site lookup; the mock is for the
-test process.
 """
 
 import contextlib
-import re
 from collections.abc import Iterator
 
 import pytest
-from allauth.account.models import EmailAddress
 from playwright.sync_api import Error as PlaywrightError
-from playwright.sync_api import Page, Playwright, expect
+from playwright.sync_api import Page, Playwright
 from pytest_django.live_server_helper import LiveServer
 
 from django.conf import settings
@@ -63,9 +44,6 @@ from django.contrib.auth.base_user import AbstractBaseUser
 from django.db import connections
 from django.http import HttpRequest
 from django.test import Client
-
-from freedom_ls.accounts.factories import UserFactory
-from freedom_ls.accounts.models import User
 
 _PAGE_FIXTURE_NAMES = {"page", "logged_in_page"}
 
@@ -131,31 +109,6 @@ def reset_local_storage(request: pytest.FixtureRequest) -> None:
         page.evaluate("window.localStorage.clear(); window.sessionStorage.clear();")
 
 
-def _login_via_ui(
-    page: Page, live_server: LiveServer, email: str, password: str
-) -> None:
-    """Drive the allauth login form using semantic locators."""
-    from conftest import reverse_url  # local to avoid circular import at module load
-
-    login_url = reverse_url(live_server, "account_login")
-    page.goto(login_url)
-
-    # The allauth LoginForm uses ``EmailField`` with label "Email" when
-    # ``ACCOUNT_LOGIN_METHODS == {"email"}`` (set in settings_base.py); the
-    # password field's label is "Password"; the submit button's text is
-    # "Log in", set by the project's own account/login.html override.
-    page.get_by_label("Email").fill(email)
-    # The anchor keeps the show/hide button, labelled "Show password", out of the match.
-    page.get_by_label(re.compile(r"^Password")).fill(password)
-    page.get_by_role("button", name="Log in").click()
-
-    # Auto-wait for the redirect away from the login URL. ``LOGIN_REDIRECT_URL``
-    # is "/" in settings_base.py; assert we left ``account_login`` rather than
-    # asserting the exact destination, since that destination is configured
-    # outside this fixture's concern.
-    expect(page).not_to_have_url(login_url)
-
-
 def sign_in(page: Page, live_server: LiveServer, user: AbstractBaseUser) -> None:
     """Give ``page``'s browser context a session for ``user``, without the login form.
 
@@ -191,39 +144,3 @@ def sign_in(page: Page, live_server: LiveServer, user: AbstractBaseUser) -> None
             }
         ]
     )
-
-
-# Synthetic credential shared by the logged-in fixtures; never persisted.
-_LOGGED_IN_PASSWORD = "testpass"  # noqa: S105  # pragma: allowlist secret
-
-
-@pytest.fixture
-def logged_in_user(db, live_server_site, mock_site_context) -> User:
-    """A fresh, email-verified learner user — the one ``logged_in_page`` signs in.
-
-    Exposed as its own fixture so a test can register this exact user for the
-    course it browses. Content surfaces gate on registration
-    (``decision.can_access_content``), so an E2E test that navigates to course
-    item content must register *this* user, not an unrelated one.
-    """
-    user: User = UserFactory(password=_LOGGED_IN_PASSWORD)
-
-    # A verified primary address, for pages that read it. ``sign_in`` skips the
-    # login form, so allauth never checks this address itself.
-    EmailAddress.objects.get_or_create(
-        user=user,
-        email=user.email,
-        defaults={"verified": True, "primary": True},
-    )
-    return user
-
-
-@pytest.fixture
-def logged_in_page(page: Page, live_server: LiveServer, logged_in_user: User) -> Page:
-    """Yield a Playwright ``Page`` signed in as ``logged_in_user``.
-
-    The session is made with ``sign_in`` per test; see the module docstring for
-    why a session saved once cannot be reused.
-    """
-    sign_in(page, live_server, logged_in_user)
-    return page

@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.tests.assertions import assert_entry
 from freedom_ls.content_engine.factories import (
     ContentCollectionItemFactory,
     CourseFactory,
@@ -45,7 +46,6 @@ from freedom_ls.learner_progress.factories import CourseProgressFactory
 from freedom_ls.learner_progress.models import CourseProgress
 from freedom_ls.learner_progress.tests.helpers import earlier_run_record
 from freedom_ls.site_aware_models.factories import SiteTimeZoneConfigFactory
-from freedom_ls.tests.audit_assertions import assert_entry
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("mock_site_context")]
 

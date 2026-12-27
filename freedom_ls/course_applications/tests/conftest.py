@@ -4,6 +4,9 @@ import pytest
 
 from django.contrib.sites.models import Site
 
+from freedom_ls.accounts.tests.fixtures import legal_repo_mock, mock_legal_blobs
+from freedom_ls.accounts.tests.playwright_fixtures import logged_in_page, logged_in_user
+from freedom_ls.content_engine.tests.fixtures import course_with_topic
 from freedom_ls.site_aware_models.tests.site_context import mock_site_context
 from freedom_ls.tests.app_guards import app_not_installed, ignore_tests_unless_installed
 

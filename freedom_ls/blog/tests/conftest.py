@@ -6,6 +6,7 @@ import pytest
 from django.test import override_settings
 from django.urls import clear_url_caches
 
+from freedom_ls.content_engine.tests.fixtures import article_with_image
 from freedom_ls.site_aware_models.tests.site_context import mock_site_context
 from freedom_ls.tests.app_guards import ignore_tests_unless_installed
 

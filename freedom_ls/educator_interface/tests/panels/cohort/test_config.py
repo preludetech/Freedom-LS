@@ -31,6 +31,7 @@ from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.tests.assertions import assert_entry
 from freedom_ls.educator_interface.events import COHORT_CHANGED
 from freedom_ls.educator_interface.forms import CohortForm
 from freedom_ls.educator_interface.panels.cohort.config import (
@@ -42,7 +43,6 @@ from freedom_ls.learner_management.models import Cohort
 from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.models import Organisation
 from freedom_ls.role_based_permissions.utils import assign_object_role
-from freedom_ls.tests.audit_assertions import assert_entry
 
 
 def _ctx(request: HttpRequest) -> PanelContext:

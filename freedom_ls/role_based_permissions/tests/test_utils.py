@@ -19,6 +19,7 @@ from django.db.models import QuerySet
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.audit_log.models import AuditLogEntry
+from freedom_ls.audit_log.tests.assertions import assert_entry
 from freedom_ls.audit_log.writer import subject_key
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
@@ -53,7 +54,6 @@ from freedom_ls.role_based_permissions.utils import (
     get_object_roles,
     sync_user_object_permissions,
 )
-from freedom_ls.tests.audit_assertions import assert_entry
 
 _JANUARY = datetime(2026, 1, 1, tzinfo=UTC)
 _MID_JANUARY = datetime(2026, 1, 15, tzinfo=UTC)
