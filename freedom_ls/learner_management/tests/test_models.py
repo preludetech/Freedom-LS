@@ -34,9 +34,7 @@ from freedom_ls.organisations.factories import OrganisationFactory
 from freedom_ls.organisations.utils import get_default_organisation
 
 
-# self_register, the service behind self-service course access, keys on Learner:
-# the Learner it creates, its idempotence, and reactivation of an inactive
-# registration.
+# self_register is the service behind self-service course access.
 @pytest.mark.django_db
 def test_self_registering_creates_a_learner_on_the_default_organisation(
     mock_site_context, site, course_with_topic
