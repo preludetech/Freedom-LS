@@ -3,8 +3,8 @@
 Proves: on a phone no control on the cohorts page or in the dialog is under
 44px to the touch, and the dialog footer's buttons keep their desktop look
 (under 40px tall) with hit areas that do not overlap; the footer's actions sit
-at the right edge at 375px, and still do on a page narrow enough to wrap the
-footer; on desktop the footer's buttons are full height, "Add and add another"
+at the right edge at 375px, and still do, level with Cancel, on a page narrow
+enough to wrap them; on desktop the footer's buttons are full height, "Add and add another"
 keeps the dialog open with an empty field, and "Add" opens the last cohort's
 page while the first cohort exists."""
 
@@ -67,11 +67,8 @@ def _assert_footer_buttons_are_small_with_tall_hit_areas(footer: Locator) -> Non
 
 
 def _assert_footer_actions_stay_right_when_wrapped(page: Page, footer: Locator) -> None:
-    """Once the footer wraps, its actions row must still end at the right edge.
-
-    The actions wrapper was once only as wide as its content, so its right
-    alignment did nothing on its own row below Cancel.
-    """
+    """On a page too narrow for one row the actions wrap among themselves: Add
+    stays at the right edge, with Cancel level with it at the bottom left."""
     add = footer.get_by_role("button", name="Add", exact=True)
     add_another = footer.get_by_role("button", name="Add and add another")
     cancel = footer.get_by_role("button", name="Cancel")
@@ -87,8 +84,12 @@ def _assert_footer_actions_stay_right_when_wrapped(page: Page, footer: Locator) 
         + 2 * FOOTER_PADDING
     )
     page.set_viewport_size({"width": int(one_row_width) - 8, "height": 812})
-    assert _box(add, "when narrowed")["y"] > _box(cancel, "when narrowed")["y"], (
+    add_top = _box(add, "when narrowed")["y"]
+    assert add_top > _box(add_another, "when narrowed")["y"], (
         "the footer should wrap when it is narrower than its buttons"
+    )
+    assert abs(add_top - _box(cancel, "when narrowed")["y"]) <= 1, (
+        "Cancel not level with Add when wrapped"
     )
     _assert_add_at_right_edge(footer, add, "when wrapped")
 
