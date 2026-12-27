@@ -8,7 +8,7 @@ import pytest
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory, override_settings
-from django.urls import ResolverMatch, resolve
+from django.urls import ResolverMatch, resolve, reverse
 
 from freedom_ls.base.analytics_events import (
     AnalyticsEvent,
@@ -252,22 +252,23 @@ class TestVisitorCountry:
 
 class TestAdPixelsAllowed:
     @pytest.mark.parametrize(
-        ("country", "path", "expected"),
+        ("country", "expected"),
         [
-            ("ZA", "/", True),
-            ("DE", "/", False),
-            ("GB", "/", False),
-            ("CH", "/", False),
-            ("NO", "/", False),
-            ("XX", "/", False),
-            (None, "/", False),
+            ("ZA", True),
+            ("DE", False),
+            ("GB", False),
+            ("CH", False),
+            ("NO", False),
+            ("XX", False),
+            (None, False),
         ],
     )
     @override_settings(VISITOR_COUNTRY_HEADER="X-Visitor-Country")
     def test_allowed_only_for_a_known_non_consent_policy_country(
-        self, country: str | None, path: str, expected: bool
+        self, country: str | None, expected: bool, stand_in_pages: None
     ) -> None:
         headers = {} if country is None else {"HTTP_X_VISITOR_COUNTRY": country}
+        path = reverse("stand_in_dashboard")
         request = RequestFactory().get(path, **headers)
         request.resolver_match = resolve(path)
 

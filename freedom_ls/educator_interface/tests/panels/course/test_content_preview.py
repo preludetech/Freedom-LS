@@ -1773,7 +1773,8 @@ def test_the_course_details_preview_renders_the_learner_page_and_writes_nothing(
     ]
     for absent in (
         "<form",
-        page_link("course_detail", course_slug=course.slug) + "start",
+        page_link("course_detail", course_slug=course.slug),
+        page_link("initiate_course_access", course_slug=course.slug),
     ):
         assert absent not in _previewed_content(html)
     assert [model.objects.count() for model in counted] == before
