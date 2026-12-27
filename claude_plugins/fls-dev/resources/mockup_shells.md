@@ -180,7 +180,7 @@ Learner | Completion | Last item completed | When | quizzes (no Status column). 
   - Breadcrumb, small and muted: "{Course} > {Part} > {Item}"; the last crumb darker.
   - The page body.
   - The player footer: a top rule, "Previous" (secondary, back arrow) on the left, and
-    "Next" / "Retry quiz" / "Return to course" on the right.
+    "Next" ("Finish Course" on the last item) / "Retry quiz" / "Return to course" on the right.
 
 ### Learner pages
 

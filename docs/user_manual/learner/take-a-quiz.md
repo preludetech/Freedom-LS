@@ -20,6 +20,7 @@ source_files:
   - freedom_ls/learner_interface/templates/learner_interface/course_form_page.html
   - freedom_ls/learner_interface/templates/learner_interface/course_form_complete.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/exam_score_ring.html
+  - freedom_ls/learner_interface/templates/learner_interface/partials/finish_course_button.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/attempt_decision.html
   - freedom_ls/learner_interface/templates/learner_interface/partials/disturbance_note.html
   - freedom_ls/learner_interface/templates/cotton/player-footer.html
@@ -85,9 +86,10 @@ Learner
 
    *As Aisha Khan: the dialog counts her answered questions before she submits.*
 
-8. On the result page, read your score, then select **Next** to carry on with the course.
+8. On the result page, read your score, then select **Next** to carry on with the course. When
+   the quiz is the last item in the course, the button reads **Finish Course**, as it does here.
 
-   ![Result page reading Quiz passed, with the score of 100% and 6 / 6 correct outlined, and a Next button.](../images/learner-take-a-quiz-08.png)
+   ![Result page reading Quiz passed, with the score of 100% and 6 / 6 correct outlined, and a Finish Course button.](../images/learner-take-a-quiz-08.png)
 
    *As Aisha Khan: the result page shows her score and whether she passed.*
 
