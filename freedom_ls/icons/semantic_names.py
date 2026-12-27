@@ -48,6 +48,7 @@ SEMANTIC_ICON_NAMES: set[str] = {
     "form",
     "folder",
     "reference",
+    "image",
     # User/system
     "user",
     "cohort",

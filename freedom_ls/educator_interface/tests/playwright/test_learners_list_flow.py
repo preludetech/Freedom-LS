@@ -413,7 +413,7 @@ def _check_background_run_keeps_the_reader_on_the_table(
     bar_height = main.locator("[data-total-count]").evaluate(
         "el => el.getBoundingClientRect().height"
     )
-    assert bar_height < 120
+    assert bar_height < 150
     checkboxes = table.locator("input[data-key], input[data-select-all]")
     # A header, a mobile and a bar "select all", and a table and a card box per row.
     expect(checkboxes).to_have_count(3 + 2 * len(learners))

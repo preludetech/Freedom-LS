@@ -222,6 +222,11 @@
         @apply text-sm font-semibold text-muted px-2
     }
 
+    /* The name of a panel form field drawn as a group of controls reads as that field's label. */
+    [data-field-group] > legend {
+        @apply block font-medium px-0 mb-1
+    }
+
     form {
         @apply space-y-2
     }

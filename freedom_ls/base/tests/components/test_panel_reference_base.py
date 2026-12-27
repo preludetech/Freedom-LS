@@ -12,9 +12,10 @@ from contextlib import contextmanager
 
 import pytest
 import pytest_django.fixtures
+from panel_framework.reference import component_reference
 
 from django.contrib.auth import get_user_model
-from django.template.loader import render_to_string
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.test import Client, RequestFactory
 from django.urls import NoReverseMatch, clear_url_caches, reverse
 
@@ -23,9 +24,8 @@ pytestmark = pytest.mark.django_db
 
 def _render() -> str:
     request = RequestFactory().get("/panel-framework/components/")
-    return render_to_string(
-        "panel_framework/reference/component_reference.html", request=request
-    )
+    request.user = _make_staff_user()
+    return component_reference(request).content.decode()
 
 
 def test_the_reference_page_fills_its_blocks_and_loads_the_alpine_components(
@@ -40,12 +40,13 @@ def test_the_reference_page_fills_its_blocks_and_loads_the_alpine_components(
     assert "panel_framework/js/alpine-components.js" in html
 
 
-def _make_staff_user() -> object:
-    return get_user_model().objects.create_user(
+def _make_staff_user() -> AbstractBaseUser:
+    user: AbstractBaseUser = get_user_model().objects.create_user(
         email="staff@test.local",
         password="testpass",  # pragma: allowlist secret
         is_staff=True,
     )
+    return user
 
 
 class _FakeDebugToolbarModule:
