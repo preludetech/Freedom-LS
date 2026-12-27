@@ -13,6 +13,11 @@ from pathlib import Path
 
 import pytest
 
+from freedom_ls.tests.app_guards import app_not_installed
+
+if app_not_installed("freedom_ls.course_applications"):
+    pytest.skip("course_applications not installed", allow_module_level=True)
+
 pytest_plugins = ["pytester"]
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -75,9 +80,9 @@ def test_appconfig_path_install_is_recognised_by_guards(
     guarded_module = (
         REPO_ROOT
         / "freedom_ls"
-        / "course_access"
+        / "dev_tools"
         / "tests"
-        / "test_visibility_enforcing_backend.py"
+        / "test_danger_commands_with_applications.py"
     )
     result = pytester.runpytest_subprocess(
         "--co",

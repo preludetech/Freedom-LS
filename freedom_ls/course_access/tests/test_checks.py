@@ -5,18 +5,12 @@ from __future__ import annotations
 import pytest
 
 from django.apps import apps
-from django.conf import settings
 from django.test import override_settings
 
 from freedom_ls.content_engine.factories import CourseFactory
 
 DEFAULT_BACKEND = "freedom_ls.course_access.backends.FreeOnlyCourseAccessBackend"
-APPLICATION_BACKEND = (
-    "freedom_ls.course_applications.backends.ApplicationCourseAccessBackend"
-)
-INSTALLED_APPS_WITHOUT_COURSE_APPLICATIONS = [
-    app for app in settings.INSTALLED_APPS if app != "freedom_ls.course_applications"
-]
+UNINSTALLED_APP_BACKEND = "freedom_ls.not_an_app.backends.Backend"
 
 
 @pytest.mark.django_db
@@ -142,11 +136,8 @@ class TestPreviewOverridesDisabledInProductionCheck:
 class TestCourseAccessBackendAppInstalledCheck:
     """E003: warn when COURSE_ACCESS_BACKEND names an app that isn't installed."""
 
-    @override_settings(
-        COURSE_ACCESS_BACKEND=APPLICATION_BACKEND,
-        INSTALLED_APPS=INSTALLED_APPS_WITHOUT_COURSE_APPLICATIONS,
-    )
-    def test_fires_when_course_applications_app_is_not_installed(self):
+    @override_settings(COURSE_ACCESS_BACKEND=UNINSTALLED_APP_BACKEND)
+    def test_fires_when_the_backends_app_is_not_installed(self):
         from freedom_ls.course_access.checks import (
             check_course_access_backend_app_installed,
         )
@@ -156,8 +147,8 @@ class TestCourseAccessBackendAppInstalledCheck:
         assert len(errors) == 1
         assert errors[0].id == "freedom_ls_course_access.E003"
 
-    @override_settings(COURSE_ACCESS_BACKEND=APPLICATION_BACKEND)
-    def test_silent_for_reference_config(self):
+    @override_settings(COURSE_ACCESS_BACKEND=DEFAULT_BACKEND)
+    def test_silent_when_the_backends_app_is_installed(self):
         from freedom_ls.course_access.checks import (
             check_course_access_backend_app_installed,
         )
@@ -186,7 +177,7 @@ class TestCourseAccessBackendAppInstalledCheck:
 
         assert errors == []
 
-    @override_settings(COURSE_ACCESS_BACKEND="freedom_ls.not_an_app.backends.Backend")
+    @override_settings(COURSE_ACCESS_BACKEND=UNINSTALLED_APP_BACKEND)
     def test_silent_when_app_configs_excludes_course_access(self):
         from freedom_ls.course_access.checks import (
             check_course_access_backend_app_installed,

@@ -1,1 +1,3 @@
+from freedom_ls.base.tests.page_link_fixtures import stand_in_pages
+from freedom_ls.course_access.tests.access_fixtures import stand_in_gated_backend
 from freedom_ls.site_aware_models.tests.site_context import mock_site_context

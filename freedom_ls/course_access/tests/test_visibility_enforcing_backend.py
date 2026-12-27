@@ -1,6 +1,6 @@
 """Tests for VisibilityEnforcingBackend and loader wrapping.
 
-Parametrised over both FreeOnlyCourseAccessBackend and ApplicationCourseAccessBackend
+Parametrised over both FreeOnlyCourseAccessBackend and StandInGatedBackend
 to prove enforcement is structural (the wrapper, not the inner backend).
 """
 
@@ -12,20 +12,19 @@ import pytest
 
 from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, override_settings
-from django.urls import reverse
+from django.utils.module_loading import import_string
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.base.page_links import page_link
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseVisibility
 from freedom_ls.course_access.loader import get_course_access_backend
-from freedom_ls.tests.app_guards import app_not_installed
-from freedom_ls.tests.retire import retire
-
-if app_not_installed("freedom_ls.course_applications"):
-    pytest.skip("course_applications not installed", allow_module_level=True)
-
-from freedom_ls.course_applications.factories import CourseApplicationFactory
-from freedom_ls.course_applications.tests.helpers import anonymous_request_holding
+from freedom_ls.course_access.tests.stand_in_backends import (
+    STAND_IN_GATED_ACCESS_TYPE,
+    STAND_IN_GATED_BACKEND,
+    STAND_IN_GATED_BADGE,
+    STAND_IN_GATED_CONTRIBUTION,
+)
 from freedom_ls.learner_management.factories import (
     CohortCourseRegistrationFactory,
     CohortFactory,
@@ -33,31 +32,29 @@ from freedom_ls.learner_management.factories import (
     LearnerCourseRegistrationFactory,
 )
 from freedom_ls.learner_management.tests.helpers import AUDIENCE_CASES
+from freedom_ls.tests.retire import retire
 
 BACKEND_PATHS = [
     "freedom_ls.course_access.backends.FreeOnlyCourseAccessBackend",
-    "freedom_ls.course_applications.backends.ApplicationCourseAccessBackend",
+    STAND_IN_GATED_BACKEND,
 ]
 
 
 def _decision_for(backend_path, *, user, course):
     """Resolve the configured backend and return its access decision."""
     with override_settings(COURSE_ACCESS_BACKEND=backend_path):
-        get_course_access_backend.cache_clear()
         return get_course_access_backend().get_access(user=user, course=course)
 
 
 def _filter_visible_for(backend_path, *, user, courses):
     """Resolve the configured backend and return its filtered queryset."""
     with override_settings(COURSE_ACCESS_BACKEND=backend_path):
-        get_course_access_backend.cache_clear()
         return get_course_access_backend().filter_visible(user=user, courses=courses)
 
 
 def _backend_for(backend_path):
     """Resolve the configured (visibility-wrapped) backend instance."""
     with override_settings(COURSE_ACCESS_BACKEND=backend_path):
-        get_course_access_backend.cache_clear()
         return get_course_access_backend()
 
 
@@ -67,7 +64,7 @@ class TestVisibilityEnforcingBackendGetAccess:
     """VisibilityEnforcingBackend.get_access — parametrised over both inner backends."""
 
     def test_coming_soon_unregistered_gets_the_interested_decision(
-        self, mock_site_context, backend_path
+        self, mock_site_context, backend_path, stand_in_pages
     ):
         course = CourseFactory(
             slug="my-coming-course", visibility=CourseVisibility.COMING_SOON
@@ -77,9 +74,8 @@ class TestVisibilityEnforcingBackendGetAccess:
 
         assert decision.can_access_content is False
         assert decision.can_self_register is False
-        assert decision.cta_url == reverse(
-            "course_interest:express_interest",
-            kwargs={"course_slug": "my-coming-course"},
+        assert decision.cta_url == page_link(
+            "express_interest", course_slug="my-coming-course"
         )
 
     def test_coming_soon_acquisition_subtext_does_not_promise_email_notification(
@@ -322,76 +318,74 @@ class TestVisibilityEnforcingBackendDelegatesAccessModel:
         assert badge is not None
         assert badge.label == "Free"
 
-    def test_dashboard_contributions_empty_without_applications(
+    def test_dashboard_contributions_are_the_inner_backends(
         self, mock_site_context, backend_path
     ):
         user = UserFactory()
         backend = _backend_for(backend_path)
+        inner = import_string(backend_path)()
 
-        assert backend.get_dashboard_contributions(user=user) == []
+        assert backend.get_dashboard_contributions(
+            user=user
+        ) == inner.get_dashboard_contributions(user=user)
 
-    def test_dashboard_contributions_for_request_empty_without_applications(
+    def test_dashboard_contributions_for_request_are_the_inner_backends(
         self, mock_site_context, backend_path
     ):
         request = RequestFactory().get("/")
         request.user = AnonymousUser()
         request.session = {}
         backend = _backend_for(backend_path)
+        inner = import_string(backend_path)()
 
-        assert backend.get_dashboard_contributions_for_request(request=request) == []
+        assert backend.get_dashboard_contributions_for_request(
+            request=request
+        ) == inner.get_dashboard_contributions_for_request(request=request)
 
 
 @pytest.mark.django_db
-class TestVisibilityEnforcingBackendDelegatesToApplicationBackend:
+@pytest.mark.usefixtures("stand_in_gated_backend")
+class TestVisibilityEnforcingBackendDelegatesToStandInBackend:
     """Delegation returns the inner backend's own answer — not a wrapper default.
 
-    Uses the application backend, whose answers differ from the free backend's, so
+    Uses the stand-in gated backend, whose answers differ from the free backend's, so
     these tests would fail if the wrapper hard-coded free values instead of delegating.
     """
 
-    application_backend = (
-        "freedom_ls.course_applications.backends.ApplicationCourseAccessBackend"
-    )
-
-    def test_application_gated_is_accessible_for_free_delegates_false(
-        self, mock_site_context
-    ):
-        course = CourseFactory(access_config={"access_type": "application_gated"})
-        backend = _backend_for(self.application_backend)
+    def test_gated_is_accessible_for_free_delegates_false(self, mock_site_context):
+        course = CourseFactory(
+            access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE}
+        )
+        backend = get_course_access_backend()
 
         assert backend.is_accessible_for_free(course=course) is False
 
-    def test_application_gated_badge_delegates_by_application_label(
+    def test_gated_badge_delegates_the_inner_badge(self, mock_site_context):
+        course = CourseFactory(
+            access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE}
+        )
+        backend = get_course_access_backend()
+
+        assert backend.get_access_badge(course=course) == STAND_IN_GATED_BADGE
+
+    def test_dashboard_contributions_delegates_the_inner_panel(self, mock_site_context):
+        backend = get_course_access_backend()
+
+        contributions = backend.get_dashboard_contributions(user=UserFactory())
+
+        assert contributions == [STAND_IN_GATED_CONTRIBUTION]
+
+    def test_dashboard_contributions_for_request_delegates_the_inner_panel(
         self, mock_site_context
     ):
-        course = CourseFactory(access_config={"access_type": "application_gated"})
-        backend = _backend_for(self.application_backend)
-
-        badge = backend.get_access_badge(course=course)
-
-        assert badge is not None
-        assert badge.label == "By application"
-
-    def test_dashboard_contributions_delegates_application_panel(
-        self, mock_site_context
-    ):
-        application = CourseApplicationFactory()
-        backend = _backend_for(self.application_backend)
-
-        contributions = backend.get_dashboard_contributions(user=application.user)
-
-        assert len(contributions) == 1
-
-    def test_dashboard_contributions_for_request_delegates_anonymous_drafts(
-        self, mock_site_context
-    ):
-        application = CourseApplicationFactory(anonymous_draft=True)
-        request = anonymous_request_holding(application.anonymous_applicant)
-        backend = _backend_for(self.application_backend)
+        request = RequestFactory().get("/")
+        request.user = AnonymousUser()
+        request.session = {}
+        backend = get_course_access_backend()
 
         contributions = backend.get_dashboard_contributions_for_request(request=request)
 
-        assert [c.context["applications"] for c in contributions] == [[application]]
+        assert contributions == [STAND_IN_GATED_CONTRIBUTION]
 
 
 @pytest.mark.django_db

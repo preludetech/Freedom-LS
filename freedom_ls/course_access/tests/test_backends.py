@@ -14,6 +14,7 @@ from django.test.utils import CaptureQueriesContext
 
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
+from freedom_ls.base.page_links import page_link
 from freedom_ls.content_engine.factories import CourseFactory, TopicFactory
 from freedom_ls.content_engine.models import Course
 from freedom_ls.course_access.backends import (
@@ -196,10 +197,8 @@ class TestFreeOnlyCourseAccessBackendGetAccess:
     """FreeOnlyCourseAccessBackend.get_access."""
 
     def test_anonymous_user_on_a_free_course_is_offered_self_registration(
-        self, mock_site_context
+        self, mock_site_context, stand_in_pages
     ):
-        from django.urls import reverse
-
         course = CourseFactory(slug="my-course", access_config={"access_type": "free"})
         backend = FreeOnlyCourseAccessBackend()
         decision = backend.get_access(user=AnonymousUser(), course=course)
@@ -207,9 +206,8 @@ class TestFreeOnlyCourseAccessBackendGetAccess:
         assert decision.can_self_register is True
         assert decision.can_access_content is False
         assert decision.is_accessible_for_free is True
-        assert decision.cta_url == reverse(
-            "learner_interface:initiate_course_access",
-            kwargs={"course_slug": "my-course"},
+        assert decision.cta_url == page_link(
+            "initiate_course_access", course_slug="my-course"
         )
 
     def test_is_accessible_for_free_is_true_with_no_queries(
@@ -240,10 +238,8 @@ class TestFreeOnlyCourseAccessBackendGetAccess:
             assert backend.get_access_badge(course=course) == AccessBadge(label="Free")
 
     def test_registered_user_on_a_free_course_continues_to_course_home(
-        self, mock_site_context
+        self, mock_site_context, stand_in_pages
     ):
-        from django.urls import reverse
-
         course = CourseFactory(slug="my-course", access_config={"access_type": "free"})
         user = UserFactory()
         LearnerCourseRegistrationFactory(
@@ -255,10 +251,7 @@ class TestFreeOnlyCourseAccessBackendGetAccess:
         assert decision.can_access_content is True
         assert decision.can_self_register is False
         assert decision.is_accessible_for_free is True
-        assert decision.cta_url == reverse(
-            "learner_interface:course_home",
-            kwargs={"course_slug": "my-course"},
-        )
+        assert decision.cta_url == page_link("course_home", course_slug="my-course")
 
     def test_cohort_registered_user_gets_continue(self, mock_site_context):
         from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
@@ -376,8 +369,6 @@ def test_deadline_wrapper_overrides_every_backend_method():
 def test_loader_wraps_the_deadline_backend_inside_the_visibility_backend(
     mock_site_context,
 ):
-    get_course_access_backend.cache_clear()
-
     backend = get_course_access_backend()
 
     assert isinstance(backend, VisibilityEnforcingBackend)
@@ -482,9 +473,7 @@ class TestDeadlineEnforcingBackendGetAccess:
         user = _registered_learner(course)
 
         with override_settings(OVERRIDE_COURSE_ACCESS_TO_FREE=True):
-            get_course_access_backend.cache_clear()
             decision = get_course_access_backend().get_access(user=user, course=course)
-        get_course_access_backend.cache_clear()
 
         assert decision.can_access_content is True
         assert decision.access_ended_at is None

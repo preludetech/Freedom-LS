@@ -10,22 +10,17 @@ from django.test import override_settings
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.content_engine.models import Course, CourseVisibility
-from freedom_ls.course_access.backends import AccessBadge, FreeOnlyCourseAccessBackend
+from freedom_ls.course_access.backends import FreeOnlyCourseAccessBackend
 from freedom_ls.course_access.loader import get_course_access_backend
 from freedom_ls.course_access.overrides import (
     is_coming_soon_for_display,
 )
+from freedom_ls.course_access.tests.stand_in_backends import (
+    STAND_IN_GATED_ACCESS_TYPE,
+    STAND_IN_GATED_BADGE,
+    STAND_IN_GATED_CTA_LABEL,
+)
 from freedom_ls.learner_management.factories import LearnerCourseRegistrationFactory
-from freedom_ls.tests.app_guards import app_not_installed
-
-APPLICATION_BACKEND = (
-    "freedom_ls.course_applications.backends.ApplicationCourseAccessBackend"
-)
-
-requires_course_applications = pytest.mark.skipif(
-    app_not_installed("freedom_ls.course_applications"),
-    reason="course_applications not installed",
-)
 
 
 @pytest.mark.django_db
@@ -53,21 +48,19 @@ class TestIsComingSoonForDisplay:
             assert is_coming_soon_for_display(course) is False
 
 
-@requires_course_applications
 @pytest.mark.django_db
+@pytest.mark.usefixtures("stand_in_gated_backend")
 class TestAccessOverrideOnGatedCourse:
     def test_the_override_gives_free_answers_and_writes_nothing(
         self, mock_site_context
     ):
         course = CourseFactory(
-            access_config={"access_type": "application_gated"},
+            access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE},
             visibility=CourseVisibility.PUBLISHED,
         )
         with override_settings(
-            COURSE_ACCESS_BACKEND=APPLICATION_BACKEND,
             OVERRIDE_COURSE_ACCESS_TO_FREE=True,
         ):
-            get_course_access_backend.cache_clear()
             backend = get_course_access_backend()
             accessible_for_free = backend.is_accessible_for_free(course=course)
             badge = backend.get_access_badge(course=course)
@@ -78,72 +71,72 @@ class TestAccessOverrideOnGatedCourse:
         assert decision.can_self_register is True
         assert decision.is_accessible_for_free is True
         course.refresh_from_db()
-        assert course.access_config == {"access_type": "application_gated"}
+        assert course.access_config == {"access_type": STAND_IN_GATED_ACCESS_TYPE}
         assert course.visibility == CourseVisibility.PUBLISHED
 
     def test_is_accessible_for_free_false_when_override_off(self, mock_site_context):
-        course = CourseFactory(access_config={"access_type": "application_gated"})
+        course = CourseFactory(
+            access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE}
+        )
         with override_settings(
-            COURSE_ACCESS_BACKEND=APPLICATION_BACKEND,
             OVERRIDE_COURSE_ACCESS_TO_FREE=False,
         ):
-            get_course_access_backend.cache_clear()
             backend = get_course_access_backend()
             result = backend.is_accessible_for_free(course=course)
 
         assert result is False
 
-    def test_get_access_badge_reads_by_application_when_override_off(
+    def test_get_access_badge_is_the_inner_backends_when_override_off(
         self, mock_site_context
     ):
-        course = CourseFactory(access_config={"access_type": "application_gated"})
+        course = CourseFactory(
+            access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE}
+        )
         with override_settings(
-            COURSE_ACCESS_BACKEND=APPLICATION_BACKEND,
             OVERRIDE_COURSE_ACCESS_TO_FREE=False,
         ):
-            get_course_access_backend.cache_clear()
             backend = get_course_access_backend()
             badge = backend.get_access_badge(course=course)
 
-        assert badge == AccessBadge(label="By application")
+        assert badge == STAND_IN_GATED_BADGE
 
-    def test_unregistered_get_access_requires_application_when_override_off(
+    def test_unregistered_get_access_is_the_inner_backends_when_override_off(
         self, mock_site_context
     ):
-        course = CourseFactory(access_config={"access_type": "application_gated"})
+        course = CourseFactory(
+            access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE}
+        )
         with override_settings(
-            COURSE_ACCESS_BACKEND=APPLICATION_BACKEND,
             OVERRIDE_COURSE_ACCESS_TO_FREE=False,
         ):
-            get_course_access_backend.cache_clear()
             decision = get_course_access_backend().get_access(
                 user=UserFactory(), course=course
             )
 
-        assert decision.cta_label == "Apply now"
+        assert decision.cta_label == STAND_IN_GATED_CTA_LABEL
         assert decision.is_accessible_for_free is False
 
     def test_registered_learner_can_access_content_when_override_on(
         self, mock_site_context
     ):
-        course = CourseFactory(access_config={"access_type": "application_gated"})
+        course = CourseFactory(
+            access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE}
+        )
         user = UserFactory()
         LearnerCourseRegistrationFactory(
             learner__user=user, course=course, is_active=True
         )
         with override_settings(
-            COURSE_ACCESS_BACKEND=APPLICATION_BACKEND,
             OVERRIDE_COURSE_ACCESS_TO_FREE=True,
         ):
-            get_course_access_backend.cache_clear()
             decision = get_course_access_backend().get_access(user=user, course=course)
 
         assert decision.cta_label == "Continue"
         assert decision.can_access_content is True
 
 
-@requires_course_applications
 @pytest.mark.django_db
+@pytest.mark.usefixtures("stand_in_gated_backend")
 class TestVisibilityInterceptTakesPriorityOverAccessOverride:
     """Visibility intercepts (coming_soon/hidden) still short-circuit get_access
     when only the access override is on and the visibility override is off —
@@ -155,14 +148,12 @@ class TestVisibilityInterceptTakesPriorityOverAccessOverride:
     ):
         course = CourseFactory(
             visibility=CourseVisibility.HIDDEN,
-            access_config={"access_type": "application_gated"},
+            access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE},
         )
         with override_settings(
-            COURSE_ACCESS_BACKEND=APPLICATION_BACKEND,
             OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE=False,
             OVERRIDE_COURSE_ACCESS_TO_FREE=True,
         ):
-            get_course_access_backend.cache_clear()
             decision = get_course_access_backend().get_access(
                 user=UserFactory(), course=course
             )
@@ -176,14 +167,12 @@ class TestVisibilityInterceptTakesPriorityOverAccessOverride:
     ):
         course = CourseFactory(
             visibility=CourseVisibility.COMING_SOON,
-            access_config={"access_type": "application_gated"},
+            access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE},
         )
         with override_settings(
-            COURSE_ACCESS_BACKEND=APPLICATION_BACKEND,
             OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE=False,
             OVERRIDE_COURSE_ACCESS_TO_FREE=True,
         ):
-            get_course_access_backend.cache_clear()
             decision = get_course_access_backend().get_access(
                 user=UserFactory(), course=course
             )
@@ -225,16 +214,16 @@ class TestFreeOnlyBackendIgnoresTheAccessOverride:
         assert decision.can_access_content is True
 
 
-@requires_course_applications
 @pytest.mark.django_db
+@pytest.mark.usefixtures("stand_in_gated_backend")
 class TestAccessTypeOnGatedCourse:
     def test_access_type_is_free_when_override_on(self, mock_site_context):
-        course = CourseFactory(access_config={"access_type": "application_gated"})
+        course = CourseFactory(
+            access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE}
+        )
         with override_settings(
-            COURSE_ACCESS_BACKEND=APPLICATION_BACKEND,
             OVERRIDE_COURSE_ACCESS_TO_FREE=True,
         ):
-            get_course_access_backend.cache_clear()
             backend = get_course_access_backend()
             result = backend.get_access_type(course=course)
 
@@ -243,16 +232,16 @@ class TestAccessTypeOnGatedCourse:
     def test_access_type_is_the_inner_backends_when_override_off(
         self, mock_site_context
     ):
-        course = CourseFactory(access_config={"access_type": "application_gated"})
+        course = CourseFactory(
+            access_config={"access_type": STAND_IN_GATED_ACCESS_TYPE}
+        )
         with override_settings(
-            COURSE_ACCESS_BACKEND=APPLICATION_BACKEND,
             OVERRIDE_COURSE_ACCESS_TO_FREE=False,
         ):
-            get_course_access_backend.cache_clear()
             backend = get_course_access_backend()
             result = backend.get_access_type(course=course)
 
-        assert result == "application_gated"
+        assert result == STAND_IN_GATED_ACCESS_TYPE
 
 
 @pytest.mark.django_db
@@ -265,7 +254,6 @@ class TestGetAccessVisibilityOverride:
             access_config={"access_type": "free"},
         )
         with override_settings(OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE=True):
-            get_course_access_backend.cache_clear()
             decision = get_course_access_backend().get_access(
                 user=UserFactory(), course=course
             )
@@ -282,7 +270,6 @@ class TestGetAccessVisibilityOverride:
             access_config={"access_type": "free"},
         )
         with override_settings(OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE=False):
-            get_course_access_backend.cache_clear()
             decision = get_course_access_backend().get_access(
                 user=UserFactory(), course=course
             )
@@ -297,7 +284,6 @@ class TestGetAccessVisibilityOverride:
             access_config={"access_type": "free"},
         )
         with override_settings(OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE=True):
-            get_course_access_backend.cache_clear()
             decision = get_course_access_backend().get_access(
                 user=UserFactory(), course=course
             )
@@ -314,7 +300,6 @@ class TestGetAccessVisibilityOverride:
             access_config={"access_type": "free"},
         )
         with override_settings(OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE=False):
-            get_course_access_backend.cache_clear()
             decision = get_course_access_backend().get_access(
                 user=UserFactory(), course=course
             )
@@ -330,7 +315,6 @@ class TestFilterVisibleVisibilityOverride:
     ):
         course = CourseFactory(visibility=CourseVisibility.HIDDEN)
         with override_settings(OVERRIDE_COURSE_VISIBILITY_TO_VISIBLE=True):
-            get_course_access_backend.cache_clear()
             result = get_course_access_backend().filter_visible(
                 user=AnonymousUser(), courses=Course.objects.all()
             )
