@@ -129,7 +129,8 @@ You don't need to keep the page open during a wait.
 
 9. If your last allowed attempt fails, the result page shows a **No attempts left** badge. There is
    no button to try again, here or on the quiz page. Select **Return to course** at the bottom of
-   the result page to leave the quiz.
+   the result page to leave the quiz. When the quiz is the last item in the course, the button
+   reads **Finish Course**.
 
    ![Result page reading Quiz failed, You needed 80% to pass, with the No attempts left badge outlined.](../images/learner-retake-a-quiz-09.png)
 
