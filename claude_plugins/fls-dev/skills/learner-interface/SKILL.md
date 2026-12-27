@@ -17,8 +17,10 @@ The course detail page (`course_detail.html`) describes the course and offers on
 - It holds the course's details (hero, stats, outline, what the course includes) and its CTA:
   enrol, apply or express interest for a visitor; Start, Continue or Review for a registered
   learner.
-- A registered learner always gets a CTA into the player, whatever state their run is in (paused
-  included). Only ended access takes the CTA away.
+- A registered learner gets a CTA into the player, whatever state their run is in (paused
+  included). Two cases take the CTA away: ended access, and a course with no items. A course with
+  no items shows one plain line in the CTA's place that says so.
+- A Start or Continue button shows only where there is an item to open, on every learner page.
 - A state the learner's run is in shows as one plain line under the CTA at most: no callout, no
   button, no form.
 - The outline lists the course's contents: each row is a number, a type icon and a title. A chip,
@@ -107,6 +109,8 @@ What QA checks in a screenshot of a learner page.
 
 - Course detail shows the course's details, one CTA and at most one plain status line: no link,
   button or form that changes the learner's run.
+- A course with no items has no Start or Continue button on its card, row or details page, and its
+  details page says in the button's place that there is nothing in it yet.
 - A course detail outline row shows a number, an icon and a title: no chip (Paused, In progress),
   no label, no date.
 - A control over the learner's run (pause, resume and the like) appears only in the course player.

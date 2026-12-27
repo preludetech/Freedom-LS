@@ -33,7 +33,7 @@ Learner.
 
 ## Steps
 
-1. On your **Dashboard**, find the course under **In progress**. Select the course card, or its **Continue** button, which opens the same page. On a course you haven't started, the button reads **Start**. Each card shows the course's status, the next item you will do and your progress. The **Details** link inside the card goes to the course's details page instead.
+1. On your **Dashboard**, find the course under **In progress**. Select the course card, or its **Continue** button, which opens the same page. On a course you haven't started, the button reads **Start**. A course with no lessons yet has no button. Each card shows the course's status, the next item you will do and your progress. The **Details** link inside the card goes to the course's details page instead.
 
    ![The Dashboard with the In progress section. The card for Receiving Goods, at 25% with Next up: Recording damaged stock, is outlined.](../images/learner-open-a-course-01.png)
 

@@ -1440,27 +1440,31 @@ _AN_INSTANT = datetime(2026, 3, 31, 10, 0, tzinfo=UTC)
 
 
 @pytest.mark.parametrize(
-    ("status", "decision", "expected"),
+    ("status", "decision", "has_items", "expected"),
     [
-        (CourseListingStatus.REGISTERED, _OPEN_DECISION, "start"),
-        (CourseListingStatus.IN_PROGRESS, _OPEN_DECISION, "continue"),
-        (CourseListingStatus.COMPLETE, _OPEN_DECISION, ""),
-        (CourseListingStatus.COMING_SOON, _OPEN_DECISION, ""),
+        (CourseListingStatus.REGISTERED, _OPEN_DECISION, True, "start"),
+        (CourseListingStatus.IN_PROGRESS, _OPEN_DECISION, True, "continue"),
+        (CourseListingStatus.COMPLETE, _OPEN_DECISION, True, ""),
+        (CourseListingStatus.COMING_SOON, _OPEN_DECISION, True, ""),
         (
             CourseListingStatus.IN_PROGRESS,
             replace(_OPEN_DECISION, paused_at=_AN_INSTANT),
+            True,
             "",
         ),
         (
             CourseListingStatus.IN_PROGRESS,
             replace(_OPEN_DECISION, access_ended_at=_AN_INSTANT),
+            True,
             "",
         ),
         (
             CourseListingStatus.IN_PROGRESS,
             replace(_OPEN_DECISION, can_access_content=False),
+            True,
             "",
         ),
+        (CourseListingStatus.REGISTERED, _OPEN_DECISION, False, ""),
     ],
     ids=[
         "registered",
@@ -1470,9 +1474,13 @@ _AN_INSTANT = datetime(2026, 3, 31, 10, 0, tzinfo=UTC)
         "paused",
         "access_ended",
         "content_withheld",
+        "no_items",
     ],
 )
 def test_course_button_action(
-    status: CourseListingStatus, decision: CourseAccessDecision, expected: str
+    status: CourseListingStatus,
+    decision: CourseAccessDecision,
+    has_items: bool,
+    expected: str,
 ) -> None:
-    assert course_button_action(status, decision) == expected
+    assert course_button_action(status, decision, has_items=has_items) == expected

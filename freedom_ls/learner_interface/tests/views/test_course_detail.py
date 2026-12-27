@@ -412,6 +412,27 @@ def test_coming_soon_detail_interested_state_when_interest_exists(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("part_count", [0, 1], ids=["no_children", "an_empty_part"])
+def test_registered_learner_on_a_course_with_no_items_is_offered_no_button(
+    mock_site_context, logged_in_client, part_count
+):
+    """A button would lead back to this page."""
+    course = CourseFactory()
+    ContentCollectionItemFactory.create_batch(
+        part_count, collection_object=course, child_object=CoursePartFactory()
+    )
+    user = UserFactory()
+    LearnerCourseRegistrationFactory(learner__user=user, course=course)
+
+    response = logged_in_client(user).get(_detail_url(course))
+
+    page = lxml.html.fromstring(response.content.decode())
+    assert response.context["start_url"] is None
+    assert page.cssselect('[data-testid="course-no-lessons"]')
+    assert not page.cssselect(".signup-panel a, .signup-panel button")
+
+
+@pytest.mark.django_db
 def test_coming_soon_registered_user_gets_generic_cta_not_express_interest(
     mock_site_context, course_with_topic, logged_in_client
 ):
@@ -2021,20 +2042,3 @@ def test_review_course_opens_the_first_item(three_topic_course):
     link = _cta_link(client, course)
 
     assert link.get("href") == _item_url(course, 1)
-
-
-@pytest.mark.django_db
-def test_start_course_on_a_course_with_no_items_opens_course_home(
-    mock_site_context,
-):
-    course = CourseFactory()
-    user = UserFactory()
-    client = Client()
-    client.force_login(user)
-    course_progress_record(course, user)
-
-    link = _cta_link(client, course)
-
-    assert link.get("href") == reverse(
-        "learner_interface:course_home", kwargs={"course_slug": course.slug}
-    )

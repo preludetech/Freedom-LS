@@ -307,6 +307,15 @@ def _annotate_next_up(
     setattr(course, "access_ends_at", line.access_ends_at)  # noqa: B010
 
 
+def _has_items(course: Course) -> bool:
+    """Whether the course has anything to open. A course of empty parts has not.
+
+    The walk is memoized on ``course``, so it costs nothing more once the course's
+    index has been built.
+    """
+    return bool(course.viewable_collection_items())
+
+
 def _is_under_way(progress: CourseProgress | None) -> bool:
     """Whether a registered learner has begun the course and not finished it.
 
@@ -329,18 +338,15 @@ def _detail_start_url(
 ) -> str:
     """URL the detail page's CTA button should target.
 
-    Unregistered: initiate_course_access. No items: course_home. Under way: the item
-    the learner should be working on, or the first item when there is none. Not
-    started or finished: the first item, since reviewing starts from the beginning.
+    Unregistered: initiate_course_access. Under way: the item the learner should be
+    working on, or the first item when there is none. Not started or finished: the
+    first item, since reviewing starts from the beginning. The caller offers a
+    registered learner no button on a course with no items.
     """
     if not is_registered:
         return reverse(
             "learner_interface:initiate_course_access",
             kwargs={"course_slug": course.slug},
-        )
-    if not course_index:
-        return reverse(
-            "learner_interface:course_home", kwargs={"course_slug": course.slug}
         )
     if _is_under_way(course_progress):
         reached = reached_entry(course_index)
@@ -437,9 +443,6 @@ def _annotate_registered_courses(
         # backend (e.g. subscription-gated) could revoke access without a
         # separate check.
         course_decision = decisions[course.pk]
-        setattr(  # noqa: B010
-            course, "button_action", course_button_action(status, course_decision)
-        )
         setattr(course, "access_ended_at", course_decision.access_ended_at)  # noqa: B010
         setattr(course, "paused_at", course_decision.paused_at)  # noqa: B010
         setattr(  # noqa: B010
@@ -458,6 +461,11 @@ def _annotate_registered_courses(
                 policies_by_record.get(record.pk) if record is not None else None
             ),
             now=now,
+        )
+        setattr(  # noqa: B010
+            course,
+            "button_action",
+            course_button_action(status, course_decision, has_items=_has_items(course)),
         )
 
 
@@ -961,9 +969,6 @@ def all_courses(request: HttpRequest) -> HttpResponse:
         _stamp_single_organisation(course)
         if entry.status in in_player:
             decision = decisions[course.pk]
-            setattr(  # noqa: B010
-                course, "button_action", course_button_action(entry.status, decision)
-            )
             setattr(course, "access_ended_at", decision.access_ended_at)  # noqa: B010
             setattr(course, "paused_at", decision.paused_at)  # noqa: B010
             setattr(course, "planned_resume_on", decision.planned_resume_on)  # noqa: B010
@@ -977,6 +982,13 @@ def all_courses(request: HttpRequest) -> HttpResponse:
                 course_deadlines=None,
                 deadline_policy=None,
                 now=now,
+            )
+            setattr(  # noqa: B010
+                course,
+                "button_action",
+                course_button_action(
+                    entry.status, decision, has_items=_has_items(course)
+                ),
             )
         courses_with_attrs.append(course)
 
@@ -1071,9 +1083,14 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
     secondary_cta_label: str | None = None
     secondary_cta_url: str | None = None
     access_ended = decision.access_ended_at is not None
+    has_no_lessons = is_registered and not access_ended and not _has_items(course)
     if access_ended:
         # An ended learner is offered nothing to start, continue or register for. A
         # paused learner keeps the CTA: the player is where the pause shows and ends.
+        start_url = None
+        cta_label = None
+    elif has_no_lessons:
+        # The player sends a learner with nothing to open back to this page.
         start_url = None
         cta_label = None
     elif is_registered:
@@ -1162,6 +1179,7 @@ def course_detail(request: HttpRequest, course_slug: str) -> HttpResponse:
             "children": children,
             "is_registered": is_registered,
             "is_coming_soon": is_coming_soon,
+            "has_no_lessons": has_no_lessons,
             "start_url": start_url,
             "cta_label": cta_label,
             "secondary_cta_label": secondary_cta_label,
@@ -1464,9 +1482,8 @@ def course_home(request, course_slug):
         return redirect("learner_interface:course_detail", course_slug=course_slug)
 
     index = get_resume_index(request.user, course)
-    # The resume index is 1 even when there is no item 1. The walk is memoized on
-    # `course`, so it costs nothing more when the resume lookup already made it.
-    if not course.viewable_collection_items():
+    # The resume index is 1 even when there is no item 1.
+    if not _has_items(course):
         return redirect("learner_interface:course_detail", course_slug=course_slug)
     return redirect(
         "learner_interface:view_course_item",

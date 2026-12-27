@@ -1666,6 +1666,20 @@ def test_card_shows_a_learner_registered_today_a_fixed_past_date_missed(
 
 
 @pytest.mark.django_db
+def test_in_progress_card_of_a_course_with_no_items_has_no_button(
+    mock_site_context, logged_in_client
+):
+    user = UserFactory()
+    course = CourseFactory()
+    LearnerCourseRegistrationFactory(learner__user=user, course=course)
+
+    response = logged_in_client(user).get(reverse("learner_interface:dashboard"))
+
+    assert rendered_section(response, "in-progress").courses == [course]
+    assert 'data-testid="course-primary-button"' not in response.content.decode()
+
+
+@pytest.mark.django_db
 @pytest.mark.parametrize(
     ("progress_percentage", "action"), [(0, "start"), (40, "continue")]
 )

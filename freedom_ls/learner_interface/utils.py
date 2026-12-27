@@ -206,12 +206,14 @@ def derive_listing_status(
 
 
 def course_button_action(
-    status: CourseListingStatus, decision: CourseAccessDecision
+    status: CourseListingStatus, decision: CourseAccessDecision, *, has_items: bool
 ) -> str:
     """What a card's button into the course does: "start", "continue", or "" for no
-    button. A paused course, ended access and withheld content have nothing to open."""
+    button. A paused course, ended access, withheld content and a course with no items
+    have nothing to open."""
     if (
-        decision.paused_at
+        not has_items
+        or decision.paused_at
         or decision.access_ended_at
         or not decision.can_access_content
     ):

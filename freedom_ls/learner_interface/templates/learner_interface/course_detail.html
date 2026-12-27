@@ -82,9 +82,13 @@
                             view.{% endcomment %}
                             {% include "course_interest/partials/express_interest_cta.html" with is_interested=course.is_interested %}
                         {% else %}
-                            <c-button href="{{ start_url }}" class="w-full">
-                                {{ cta_label }}
-                            </c-button>
+                            {% if has_no_lessons %}
+                                <p data-testid="course-no-lessons">This course has no lessons yet.</p>
+                            {% else %}
+                                <c-button href="{{ start_url }}" class="w-full">
+                                    {{ cta_label }}
+                                </c-button>
+                            {% endif %}
                             {% if secondary_cta_label and secondary_cta_url %}
                                 <c-button href="{{ secondary_cta_url }}" variant="link" class="w-full whitespace-nowrap px-2">
                                     {{ secondary_cta_label }}

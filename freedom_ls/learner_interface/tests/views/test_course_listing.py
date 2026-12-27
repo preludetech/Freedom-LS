@@ -286,7 +286,8 @@ def test_all_courses_in_progress_row_links_to_the_item_in_progress(
 def test_all_courses_registered_course_without_items_links_to_course_home(
     mock_site_context, logged_in_client
 ):
-    """With nothing to resume, a registered row's title links to the course home."""
+    """With nothing to resume, a registered row's title links to the course home, and
+    the row has no button."""
     user = UserFactory()
     course = CourseFactory(title="Empty course", slug="empty-course")
     LearnerCourseRegistrationFactory(learner__user=user, course=course)
@@ -301,6 +302,7 @@ def test_all_courses_registered_course_without_items_links_to_course_home(
     )
     assert f'href="{home_url}"' in body
     assert _listed(response, course).next_up_title == ""
+    assert 'data-testid="course-primary-button"' not in body
 
 
 @pytest.mark.django_db
