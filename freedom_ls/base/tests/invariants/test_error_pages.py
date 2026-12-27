@@ -9,7 +9,7 @@ a handler that silently falls back to a bare string shows up here.
 The two standalone pages (500, 503) are driven the way Django's own
 `server_error` view drives `500.html`: `get_template(name).render()` with no
 arguments at all, so no `RequestContext` is built and no context processor
-runs. Neither needs `django_db` or `mock_site_context` — that is the whole
+runs. Neither needs `django_db` or `current_site` — that is the whole
 point of shipping them as standalone documents rather than `_base.html`
 children.
 """
@@ -18,20 +18,21 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, NamedTuple
 
 import lxml.html
 import pytest
 
 import django
-from django.conf import settings
+from django.contrib.sites.models import Site
 from django.core.cache import cache
 from django.template.loader import get_template
 from django.test import Client, override_settings
 from django.urls import reverse
 
-from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.base.page_links import use_page_links
+from freedom_ls.tests.users import create_user_on
 
 if TYPE_CHECKING:
     # Stub-only: the test client's response carries `templates`, which a plain
@@ -39,6 +40,15 @@ if TYPE_CHECKING:
     from django.test.client import _MonkeyPatchedWSGIResponse
 
 ERROR_PAGES_URLCONF = "freedom_ls.base.tests.error_pages_urls"
+
+
+@pytest.fixture
+def stand_in_error_page_links() -> Iterator[None]:
+    """Lead the error pages' links to the pages `ERROR_PAGES_URLCONF` serves."""
+    with use_page_links(
+        {"dashboard": "stand_in_dashboard", "courses": "stand_in_courses"}
+    ):
+        yield
 
 
 def _post_signup(client: Client, email: str):
@@ -50,26 +60,6 @@ def _post_signup(client: Client, email: str):
             "password2": "Sup3rS3cretPass!",  # pragma: allowlist secret
             "first_name": "Rate",
             "last_name": "Test",
-        },
-    )
-
-
-def _post_change_password(client: Client, old_password: str):
-    # The Password panel's change action, which keeps allauth's
-    # change_password rate limit.
-    return client.post(
-        reverse(
-            "accounts:account_profile",
-            kwargs={
-                "path_string": "personal-details/__panels/password/"
-                "__actions/change_password"
-            },
-        ),
-        headers={"HX-Request": "true"},
-        data={
-            "oldpassword": old_password,
-            "password1": "Sup3rS3cretPass!",  # pragma: allowlist secret
-            "password2": "Sup3rS3cretPass!",  # pragma: allowlist secret
         },
     )
 
@@ -93,7 +83,7 @@ def test_400_from_a_rejected_host_stays_a_400() -> None:
     degrades to `handler500`, so every bot hitting the host by address would
     generate an error mail.
 
-    No `mock_site_context`: that fixture patches `get_current_site`, which is
+    No `current_site`: that fixture patches `get_current_site`, which is
     exactly the call that fails here, so taking it would hide the regression.
     """
     response = Client(raise_request_exception=False).get(
@@ -105,47 +95,9 @@ def test_400_from_a_rejected_host_stays_a_400() -> None:
 
 
 @pytest.mark.django_db
-def test_429_signed_in_renders_the_error_page(mock_site_context) -> None:
-    cache.clear()
-    user = UserFactory()
-    client = Client()
-    client.force_login(user)
-
-    with override_settings(
-        ACCOUNT_RATE_LIMITS={"change_password": "1/m/user"}  # pragma: allowlist secret
-    ):
-        _post_change_password(client, user.email)
-        throttled = _post_change_password(client, user.email)
-
-    assert throttled.status_code == 429
-    assert "429.html" in [template.name for template in throttled.templates]
-
-
-@pytest.mark.django_db
-def test_403_secondary_action_signs_out_and_reaches_login(mock_site_context) -> None:
-    """A bare `{% url 'account_login' %}` would bounce an authenticated
-    visitor straight back to their own dashboard without ever showing a
-    form — the secondary action must sign the visitor out first.
-    """
-    forward_url = f"{reverse('account_logout')}?next={reverse('account_login')}"
-    dashboard_url = reverse("learner_interface:dashboard")
-
-    user = UserFactory()
-    authenticated_client = Client()
-    authenticated_client.force_login(user)
-    authenticated_response = authenticated_client.get(forward_url, follow=True)
-
-    assert authenticated_response.request["PATH_INFO"] != dashboard_url
-
-    anonymous_response = Client().get(forward_url, follow=True)
-
-    assert "account/login.html" in [
-        template.name for template in anonymous_response.templates
-    ]
-
-
-@pytest.mark.django_db
-def test_403_csrf_action_signs_out_before_reaching_login(mock_site_context) -> None:
+def test_403_csrf_action_signs_out_before_reaching_login(
+    current_site: Site, settings
+) -> None:
     """The CSRF page routes through logout for the same reason `403.html` does.
 
     Its likeliest visitor is a *signed-in* user posting a form whose token
@@ -153,8 +105,9 @@ def test_403_csrf_action_signs_out_before_reaching_login(mock_site_context) -> N
     link would drop that user on their dashboard with neither a form nor a
     route back to what they lost.
     """
+    settings.TRUSTED_PROXY_IP_HEADER = None
     client = Client(enforce_csrf_checks=True)
-    client.force_login(UserFactory())
+    client.force_login(create_user_on(current_site))
 
     response = client.post(
         reverse("account_login"),
@@ -172,7 +125,7 @@ def test_403_csrf_action_signs_out_before_reaching_login(mock_site_context) -> N
 
 @pytest.mark.django_db
 def test_403_csrf_reload_action_points_at_the_form_that_failed(
-    mock_site_context,
+    current_site,
 ) -> None:
     """Reloading is the fix for the likeliest cause of a CSRF rejection, a token
     that rotated under an open tab, and it only works if the page can name the
@@ -196,7 +149,7 @@ def test_403_csrf_reload_action_points_at_the_form_that_failed(
 
 def test_500_renders_from_a_bare_context_with_no_site_setup() -> None:
     """Pins the asymmetry: `500.html` needs neither `django_db` nor
-    `mock_site_context`, unlike every shell-page test above. `server_error`
+    `current_site`, unlike every shell-page test above. `server_error`
     calls `template.render()` with no arguments at all, so this is the exact
     call it makes.
     """
@@ -218,7 +171,7 @@ def test_503_renders_from_a_bare_context_with_no_navigation() -> None:
     assert body.count("<h1") == 1
     assert "noindex" in body
     # A maintenance page must not imply that the service is up.
-    assert reverse("learner_interface:dashboard") not in _hrefs(body)
+    assert _hrefs(body) <= {""}
     assert "<nav" not in body
 
 
@@ -237,25 +190,13 @@ def _rendered(response: _MonkeyPatchedWSGIResponse) -> _Rendered:
 
 
 # Each renderer below reaches its page through the real machinery: a real 404,
-# a real CSRF failure, allauth's own rate limiter, axes' own lockout, and
+# a real CSRF failure, allauth's own rate limiter, and
 # `get_template().render()` for the maintenance page.
 
 
-def _lock_out_account(client: Client, email: str) -> _MonkeyPatchedWSGIResponse:
-    """Submit failed logins until the pair is locked, and return that response."""
-    login_url = reverse("account_login")
-    credentials = {
-        "login": email,
-        "password": "wrong-password",  # pragma: allowlist secret
-    }
-    responses = [
-        client.post(login_url, credentials) for _ in range(settings.AXES_FAILURE_LIMIT)
-    ]
-    return responses[-1]
-
-
 def _render_404_page() -> _Rendered:
-    return _rendered(Client().get("/no-such-page/"))
+    with override_settings(ROOT_URLCONF=ERROR_PAGES_URLCONF):
+        return _rendered(Client().get("/no-such-page/"))
 
 
 def _render_403_page() -> _Rendered:
@@ -300,11 +241,6 @@ def _render_503_page() -> _Rendered:
     return _Rendered(503, ["503.html"], get_template("503.html").render())
 
 
-def _render_lockout_page() -> _Rendered:
-    user = UserFactory()
-    return _rendered(_lock_out_account(Client(), user.email))
-
-
 def _render_403_client_ip_page() -> _Rendered:
     with override_settings(TRUSTED_PROXY_IP_HEADER="X-Real-IP"):
         response = Client().post(
@@ -332,7 +268,6 @@ PAGE_RENDERERS: dict[str, Callable[[], _Rendered]] = {
     "429": _render_429_page,
     "500": _render_500_page,
     "503": _render_503_page,
-    "lockout": _render_lockout_page,
 }
 
 
@@ -347,8 +282,8 @@ class _Contract(NamedTuple):
 
 
 def _contracts() -> dict[str, _Contract]:
-    dashboard = reverse("learner_interface:dashboard")
-    courses = reverse("learner_interface:courses")
+    dashboard = reverse("stand_in_dashboard", urlconf=ERROR_PAGES_URLCONF)
+    courses = reverse("stand_in_courses", urlconf=ERROR_PAGES_URLCONF)
     sign_in = reverse("account_login")
     sign_in_afresh = f"{reverse('account_logout')}?next={sign_in}"
     return {
@@ -366,11 +301,6 @@ def _contracts() -> dict[str, _Contract]:
         "429": _Contract(429, "429.html", {""}),
         "500": _Contract(500, "500.html", {dashboard}, "/test-500/"),
         "503": _Contract(503, "503.html", {""}),
-        "lockout": _Contract(
-            429,
-            "accounts/lockout.html",
-            {sign_in, reverse("account_reset_password")},
-        ),
     }
 
 
@@ -404,10 +334,7 @@ def _faults(page_name: str, page: _Rendered) -> list[str]:
         faults.append("has no noindex")
     if not _title(body):
         faults.append("has no title")
-    # The lockout page names the length of its pause.
-    if page_name != "lockout" and re.search(
-        r"\d+\s*(second|minute|hour|attempt|request)", body, re.IGNORECASE
-    ):
+    if re.search(r"\d+\s*(second|minute|hour|attempt|request)", body, re.IGNORECASE):
         faults.append("shows a countdown or rate figure")
     # The site header and the CSRF header are what the standalone pages go without.
     if page_name == "404" and not (
@@ -418,7 +345,10 @@ def _faults(page_name: str, page: _Rendered) -> list[str]:
 
 
 @pytest.mark.django_db
-def test_every_error_page_keeps_its_contract(mock_site_context) -> None:
+@pytest.mark.usefixtures("current_site", "stand_in_error_page_links")
+def test_every_error_page_keeps_its_contract(settings) -> None:
+    settings.TRUSTED_PROXY_IP_HEADER = None
+
     pages = {name: render() for name, render in PAGE_RENDERERS.items()}
 
     faults = [fault for name, page in pages.items() for fault in _faults(name, page)]
@@ -428,19 +358,3 @@ def test_every_error_page_keeps_its_contract(mock_site_context) -> None:
     # Several pages word `<title>` and `<h1>` alike, so only this notices a
     # deleted or duplicated title block.
     assert [title for title, count in titles.items() if count > 1] == []
-
-
-@pytest.mark.django_db
-def test_lockout_names_the_length_of_its_pause(mock_site_context, settings) -> None:
-    """The one page exempt from the rule above. A remaining time is unknowable,
-    since nothing can read how much of a cool-off is left, but the length of the
-    pause is just `AXES_COOLOFF_TIME`, so the lockout page names it.
-
-    The cool-off is pinned here rather than read from the deployment's own
-    setting, so the assertion holds whatever a downstream configures.
-    """
-    settings.AXES_COOLOFF_TIME = 2
-
-    body = PAGE_RENDERERS["lockout"]().body
-
-    assert "2\xa0hours" in body

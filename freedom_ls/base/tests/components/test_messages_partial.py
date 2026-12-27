@@ -36,7 +36,7 @@ def _make_messages() -> list[Message]:
 
 @pytest.mark.django_db
 def test_full_page_toasts_sit_in_live_regions_routed_by_severity(
-    mock_site_context: object,
+    current_site: object,
 ) -> None:
     html = render_to_string("partials/messages.html", {"messages": _make_messages()})
 
@@ -94,7 +94,7 @@ def test_full_page_toasts_sit_in_live_regions_routed_by_severity(
 
 @pytest.mark.django_db
 def test_oob_toasts_are_each_wrapped_in_a_carrier_appending_to_their_region(
-    mock_site_context: object,
+    current_site: object,
 ) -> None:
     html = render_to_string(
         "partials/messages.html", {"messages": _make_messages(), "oob": True}
@@ -142,7 +142,7 @@ def _warning(text: str = "Careful", extra_tags: str = "") -> Message:
 class TestPersistentAndLinkToasts:
     @pytest.mark.parametrize("oob", [False, True])
     def test_a_persistent_warning_carries_data_persistent(
-        self, mock_site_context: object, oob: bool
+        self, current_site: object, oob: bool
     ) -> None:
         html = render_to_string(
             "partials/messages.html",
@@ -153,7 +153,7 @@ class TestPersistentAndLinkToasts:
 
     @pytest.mark.parametrize("oob", [False, True])
     def test_an_untagged_warning_does_not(
-        self, mock_site_context: object, oob: bool
+        self, current_site: object, oob: bool
     ) -> None:
         html = render_to_string(
             "partials/messages.html",
@@ -162,9 +162,7 @@ class TestPersistentAndLinkToasts:
 
         assert "data-persistent" not in html
 
-    def test_a_format_html_message_renders_its_link(
-        self, mock_site_context: object
-    ) -> None:
+    def test_a_format_html_message_renders_its_link(self, current_site: object) -> None:
         message = Message(
             message_constants.INFO,
             format_html('See <a href="{}">the course</a>', "/c/"),
@@ -174,9 +172,7 @@ class TestPersistentAndLinkToasts:
 
         assert '<a href="/c/">the course</a>' in html
 
-    def test_a_plain_string_message_renders_escaped(
-        self, mock_site_context: object
-    ) -> None:
+    def test_a_plain_string_message_renders_escaped(self, current_site: object) -> None:
         message = Message(
             message_constants.INFO, '<script>alert(1)</script> <a href="/x">x</a>'
         )
@@ -199,7 +195,7 @@ class TestBrowserRaisedToastTemplates:
     }
 
     def test_each_severity_has_an_empty_card_template_outside_both_regions(
-        self, mock_site_context: object
+        self, current_site: object
     ) -> None:
         html = render_to_string("partials/messages.html", {"messages": []})
 

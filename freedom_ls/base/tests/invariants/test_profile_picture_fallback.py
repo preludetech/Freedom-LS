@@ -12,7 +12,7 @@ SCRIPT_PATH = "base/js/profile-picture-fallback.js"
 
 @pytest.mark.django_db
 def test_a_page_loads_the_fallback_script_in_the_head_without_defer(
-    client: Client, mock_site_context: None
+    client: Client, current_site: None
 ) -> None:
     response = client.get("/")
 

@@ -48,7 +48,7 @@ def test_csrf_failure_category_follows_the_reason(reason: str, category: str) ->
 @pytest.mark.django_db
 @pytest.mark.parametrize(("reason", "category"), REASON_CASES)
 def test_csrf_failure_page_explains_its_cause_without_django_internals(
-    mock_site_context, reason: str, category: str
+    current_site, reason: str, category: str
 ) -> None:
     request = RequestFactory().post("/accounts/login/")
 
@@ -75,7 +75,7 @@ def test_csrf_failure_page_explains_its_cause_without_django_internals(
 
 @pytest.mark.django_db
 def test_post_without_cookie_shows_the_missing_cookie_explanation(
-    mock_site_context,
+    current_site,
 ) -> None:
     client = Client(enforce_csrf_checks=True)
 
@@ -97,7 +97,7 @@ def _htmx_post(**extra: str) -> HttpRequest:
 @pytest.mark.django_db
 @pytest.mark.parametrize(("reason", "category"), REASON_CASES)
 def test_csrf_failure_htmx_request_gets_an_inline_callout_for_its_cause(
-    mock_site_context, reason: str, category: str
+    current_site, reason: str, category: str
 ) -> None:
     with mock.patch("freedom_ls.base.views.render", wraps=render) as spy:
         response = csrf_failure(_htmx_post(), reason)
@@ -134,7 +134,7 @@ def test_csrf_failure_htmx_request_gets_an_inline_callout_for_its_cause(
     ],
 )
 def test_csrf_failure_htmx_callout_reload_link_stays_on_this_site(
-    mock_site_context, current: str, expected_href: str
+    current_site, current: str, expected_href: str
 ) -> None:
     request = _htmx_post(HTTP_HX_CURRENT_URL=current)
 
@@ -146,7 +146,7 @@ def test_csrf_failure_htmx_callout_reload_link_stays_on_this_site(
 
 @pytest.mark.django_db
 def test_permission_denied_for_a_missing_client_ip_renders_its_own_page(
-    mock_site_context,
+    current_site,
 ) -> None:
     with mock.patch("freedom_ls.base.views.render", wraps=render) as spy:
         response = permission_denied(
@@ -159,7 +159,7 @@ def test_permission_denied_for_a_missing_client_ip_renders_its_own_page(
 
 @pytest.mark.django_db
 def test_permission_denied_for_a_role_without_staff_member_renders_its_own_page(
-    mock_site_context,
+    current_site,
 ) -> None:
     with mock.patch("freedom_ls.base.views.render", wraps=render) as spy:
         response = permission_denied(
@@ -176,7 +176,7 @@ def test_permission_denied_for_a_role_without_staff_member_renders_its_own_page(
 
 @pytest.mark.django_db
 def test_permission_denied_for_any_other_denial_renders_the_403_page(
-    mock_site_context,
+    current_site,
 ) -> None:
     request = RequestFactory().get("/")
     request.user = mock.Mock(is_authenticated=False)

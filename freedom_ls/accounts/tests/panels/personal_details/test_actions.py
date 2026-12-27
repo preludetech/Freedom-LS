@@ -507,6 +507,26 @@ def test_another_users_address_is_not_found(with_addresses, url):
     assert EmailAddress.objects.filter(pk=stranger.pk).exists()
 
 
+def test_429_signed_in_renders_the_error_page(signed_in):
+    client, user = signed_in
+    _with_password(client, user)
+    cache.clear()
+    data = {
+        "oldpassword": OLD_PASSWORD,
+        "password1": NEW_PASSWORD,
+        "password2": NEW_PASSWORD,
+    }
+
+    with override_settings(
+        ACCOUNT_RATE_LIMITS={"change_password": "1/m/user"}  # pragma: allowlist secret
+    ):
+        client.post(CHANGE_PASSWORD_URL, data, headers=HTMX)
+        throttled = client.post(CHANGE_PASSWORD_URL, data, headers=HTMX)
+
+    assert throttled.status_code == 429
+    assert "429.html" in [template.name for template in throttled.templates]
+
+
 def test_the_manage_email_rate_limit_applies(with_addresses):
     client, _, _, secondary = with_addresses
     cache.clear()

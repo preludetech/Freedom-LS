@@ -15,6 +15,7 @@ import time_machine
 from allauth.account.models import EmailAddress, EmailConfirmationHMAC
 from lxml import html as lxml_html
 
+import django
 from django.conf import settings
 from django.contrib.auth import get_user
 from django.contrib.auth.decorators import login_required
@@ -29,6 +30,7 @@ from django.core.cache import cache
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import HttpRequest, HttpResponse
+from django.template.loader import render_to_string
 from django.test import Client, override_settings
 from django.urls import resolve, reverse
 from django.utils import timezone
@@ -52,7 +54,7 @@ from freedom_ls.accounts.tests.password_validators import EMAIL_SIMILARITY_VALID
 from freedom_ls.accounts.tests.profile_picture_samples import jpeg_bytes
 from freedom_ls.accounts.views import FLSConfirmEmailView, email_confirm_state
 from freedom_ls.tests.factories import SiteFactory
-from freedom_ls.tests.shell_page import assert_renders_one_shell
+from freedom_ls.tests.shell_page import assert_renders_one_shell, is_after
 
 if TYPE_CHECKING:
     # Stub-only: the test client's response carries `templates`, which a plain
@@ -409,6 +411,24 @@ def _lock_out(
     return responses[-1]
 
 
+_OTHER_ERROR_TEMPLATES = (
+    "400.html",
+    "403.html",
+    "403_client_ip.html",
+    "403_csrf.html",
+    "403_role_without_staff_member.html",
+    "404.html",
+    "429.html",
+    "500.html",
+    "503.html",
+)
+
+
+def _title(body: str) -> str:
+    match = re.search(r"<title>(.*?)</title>", body, re.DOTALL)
+    return match.group(1).strip() if match else ""
+
+
 @pytest.mark.django_db
 def test_lockout_serves_a_branded_page_with_a_route_forward_and_the_wait(
     mock_site_context, settings
@@ -428,9 +448,64 @@ def test_lockout_serves_a_branded_page_with_a_route_forward_and_the_wait(
     assert "accounts/lockout.html" in templates
     # The same panel as 429.html.
     assert "cotton/error-page.html" in templates
-    assert reverse("account_login") in body
-    assert reverse("account_reset_password") in body
+    routes = {
+        link.get("href")
+        for link in lxml_html.document_fromstring(body).cssselect("main a[href]")
+    }
+    assert {reverse("account_login"), reverse("account_reset_password")} <= routes
     assert "2\xa0hours" in body
+    assert 'content="noindex"' in body
+    for leak in (
+        "Traceback",
+        "deliberate failure",
+        "RuntimeError",
+        django.get_version(),
+        "Reference:",
+        "Error ID",
+    ):
+        assert leak not in body
+    # Several error pages word `<title>` and `<h1>` alike, so only this notices
+    # a lost or borrowed title block.
+    assert _title(body)
+    assert _title(body) not in {
+        _title(render_to_string(name)) for name in _OTHER_ERROR_TEMPLATES
+    }
+
+
+@pytest.mark.django_db
+def test_lockout_page_is_noindex_via_the_robots_block(mock_site_context, rf):
+    """A real page that should not be indexed keeps its canonical link."""
+    body = render_to_string("accounts/lockout.html", request=rf.get("/accounts/login/"))
+
+    page = lxml_html.document_fromstring(body)
+    assert page.xpath('//meta[@name="robots"]/@content') == ["noindex"]
+    assert page.xpath('//link[@rel="canonical"]/@href') == [
+        "http://testserver/accounts/login/"
+    ]
+
+
+@pytest.mark.django_db
+def test_403_secondary_action_signs_out_and_reaches_login(
+    mock_site_context, settings
+) -> None:
+    """A bare `{% url 'account_login' %}` would bounce an authenticated
+    visitor straight back to their own dashboard without ever showing a
+    form — the secondary action must sign the visitor out first.
+    """
+    settings.ACCOUNT_LOGOUT_ON_GET = False
+    forward_url = f"{reverse('account_logout')}?next={reverse('account_login')}"
+    authenticated_client = Client()
+    authenticated_client.force_login(UserFactory())
+
+    authenticated_response = authenticated_client.get(forward_url, follow=True)
+    anonymous_response = Client().get(forward_url, follow=True)
+
+    assert "account/logout.html" in [
+        template.name for template in authenticated_response.templates
+    ]
+    assert "account/login.html" in [
+        template.name for template in anonymous_response.templates
+    ]
 
 
 @pytest.mark.django_db
@@ -983,6 +1058,25 @@ def test_personal_details_renders_in_the_account_shell(mock_site_context, site):
     )
     assert len(name_form.xpath(".//input[@name='csrfmiddlewaretoken']")) == 1
     assert len(picture_form.xpath(".//input[@name='csrfmiddlewaretoken']")) == 1
+
+
+@pytest.mark.django_db
+def test_shell_page_renders_one_compact_footer_after_main(mock_site_context):
+    client = Client()
+    client.force_login(UserFactory())
+
+    body = client.get(PERSONAL_DETAILS_PATH).content.decode()
+
+    # Panels may carry their own <footer>; the site footer is the only one that
+    # is a direct child of <body>.
+    page = lxml.html.fromstring(body)
+    footers = page.cssselect("body > footer")
+    assert len(footers) == 1
+    assert is_after(footers[0], page.cssselect("main")[0])
+    assert 'data-compact="true"' in body
+    terms_url = reverse("accounts:legal_doc", kwargs={"doc_type": "terms"})
+    privacy_url = reverse("accounts:legal_doc", kwargs={"doc_type": "privacy"})
+    assert body.index(terms_url) < body.index(privacy_url)
 
 
 @pytest.mark.django_db

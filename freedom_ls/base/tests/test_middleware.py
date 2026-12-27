@@ -62,7 +62,7 @@ def _make_get_response(
 @pytest.mark.django_db
 class TestHtmxMessagesMiddleware:
     @pytest.fixture(autouse=True)
-    def _site_context(self, mock_site_context: object) -> None:
+    def _site_context(self, current_site: object) -> None:
         # The messages partial is rendered with `request=request`, which
         # triggers context processors. The site-aware context processor
         # needs a current Site, so install the standard test fixture.

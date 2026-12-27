@@ -1,15 +1,14 @@
 """Root URL configuration for error-page tests.
 
 Adds routes that raise the exceptions Django's default handlers watch for,
-alongside the app urlconfs those pages reverse against. Standalone, the way
-`freedom_ls/health/tests/root_urls.py` is: this module ships in the
-`freedom_ls` package, so importing the demo project's `config.urls` would kill
-collection in a downstream install that has no `config` module.
+alongside allauth's pages and stand-ins for the dashboard and courses pages.
+Standalone, the way `freedom_ls/health/tests/root_urls.py` is: this module ships
+in the `freedom_ls` package, so importing the demo project's `config.urls` would
+kill collection in a downstream install that has no `config` module.
 
-Every route the error pages and the header bar `_base.html` renders reverse has
-to be reachable from here. `{% url ... as var %}` fails silently, so a missing
-one shows up as a button that never renders --
-`test_every_error_page_keeps_its_contract` is what catches that.
+Every route the error pages reverse has to be reachable from here.
+`{% url ... as var %}` fails silently, so a missing one shows up as a button that
+never renders -- `test_every_error_page_keeps_its_contract` is what catches that.
 """
 
 from __future__ import annotations
@@ -28,6 +27,10 @@ def _raise_permission_denied(request: HttpRequest) -> HttpResponse:
 
 def _raise_role_without_staff_member(request: HttpRequest) -> HttpResponse:
     raise RoleWithoutStaffMember("Example Organisation", ["Mark moderator"])
+
+
+def _stand_in_page(request: HttpRequest) -> HttpResponse:
+    return HttpResponse("stand-in page")
 
 
 def _raise_bad_request(request: HttpRequest) -> HttpResponse:
@@ -52,9 +55,7 @@ urlpatterns = [
     # admin:index is only reversed behind {% if user.is_staff %}, so no test
     # needs it yet; it is here so one with a staff user would not 500.
     path("admin/", admin.site.urls),
-    # Before allauth.urls: it redirects allauth's email and password pages.
-    path("accounts/", include("freedom_ls.accounts.urls")),
     path("accounts/", include("allauth.urls")),
-    path("educator/", include("freedom_ls.educator_interface.urls")),
-    path("", include("freedom_ls.learner_interface.urls")),
+    path("stand-in/dashboard/", _stand_in_page, name="stand_in_dashboard"),
+    path("stand-in/courses/", _stand_in_page, name="stand_in_courses"),
 ]

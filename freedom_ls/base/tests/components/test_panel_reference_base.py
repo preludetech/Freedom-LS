@@ -14,39 +14,31 @@ import pytest
 import pytest_django.fixtures
 from panel_framework.reference import component_reference
 
-from django.contrib.auth import get_user_model
-from django.contrib.auth.base_user import AbstractBaseUser
+from django.contrib.sites.models import Site
 from django.test import Client, RequestFactory
 from django.urls import NoReverseMatch, clear_url_caches, reverse
+
+from freedom_ls.tests.users import create_user_on
 
 pytestmark = pytest.mark.django_db
 
 
-def _render() -> str:
+def _render(site: Site) -> str:
     request = RequestFactory().get("/panel-framework/components/")
-    request.user = _make_staff_user()
+    request.user = create_user_on(site, is_staff=True)
     return component_reference(request).content.decode()
 
 
 def test_the_reference_page_fills_its_blocks_and_loads_the_alpine_components(
-    mock_site_context: object,
+    current_site: Site,
 ) -> None:
-    html = _render()
+    html = _render(current_site)
 
     title = re.search(r"<title>(.*?)</title>", html, re.DOTALL)
     assert title is not None
     assert title.group(1).strip()
     assert 'id="table-default"' in html
     assert "panel_framework/js/alpine-components.js" in html
-
-
-def _make_staff_user() -> AbstractBaseUser:
-    user: AbstractBaseUser = get_user_model().objects.create_user(
-        email="staff@test.local",
-        password="testpass",  # pragma: allowlist secret
-        is_staff=True,
-    )
-    return user
 
 
 class _FakeDebugToolbarModule:
@@ -141,13 +133,12 @@ def test_dev_server_urls_fixture_keeps_modules_first_imported_inside_it(
     settings: pytest_django.fixtures.SettingsWrapper, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Tearing the fixture down used to drop every module first imported
-    while it was active, so the API URL modules were re-imported later and
+    while it was active, so the URL modules were re-imported later and
     DRF raised "basename already registered"."""
     monkeypatch.delitem(sys.modules, "config.urls", raising=False)
-    monkeypatch.delitem(sys.modules, "freedom_ls.api.urls", raising=False)
     with _dev_server_urls(settings, monkeypatch):
-        assert "freedom_ls.api.urls" in sys.modules
-    assert "freedom_ls.api.urls" in sys.modules
+        pass
+    assert "config.urls" in sys.modules
 
 
 # In a concrete project `config` is the project's own package, so this would
@@ -155,12 +146,12 @@ def test_dev_server_urls_fixture_keeps_modules_first_imported_inside_it(
 @pytest.mark.fls_internal
 @pytest.mark.usefixtures("debug_dev_server_urls")
 def test_dev_server_route_serves_staff_the_page_with_its_alpine_components(
-    client: Client, mock_site_context: object
+    client: Client, current_site: Site
 ) -> None:
     """The page loads the panel framework's script. It used to omit it, so the
     inline form's `refocusAfterRequest` component was undefined and Alpine
     logged an error on every load."""
-    client.force_login(_make_staff_user())
+    client.force_login(create_user_on(current_site, is_staff=True))
 
     response = client.get("/panel-framework/components/")
 

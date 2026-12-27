@@ -15,6 +15,7 @@ from django.test import Client, RequestFactory, override_settings
 from django.urls import reverse
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.tests.current_site import django_current_site
 from freedom_ls.tests.factories import SiteFactory
 
 # Playwright tests in every app's tests/playwright/ directory, and downstream projects
@@ -247,6 +248,16 @@ def make_temp_file():
 def mock_site_context(site):
     """Make `site` the ambient site for SiteAwareModel, templates and the role registry."""
     with site_context(site):
+        yield site
+
+
+@pytest.fixture
+def current_site(site: Site) -> Iterator[Site]:
+    """Make `site` the answer to Django's own site lookups, and nothing more.
+
+    For apps that may not use `site_aware_models`, so gives no ambient request.
+    """
+    with django_current_site(site):
         yield site
 
 

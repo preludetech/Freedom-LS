@@ -6,21 +6,20 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from unittest import mock
 
-from django.contrib.sites import models as sites_models
 from django.contrib.sites.models import Site
 from django.http import StreamingHttpResponse
 
 from freedom_ls.site_aware_models.models import _thread_locals
+from freedom_ls.tests.current_site import django_current_site
 
 
 @contextmanager
 def site_context(site: Site) -> Iterator[Site]:
     """Make `site` the ambient site for code running in this thread.
 
-    SiteAwareModel reads the thread-local request, templates and allauth call
-    get_current_site, and the role registry calls Site.objects.get_current;
-    all four have to agree or a factory-built row lands on a different site
-    from the one a view then reads.
+    SiteAwareModel reads the thread-local request and Django's own lookups answer
+    templates, allauth and the role registry; all have to agree or a
+    factory-built row lands on a different site from the one a view then reads.
     """
     had_request = hasattr(_thread_locals, "request")
     old_request = getattr(_thread_locals, "request", None) if had_request else None
@@ -30,26 +29,16 @@ def site_context(site: Site) -> Iterator[Site]:
     mock_request._cached_site = site
     _thread_locals.request = mock_request
 
-    sites_models.SITE_CACHE.clear()
-    # RequestFactory requests resolve their site by the "testserver" host.
-    sites_models.SITE_CACHE["testserver"] = site
     try:
         with (
+            django_current_site(site),
             mock.patch(
                 "freedom_ls.site_aware_models.models.get_current_site",
-                return_value=site,
-            ),
-            mock.patch(
-                "django.contrib.sites.shortcuts.get_current_site", return_value=site
-            ),
-            mock.patch(
-                "django.contrib.sites.models.SiteManager.get_current",
                 return_value=site,
             ),
         ):
             yield site
     finally:
-        sites_models.SITE_CACHE.clear()
         if had_request:
             _thread_locals.request = old_request
         elif hasattr(_thread_locals, "request"):

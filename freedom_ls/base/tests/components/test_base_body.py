@@ -5,11 +5,11 @@ from __future__ import annotations
 import pytest
 from lxml import html
 
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.template.loader import render_to_string
 from django.test import RequestFactory
-from django.urls import reverse
+
+from freedom_ls.tests.users import create_user_on
 
 
 def _body(user: object) -> html.HtmlElement:
@@ -20,19 +20,16 @@ def _body(user: object) -> html.HtmlElement:
 
 
 @pytest.mark.django_db
-def test_body_names_the_signed_in_user_and_the_token_url(mock_site_context) -> None:
-    user = get_user_model()(email="page@example.com")
-    user.set_unusable_password()
-    user.save()
+def test_body_names_the_signed_in_user(current_site) -> None:
+    user = create_user_on(current_site)
 
     body = _body(user)
 
     assert body.get("data-page-user") == str(user.pk)
-    assert body.get("data-csrf-token-url") == reverse("accounts:csrf_token")
 
 
 @pytest.mark.django_db
-def test_body_names_no_user_when_signed_out(mock_site_context) -> None:
+def test_body_names_no_user_when_signed_out(current_site) -> None:
     body = _body(AnonymousUser())
 
     assert body.get("data-page-user") == ""

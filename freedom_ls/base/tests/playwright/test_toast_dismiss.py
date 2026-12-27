@@ -250,14 +250,14 @@ def _check_dismissal_removes_the_toast_and_newest_is_lowest(page: Page) -> None:
 
 @pytest.mark.playwright
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.urls("freedom_ls.base.tests.toast_page_urls")
+@pytest.mark.usefixtures("live_server_site", "current_site")
 def test_a_learner_reads_waits_out_and_closes_toasts(
-    logged_in_page: Page, live_server: LiveServer
+    page: Page, live_server: LiveServer
 ) -> None:
-    page = logged_in_page
     page.clock.install()
     page.add_init_script("delete Crypto.prototype.randomUUID")
-    # A signed-in page starts on about:blank, which has no toast regions.
-    page.goto(reverse_url(live_server, "accounts:account_profile"))
+    page.goto(reverse_url(live_server, "toast_page"))
 
     _check_timed_toasts_close_and_persistent_ones_wait(page)
     _empty_toast_regions(page)

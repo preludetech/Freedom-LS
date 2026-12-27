@@ -16,7 +16,7 @@ def _report_only_directives(client: Client) -> dict[str, str]:
 
 @pytest.mark.django_db
 def test_csp_report_only_header_allows_what_the_pages_load(
-    client: Client, mock_site_context: None
+    client: Client, current_site: None
 ) -> None:
     directives = _report_only_directives(client)
 

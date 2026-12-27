@@ -4,6 +4,9 @@ The app that owns a page registers its URL name from its `AppConfig.ready()`,
 so an app below it can link to the page without naming that app.
 """
 
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
+
 from django.urls import NoReverseMatch, reverse
 
 _url_names: dict[str, str] = {}
@@ -12,6 +15,18 @@ _url_names: dict[str, str] = {}
 def register_page_link(name: str, url_name: str) -> None:
     """Have the page link `name` lead to `url_name`."""
     _url_names[name] = url_name
+
+
+@contextmanager
+def use_page_links(links: Mapping[str, str]) -> Iterator[None]:
+    """Swap the whole registry for `links`, and restore it afterwards."""
+    global _url_names
+    previous = _url_names
+    _url_names = dict(links)
+    try:
+        yield
+    finally:
+        _url_names = previous
 
 
 def page_link(name: str, **kwargs: object) -> str:

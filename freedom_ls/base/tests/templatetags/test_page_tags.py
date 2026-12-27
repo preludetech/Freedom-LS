@@ -1,12 +1,21 @@
+from collections.abc import Iterator
+
 import pytest
 
 from django.conf import LazySettings
 from django.template import Context, Template
 
-from freedom_ls.base.page_links import register_page_link
+from freedom_ls.base.page_links import register_page_link, use_page_links
 from freedom_ls.base.page_parts import register_page_part
 
 pytestmark = pytest.mark.urls("freedom_ls.base.tests.page_link_urls")
+
+
+@pytest.fixture(autouse=True)
+def _own_page_links() -> Iterator[None]:
+    """Keep the names a test registers out of the process's registry."""
+    with use_page_links({}):
+        yield
 
 
 def render(source: str) -> str:
