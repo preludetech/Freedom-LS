@@ -1743,6 +1743,8 @@ def test_a_locked_topic_lands_on_the_reached_item_with_a_notice_naming_both(
         "//*[@data-testid='locked-item-notice']"
     )
     assert len(notice) == 1
+    assert notice[0].get("data-tone") == "warning"
+    assert notice[0].xpath(".//*[@data-tone]")
     text = " ".join(notice[0].text_content().split())
     assert "After" in text
     assert "Gating quiz" in text

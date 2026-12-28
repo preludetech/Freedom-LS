@@ -554,6 +554,7 @@ def _assert_linked_and_focused(
 ) -> None:
     [error] = document.xpath(f'//*[@id="{error_id}"]')
     assert error.text_content().strip()
+    assert error.xpath('.//*[@data-tone="error"]')
     [field] = document.xpath(f'//*[@id="{field_id}"]')
     assert field.get("aria-invalid") == "true"
     assert error_id in field.get("aria-describedby").split()
@@ -621,7 +622,9 @@ def test_a_stale_text_hash_explains_the_change_and_clears_both_fields(
 
     assert status == 422
     assert _sittings() == (0, 0, 0)
-    assert document.xpath('//*[@data-testid="declaration-changed"]')
+    [changed] = document.xpath('//*[@data-testid="declaration-changed"]')
+    assert changed.get("data-tone") == "error"
+    assert changed.xpath('.//*[@role="alert"]')
     [box] = document.xpath('//*[@id="id_agreed"]')
     [name] = document.xpath('//*[@id="id_typed_name"]')
     [hidden] = document.xpath('//input[@name="text_hash"]')

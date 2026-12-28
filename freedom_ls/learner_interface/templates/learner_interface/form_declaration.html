@@ -26,7 +26,9 @@
                 {{ declaration_form.text_hash }}
 
                 {% if text_changed %}
-                    <c-callout tone="error" data-testid="declaration-changed">The declaration has changed. Read it again and sign.</c-callout>
+                    <div class="text-left">
+                        <c-panel-callout-page tone="error" role="alert" data-testid="declaration-changed">The declaration has changed. Read it again and sign.</c-panel-callout-page>
+                    </div>
                 {% endif %}
 
                 <div id="declaration-text"
@@ -46,7 +48,9 @@
                         <span>I make this declaration.</span>
                     </label>
                     {% if declaration_form.agreed.errors %}
-                        <p id="agreed-error" data-testid="agreed-error" class="text-error text-sm text-left">{{ declaration_form.agreed.errors.0 }}</p>
+                        <div id="agreed-error" data-testid="agreed-error" class="text-left">
+                            <c-panel-callout-text tone="error" icon="false">{{ declaration_form.agreed.errors.0 }}</c-panel-callout-text>
+                        </div>
                     {% endif %}
                 </div>
 
@@ -64,7 +68,9 @@
                            {% if declaration_form.typed_name.errors and not declaration_form.agreed.errors %}autofocus{% endif %}
                            {% if declaration_form.typed_name.errors %}aria-describedby="typed_name-error"{% endif %}>
                     {% if declaration_form.typed_name.errors %}
-                        <p id="typed_name-error" data-testid="typed_name-error" class="text-error text-sm">{{ declaration_form.typed_name.errors.0 }}</p>
+                        <div id="typed_name-error" data-testid="typed_name-error">
+                            <c-panel-callout-text tone="error" icon="false">{{ declaration_form.typed_name.errors.0 }}</c-panel-callout-text>
+                        </div>
                     {% endif %}
                 </div>
 

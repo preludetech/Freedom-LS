@@ -389,7 +389,7 @@ class TestCoursePausePost:
 
         html = response.content.decode()
         assert response.status_code == 422
-        assert 'id="reason-error"' in html
+        assert lxml.html.fromstring(html).cssselect('#reason-error [data-tone="error"]')
         assert response.context["form"].has_error("reason", code="required")
         assert CoursePause._base_manager.count() == 0
 
@@ -407,7 +407,11 @@ class TestCoursePausePost:
         assert response.context["form"].has_error(
             NON_FIELD_ERRORS, code=DeadlineActionCode.COMPLETE
         )
-        assert 'role="alert"' in html
+        [callout] = lxml.html.fromstring(html).cssselect(
+            '[data-tone="error"][autofocus][tabindex="-1"]'
+        )
+        assert callout.xpath('.//*[@data-tone="error"]')
+        assert callout.cssselect('[role="alert"]')
         assert ">Holiday</textarea>" in html
 
     def test_a_second_post_while_paused_is_refused_and_leaves_one_pause(

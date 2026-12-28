@@ -2787,7 +2787,11 @@ def test_a_stale_stored_score_is_explained(mock_site_context, logged_in_client):
     response = _results(logged_in_client, user, course)
 
     assert response.context["stored_score_outdated"] is True
-    assert 'data-testid="stored-score-note"' in response.content.decode()
+    [note] = lxml.html.fromstring(response.content).xpath(
+        '//*[@data-testid="stored-score-note"]'
+    )
+    assert note.get("data-tone") == "info"
+    assert note.xpath(".//*[@data-tone]")
 
 
 @pytest.mark.django_db

@@ -359,6 +359,8 @@ def test_the_owner_previews_their_own_page_while_it_is_off(mock_site_context, cl
     assert len(_back_links(page)) == 1
     assert _meta(page, "name", "robots") == "noindex"
     note = _by_testid(page, "preview-note")
+    assert note.get("data-tone") == "info"
+    assert note.xpath(".//*[@data-tone]")
     assert note.findall(".//a") == []
     # The note is read before the profile it describes.
     assert [
@@ -437,7 +439,9 @@ def test_an_empty_preview_says_what_it_is_and_draws_no_avatar(
     assert "quill" not in page.findtext(".//title")
     assert page.find(".//main//h1") is None
     assert _by_testid(page, "public-profile-picture") is None
-    (link,) = _by_testid(page, "preview-note").findall(".//a")
+    note = _by_testid(page, "preview-note")
+    assert note.get("data-tone") == "info"
+    (link,) = note.findall(".//a")
     assert link.get("href") == reverse(
         "accounts:account_profile", kwargs={"path_string": "personal-details"}
     )

@@ -61,13 +61,13 @@
             attempt would earn today — otherwise there is nothing to explain.
             {% endcomment %}
             {% if stored_score_outdated %}
-                <c-callout tone="info" class="mb-8" data-testid="stored-score-note">
-                    <p class="text-sm">
+                <div class="mb-8">
+                    <c-panel-callout-page tone="info" data-testid="stored-score-note">
                         This quiz has changed since you sat it.
                         Your attempt has not been re-marked, so the score above is the
                         one you were given at the time.
-                    </p>
-                </c-callout>
+                    </c-panel-callout-page>
+                </div>
             {% endif %}
 
             {% comment %}Incorrect answers review (only when quiz_show_incorrect is enabled){% endcomment %}
