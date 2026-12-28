@@ -146,10 +146,8 @@ def test_posting_invalid_data_re_renders_with_errors(authed_client, site):
 
 
 @pytest.mark.django_db
-def test_a_refused_form_shows_its_form_callout_above_the_fields(authed_client, site):
-    SiteSignupPolicyFactory(
-        site=site, additional_registration_forms=[REFUSED_FORM_PATH]
-    )
+def test_a_refused_form_shows_its_form_callout_above_the_fields(authed_client):
+    SiteSignupPolicyFactory(additional_registration_forms=[REFUSED_FORM_PATH])
     client, _ = authed_client
 
     response = client.post(
@@ -456,9 +454,9 @@ def test_signup_non_field_errors_are_one_alert(mock_site_context):
 
 @pytest.mark.django_db
 def test_an_unticked_consent_box_has_an_error_callout(
-    mock_site_context, site, legal_repo_mock
+    mock_site_context, legal_repo_mock
 ):
-    SiteSignupPolicyFactory(site=site, require_terms_acceptance=True)
+    SiteSignupPolicyFactory(require_terms_acceptance=True)
 
     response = Client().post(reverse("account_signup"), {})
 
