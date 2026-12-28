@@ -22,6 +22,8 @@ from freedom_ls.comms.factories import (
 from freedom_ls.comms.messaging import (
     BLANK_BODY,
     MESSAGE_EXCERPT_LENGTH,
+    NAME_NOT_GIVEN,
+    THIS_PERSON,
     TOO_LONG_BODY,
     SendResult,
     closed_note_copy,
@@ -34,6 +36,7 @@ from freedom_ls.comms.messaging import (
     latest_page,
     mark_conversation_read,
     messages_after,
+    messaging_name,
     new_messages_announcement,
     other_participant,
     page_before,
@@ -126,6 +129,30 @@ def closed_policy(settings) -> None:
 @pytest.fixture(autouse=True)
 def _length_limit(settings) -> None:
     settings.MESSAGE_MAX_LENGTH = 2000
+
+
+@pytest.mark.parametrize(
+    ("first_name", "last_name", "full_name"),
+    [
+        ("Kai", "Ngata", "Kai Ngata"),
+        ("Kai", "", "Kai"),
+        ("", "Ngata", "Ngata"),
+        ("  ", "  ", None),
+    ],
+)
+@pytest.mark.parametrize("email_visible", [True, False])
+def test_messaging_name_hides_only_a_nameless_user_with_a_withheld_email(
+    first_name: str, last_name: str, full_name: str | None, email_visible: bool
+) -> None:
+    user = User(first_name=first_name, last_name=last_name, email="zq@example.com")
+    hidden = full_name is None and not email_visible
+    text = str(NAME_NOT_GIVEN) if hidden else full_name or user.email
+
+    name = messaging_name(user, email_visible=email_visible)
+
+    assert (name.text, name.hidden) == (text, hidden)
+    assert name.in_sentence == (str(THIS_PERSON) if hidden else text)
+    assert name.initials == ("?" if hidden else "")
 
 
 @pytest.mark.django_db

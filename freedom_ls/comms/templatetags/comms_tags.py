@@ -9,7 +9,11 @@ from django.http import HttpRequest
 from django.utils import timezone
 
 from freedom_ls.comms.config import config
-from freedom_ls.comms.messaging import has_conversation
+from freedom_ls.comms.messaging import (
+    MessagingName,
+    has_conversation,
+    messaging_name,
+)
 from freedom_ls.comms.messaging_views import request_has_recipients
 from freedom_ls.comms.relative_time import day_heading as _day_heading
 from freedom_ls.comms.relative_time import relative_time as _relative_time
@@ -35,6 +39,17 @@ def day_heading_filter(value: datetime) -> str:
 @register.filter
 def badge_count(value: int) -> str:
     return "99+" if value > 99 else str(value)
+
+
+@register.simple_tag(takes_context=True, name="messaging_name")
+def messaging_name_tag(context: template.Context, user: User) -> MessagingName:
+    """How messaging shows ``user``: ``{% messaging_name other as other_name %}``.
+
+    Reads the pks whose email the viewer may see from ``email_pks``. A context
+    without it hides the address.
+    """
+    email_pks = cast("frozenset[int]", context.get("email_pks", frozenset()))
+    return messaging_name(user, email_visible=user.pk in email_pks)
 
 
 @register.inclusion_tag("comms/partials/notification_bell.html", takes_context=True)

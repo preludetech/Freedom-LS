@@ -15,6 +15,7 @@ A typed search can hold someone's name or email, so no result link carries it:
 page addresses reach the browser history, server logs and analytics.
 keptRecipientSearch holds it in the browser tab instead.
 {% endcomment %}
+{% load comms_tags %}
 <div x-data="keptRecipientSearch" x-on:click="keep">
 <div x-data="failedRequest"
      x-on:htmx:response-error="onFailed"
@@ -55,10 +56,12 @@ keptRecipientSearch holds it in the browser tab instead.
                             <li>
                                 <a href="{{ choose_url }}?recipient={{ user.pk }}"
                                    class="-mx-2 block min-h-6 rounded-md px-2 py-2 text-on-surface no-underline hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)]">
-                                    <c-panel-avatar-chip name="{{ user.display_name }}"
+                                    {% messaging_name user as user_name %}
+                                    <c-panel-avatar-chip :name="user_name.text"
                                                          user_id="{{ user.pk }}"
+                                                         initials="{{ user_name.initials }}"
                                                          :picture_url="user.profile_picture_url"
-                                                         secondary="{% if user.pk in search.email_pks %}{{ user.email }}{% endif %}" />
+                                                         secondary="{% if user.pk in email_pks and user_name.text != user.email %}{{ user.email }}{% endif %}" />
                                 </a>
                             </li>
                         {% endfor %}

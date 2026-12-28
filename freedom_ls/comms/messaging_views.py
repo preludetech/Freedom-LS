@@ -647,13 +647,15 @@ def _picker_context(request: HttpRequest, term: str) -> dict[str, object]:
     site = cast("Site", get_cached_site(request))
     sender = cast("User", request.user)
     include_email = get_messaging_policy().is_messaging_staff(user=sender, site=site)
+    search = search_recipients(
+        sender=sender,
+        site=site,
+        term=term,
+        include_email=include_email,
+    )
     return {
-        "search": search_recipients(
-            sender=sender,
-            site=site,
-            term=term,
-            include_email=include_email,
-        ),
+        "search": search,
+        "email_pks": search.email_pks,
         "term": term.strip(),
         "include_email": include_email,
         "search_url": reverse("conversations:recipient_search"),

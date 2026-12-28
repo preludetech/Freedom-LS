@@ -30,6 +30,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
+from freedom_ls.accounts.models import User, display_name_for
 from freedom_ls.accounts.search import MIN_TERM_LENGTH, term_condition
 from freedom_ls.comms.config import config
 from freedom_ls.comms.messaging_loader import get_messaging_policy
@@ -46,11 +47,41 @@ if TYPE_CHECKING:
     from django.contrib.sites.models import Site
     from django.db.models import Model
 
-    from freedom_ls.accounts.models import User
-
 BLANK_BODY = _("Type a message first.")
 PICKER_RESULT_LIMIT = 20
 TOO_LONG_BODY = _("This message is too long. The limit is %(limit)s characters.")
+NAME_NOT_GIVEN = _("Name not given")
+THIS_PERSON = _("this person")
+
+
+@dataclass(frozen=True, slots=True)
+class MessagingName:
+    """How messaging shows a person. ``hidden`` marks someone with no name
+    whose email the viewer may not see."""
+
+    text: str
+    hidden: bool = False
+
+    @property
+    def in_sentence(self) -> str:
+        """The name inside a sentence or label."""
+        return str(THIS_PERSON) if self.hidden else self.text
+
+    @property
+    def initials(self) -> str:
+        """What the avatar circle shows in place of the initials it derives
+        from the name; empty leaves it to derive them."""
+        return "?" if self.hidden else ""
+
+
+def _is_nameless(user: User) -> bool:
+    return not display_name_for(user.first_name, user.last_name, "")
+
+
+def messaging_name(user: User, *, email_visible: bool) -> MessagingName:
+    if _is_nameless(user) and not email_visible:
+        return MessagingName(str(NAME_NOT_GIVEN), hidden=True)
+    return MessagingName(user.display_name)
 
 
 @dataclass(frozen=True, slots=True)

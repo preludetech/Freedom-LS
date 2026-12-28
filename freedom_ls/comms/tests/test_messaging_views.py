@@ -97,6 +97,15 @@ class StaffSenderPolicy(AllowPolicy):
         return ~Q(last_name="Peer")
 
 
+class ChosenEmailStaffPolicy(StaffSenderPolicy):
+    """A staff sender who sees the email of the users in ``covered_pks``."""
+
+    covered_pks: list[int] = []
+
+    def email_condition(self, *, sender, site):
+        return Q(pk__in=self.covered_pks)
+
+
 class StaffOnlyPolicy(StaffSenderPolicy, OnlyPolicy):
     """A staff sender who may message the one chosen user."""
 
@@ -1502,6 +1511,44 @@ class TestRecipientPicker:
         tree = html.fromstring(response.content)
         assert tree.cssselect("#recipient-results a")
         assert "zq-private@example.com" not in response.content.decode()
+
+    @pytest.mark.parametrize("url_of", [start_url, search_url])
+    def test_another_sender_is_shown_no_address_for_a_nameless_person(
+        self, mock_site_context, logged_in_client, settings, url_of
+    ) -> None:
+        settings.MESSAGING_POLICY = f"{__name__}.StaffSenderPolicy"
+        nameless = UserFactory(first_name="", last_name="", email="zq@example.com")
+        client = logged_in_client(UserFactory(first_name="Other"))
+
+        response = client.get(url_of(), **HTMX)
+
+        assert nameless.email not in response.content.decode()
+        (link,) = html.fromstring(response.content).cssselect("#recipient-results a")
+        assert link.get("href") == f"{start_url()}?recipient={nameless.pk}"
+        (circle,) = link.cssselect("[aria-hidden='true']")
+        assert circle.text_content().strip() == "?"
+
+    def test_a_staff_sender_sees_a_nameless_person_by_a_covered_address_only(
+        self, mock_site_context, logged_in_client, settings
+    ) -> None:
+        covered = UserFactory(first_name="", last_name="", email="zq-a@example.com")
+        named = UserFactory(first_name="Kai", email="zq-b@example.com")
+        withheld = UserFactory(first_name="", last_name="", email="zq-c@example.com")
+        ChosenEmailStaffPolicy.covered_pks = [covered.pk, named.pk]
+        settings.MESSAGING_POLICY = f"{__name__}.ChosenEmailStaffPolicy"
+        client = logged_in_client(UserFactory(first_name="Staff"))
+
+        response = client.get(search_url())
+
+        links = {
+            link.get("href"): link.text_content()
+            for link in html.fromstring(response.content).cssselect(
+                "#recipient-results a"
+            )
+        }
+        assert links[f"{start_url()}?recipient={covered.pk}"].count(covered.email) == 1
+        assert named.email in links[f"{start_url()}?recipient={named.pk}"]
+        assert withheld.email not in response.content.decode()
 
     def test_an_email_never_finds_someone_outside_the_recipients(
         self, mock_site_context, logged_in_client, settings
