@@ -494,6 +494,24 @@ class TestSendRefused:
         assert not tree.xpath("//li")
         assert Message.objects.count() == 0
 
+    def test_a_refused_send_without_javascript_keeps_the_form_draft_and_alert(
+        self, pair, logged_in_client
+    ) -> None:
+        user, other, conversation = pair
+
+        response = logged_in_client(user).post(
+            send_url(conversation),
+            {"body": "Draft text", "client_key": str(uuid.uuid4())},
+        )
+
+        tree = html.fromstring(response.content)
+        (composer,) = tree.cssselect("#composer")
+        (alert,) = composer.xpath(".//*[@role='alert'][not(@x-show)]")
+        assert response.status_code == 422
+        assert composer.xpath(".//textarea")[0].text == "Draft text"
+        assert name_of(other) in alert.text_content()
+        assert not tree.cssselect("[data-testid='thread-closed-note']")
+
 
 def inbox_url() -> str:
     return reverse("conversations:inbox")

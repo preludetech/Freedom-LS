@@ -88,7 +88,11 @@ asks for newer messages.
                   hx-target="#thread-log"
                   hx-swap="beforeend"></span>
         </div>
-        {% if decision.allowed %}
+        {% comment %}
+        A refused send that re-renders the thread keeps the form though the
+        decision now refuses: it holds the typed text and says why it was not sent.
+        {% endcomment %}
+        {% if decision.allowed or composer.alert %}
             {% include "comms/partials/composer.html" %}
         {% else %}
             {% include "comms/partials/closed_note.html" %}
