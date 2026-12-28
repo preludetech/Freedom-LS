@@ -414,7 +414,8 @@ def refusal_alert_copy(
         )
     name = _name_in_copy(other, email_pks)
     if name.hidden:
-        # A sentence cannot start with "this person"; this line already does.
+        # The name opens the sentence below, where a lowercase "this person"
+        # reads wrong. This line says the same thing with a capital.
         return unreachable_recipient_alert_copy()
     return str(
         _(
