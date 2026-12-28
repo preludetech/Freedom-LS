@@ -14,7 +14,7 @@ thread, is current, and has no message line, time or unread mark.
         <span class="min-w-0 flex-1">
             <span class="block truncate {% if conversation.is_unread %}font-semibold{% endif %}">
                 {% if conversation.is_unread %}<span class="sr-only">Unread. </span>{% endif %}
-                {% if other %}{{ other.display_name }}{% else %}<span data-testid="conversation-deleted-participant">Deleted user</span>{% endif %}
+                {% if other %}{% messaging_name other as other_name %}{{ other_name.text }}{% else %}<span data-testid="conversation-deleted-participant">Deleted user</span>{% endif %}
             </span>
             {% if conversation.last_message_body %}
                 <span class="line-clamp-1 text-sm text-muted"

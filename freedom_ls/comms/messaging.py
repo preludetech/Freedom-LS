@@ -42,7 +42,7 @@ from freedom_ls.comms.messaging_policy import (
 from freedom_ls.comms.models import Conversation, ConversationParticipant, Message
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
 
     from django.contrib.sites.models import Site
     from django.db.models import Model
@@ -82,6 +82,32 @@ def messaging_name(user: User, *, email_visible: bool) -> MessagingName:
     if _is_nameless(user) and not email_visible:
         return MessagingName(str(NAME_NOT_GIVEN), hidden=True)
     return MessagingName(user.display_name)
+
+
+def visible_email_pks(
+    *, viewer: User, site: Site, users: Iterable[User]
+) -> frozenset[int]:
+    """The pks of the ``users`` whose email the viewer may see.
+
+    With no nameless user among them nobody's email would be shown, so the
+    policy is not asked and the answer is empty.
+    """
+    people = list(users)
+    if not any(_is_nameless(user) for user in people):
+        return frozenset()
+    policy = get_messaging_policy()
+    # email_condition does not check for staff itself.
+    if not policy.is_messaging_staff(user=viewer, site=site):
+        return frozenset()
+    # Not recipients_for: a participant may no longer be someone the viewer
+    # can start a conversation with.
+    return frozenset(
+        User.objects.filter(
+            policy.email_condition(sender=viewer, site=site),
+            site=site,
+            pk__in=[user.pk for user in people],
+        ).values_list("pk", flat=True)
+    )
 
 
 @dataclass(frozen=True, slots=True)

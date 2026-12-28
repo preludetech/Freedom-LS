@@ -46,6 +46,7 @@ from freedom_ls.comms.messaging import (
     send_message,
     unreachable_recipient_alert_copy,
     unread_conversation_count,
+    visible_email_pks,
 )
 from freedom_ls.comms.messaging_loader import get_messaging_policy
 from freedom_ls.comms.messaging_policy import MessagingDecision
@@ -124,7 +125,16 @@ def inbox_state(rows: list[InboxRow]) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
 
 
+def _email_pks(request: HttpRequest, *people: User | None) -> frozenset[int]:
+    return visible_email_pks(
+        viewer=cast("User", request.user),
+        site=cast("Site", get_cached_site(request)),
+        users=[person for person in people if person is not None],
+    )
+
+
 def _inbox_context(
+    request: HttpRequest,
     rows: list[InboxRow],
     *,
     current_pk: UUID | None = None,
@@ -144,6 +154,7 @@ def _inbox_context(
         "inbox_poll_seconds": config.MESSAGE_INBOX_POLL_SECONDS,
         "current_pk": current_pk,
         "selected_recipient": recipient,
+        "email_pks": _email_pks(request, *(row.other for row in rows), recipient),
     }
 
 
@@ -299,6 +310,7 @@ def _page_context(
     """What every render of the messages page needs beyond the thread itself."""
     return {
         **_inbox_context(
+            request,
             inbox_rows(cast("User", request.user)),
             current_pk=current.pk if current is not None else None,
             recipient=recipient,
@@ -393,7 +405,7 @@ def partial_inbox_poll(request: HttpRequest) -> HttpResponse:
     except ValueError:
         current_pk = None
     context = _inbox_context(
-        rows, current_pk=current_pk, recipient=_listed_recipient(request, rows)
+        request, rows, current_pk=current_pk, recipient=_listed_recipient(request, rows)
     )
     context["has_recipients"] = request_has_recipients(request)
     body = render_to_string(
@@ -770,7 +782,11 @@ def partial_recent_conversations(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "comms/partials/messages_panel.html",
-        {"rows": rows, "has_recipients": request_has_recipients(request)},
+        {
+            "rows": rows,
+            "has_recipients": request_has_recipients(request),
+            "email_pks": _email_pks(request, *(other for _, other in rows)),
+        },
     )
 
 

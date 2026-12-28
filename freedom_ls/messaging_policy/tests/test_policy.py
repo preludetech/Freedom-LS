@@ -22,7 +22,7 @@ from django.urls import reverse
 from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.comms.factories import ConversationFactory, MessageFactory
-from freedom_ls.comms.messaging import search_recipients
+from freedom_ls.comms.messaging import search_recipients, visible_email_pks
 from freedom_ls.comms.messaging_policy import MessagingDecision, MessagingRefusal
 from freedom_ls.comms.models import Conversation
 from freedom_ls.learner_management.factories import (
@@ -1916,6 +1916,29 @@ def test_a_staff_sender_sees_no_email_of_someone_they_know_only_as_a_learner(
         world.role_holders["o1_admin"].pk,
     } <= everyone.email_pks
     assert by_email.count == 0
+
+
+def test_the_default_policy_shows_a_nameless_address_to_an_educator_who_covers_them(
+    policy: LayeredMessagingPolicy, world: World, settings: SettingsWrapper
+) -> None:
+    open_cohort_peers(settings)
+    educator = world.role_holders["c1_admin"]
+    learner = world.learners["in_c1"].user
+    cohort = CohortFactory(organisation=world.organisations["o2"])
+    peer = UserFactory()
+    for user in (educator, peer):
+        CohortMembershipFactory(
+            cohort=cohort,
+            learner=LearnerFactory(user=user, organisation=cohort.organisation),
+        )
+
+    to_learner = visible_email_pks(viewer=learner, site=world.site, users=[educator])
+    to_educator = visible_email_pks(
+        viewer=educator, site=world.site, users=cast("list[User]", [learner, peer])
+    )
+
+    assert to_learner == frozenset()
+    assert to_educator == {learner.pk}
 
 
 def test_a_superuser_may_see_every_email_and_a_learner_none(

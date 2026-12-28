@@ -159,7 +159,8 @@ def send_url(conversation) -> str:
 
 @pytest.fixture
 def pair(mock_site_context):
-    user, other = UserFactory(), UserFactory()
+    user = UserFactory()
+    other = UserFactory(first_name="Robin", last_name="Other")
     return user, other, ConversationFactory(between=(user, other))
 
 
@@ -2341,7 +2342,8 @@ class TestInboxPoll:
         self, seen, logged_in_client
     ) -> None:
         user, *_ = seen
-        a, b = UserFactory(), UserFactory()
+        a = UserFactory(first_name="Ana", last_name="Outsider")
+        b = UserFactory(first_name="Ben", last_name="Outsider")
         MessageFactory(
             conversation=ConversationFactory(between=(a, b)), body="Not for you"
         )
@@ -2650,3 +2652,93 @@ class TestRecipientPickerPictures:
             UserFactory(first_name="Kai", with_profile_picture=True)
         with django_assert_max_num_queries(len(small.captured_queries)):
             client.get(search_url(), {"q": "kai"})
+
+
+def assert_person_shown(element, person: User, *, email_shown: bool) -> None:
+    """``element`` names the nameless ``person`` by address, or hides them."""
+    (circle,) = element.cssselect("span[class*='panel-avatar-']")
+    if email_shown:
+        assert person.email in element.text_content()
+    else:
+        assert person.email not in html.tostring(element, encoding="unicode")
+        assert circle.text_content().strip() == "?"
+
+
+@pytest.fixture
+def nameless_pair(mock_site_context, settings):
+    """A viewer and a nameless user in conversation, under a policy that lets a
+    staff viewer see that user's email."""
+
+    def build(*, staff: bool):
+        user = UserFactory(first_name="Staff" if staff else "Other")
+        other = UserFactory(first_name="", last_name="", email="zq@example.com")
+        conversation = ConversationFactory(between=(user, other))
+        MessageFactory(conversation=conversation, sender=other)
+        ChosenEmailStaffPolicy.covered_pks = [other.pk]
+        settings.MESSAGING_POLICY = f"{__name__}.ChosenEmailStaffPolicy"
+        return user, other, conversation
+
+    return build
+
+
+@pytest.mark.django_db
+class TestNamelessParticipant:
+    @pytest.mark.parametrize("staff", [True, False])
+    @pytest.mark.parametrize("url_of", [inbox_url, inbox_poll_url, recent_url])
+    def test_a_list_shows_their_address_to_covering_staff_only(
+        self, nameless_pair, logged_in_client, url_of, staff
+    ) -> None:
+        user, other, conversation = nameless_pair(staff=staff)
+
+        response = logged_in_client(user).get(url_of(), **HTMX)
+
+        (link,) = html.fromstring(response.content).cssselect(
+            f"a[href='{thread_url(conversation)}']"
+        )
+        assert_person_shown(link, other, email_shown=staff)
+        assert (other.email in response.content.decode()) is staff
+
+    @pytest.mark.parametrize("staff", [True, False])
+    def test_the_thread_header_and_row_follow_the_rule(
+        self, nameless_pair, logged_in_client, staff
+    ) -> None:
+        user, other, conversation = nameless_pair(staff=staff)
+
+        response = logged_in_client(user).get(thread_url(conversation))
+
+        tree = html.fromstring(response.content)
+        (header,) = tree.cssselect("section[x-data='conversationThread'] > header")
+        (row,) = tree.cssselect("#conversation-list a")
+        assert_person_shown(header, other, email_shown=staff)
+        assert_person_shown(row, other, email_shown=staff)
+
+    @pytest.mark.parametrize("staff", [True, False])
+    def test_a_selected_persons_header_and_row_follow_the_rule(
+        self, nameless_pair, logged_in_client, staff
+    ) -> None:
+        user, other, conversation = nameless_pair(staff=staff)
+        conversation.delete()
+
+        response = logged_in_client(user).get(selected_url(other))
+
+        tree = html.fromstring(response.content)
+        (header,) = tree.cssselect("section[x-data='conversationThread'] > header")
+        (row,) = tree.cssselect("#conversation-list a")
+        assert_person_shown(header, other, email_shown=staff)
+        assert_person_shown(row, other, email_shown=staff)
+
+    def test_the_list_query_count_does_not_grow_with_nameless_rows_for_staff(
+        self, nameless_pair, logged_in_client, django_assert_max_num_queries
+    ) -> None:
+        user, *_ = nameless_pair(staff=True)
+        client = logged_in_client(user)
+        client.get(inbox_url())
+
+        with django_assert_max_num_queries(15) as small:
+            client.get(inbox_url())
+        for _ in range(8):
+            other = UserFactory(first_name="", last_name="")
+            ChosenEmailStaffPolicy.covered_pks.append(other.pk)
+            MessageFactory(conversation=ConversationFactory(between=(user, other)))
+        with django_assert_max_num_queries(len(small.captured_queries)):
+            client.get(inbox_url())

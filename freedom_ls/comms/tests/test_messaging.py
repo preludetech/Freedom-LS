@@ -49,6 +49,7 @@ from freedom_ls.comms.messaging import (
     search_recipients,
     send_message,
     unread_conversation_count,
+    visible_email_pks,
 )
 from freedom_ls.comms.messaging_policy import (
     MessagingDecision,
@@ -97,10 +98,22 @@ def stored_conversation(result: SendResult) -> Conversation:
 
 
 class EmailStubPolicy(MessagingPolicy):
-    """Withholds the email of anyone whose last name is Peer."""
+    """Calls only a user whose first name is Staff messaging staff, and withholds
+    the email of anyone whose last name is Peer."""
+
+    def is_messaging_staff(self, *, user, site):
+        return user.first_name == "Staff"
 
     def email_condition(self, *, sender, site):
         return ~Q(last_name="Peer")
+
+
+class NeverAskedPolicy(MessagingPolicy):
+    def is_messaging_staff(self, *, user, site):
+        raise AssertionError("is_messaging_staff was asked")
+
+    def email_condition(self, *, sender, site):
+        raise AssertionError("email_condition was asked")
 
 
 class CohortStubPolicy(MessagingPolicy):
@@ -153,6 +166,47 @@ def test_messaging_name_hides_only_a_nameless_user_with_a_withheld_email(
     assert (name.text, name.hidden) == (text, hidden)
     assert name.in_sentence == (str(THIS_PERSON) if hidden else text)
     assert name.initials == ("?" if hidden else "")
+
+
+@pytest.mark.django_db
+class TestVisibleEmailPks:
+    @pytest.mark.parametrize(
+        ("viewer_name", "sees_the_covered_one"), [("Staff", True), ("Kai", False)]
+    )
+    def test_only_messaging_staff_see_the_people_the_policy_covers(
+        self,
+        mock_site_context,
+        site,
+        settings,
+        viewer_name: str,
+        sees_the_covered_one: bool,
+    ) -> None:
+        settings.MESSAGING_POLICY = f"{__name__}.EmailStubPolicy"
+        viewer = UserFactory(first_name=viewer_name)
+        covered = UserFactory(first_name="", last_name="")
+        withheld = UserFactory(first_name="", last_name="Peer")
+        nameless = UserFactory(first_name="", last_name="")
+
+        pks = visible_email_pks(
+            viewer=viewer,
+            site=site,
+            users=cast("list[User]", [covered, withheld, nameless]),
+        )
+
+        expected = {covered.pk, nameless.pk} if sees_the_covered_one else set()
+        assert pks == expected
+
+    def test_the_policy_is_not_asked_when_nobody_is_nameless(
+        self, mock_site_context, site, settings
+    ) -> None:
+        settings.MESSAGING_POLICY = f"{__name__}.NeverAskedPolicy"
+        named = UserFactory(first_name="Kai")
+
+        pks = visible_email_pks(
+            viewer=UserFactory(), site=site, users=cast("list[User]", [named])
+        )
+
+        assert pks == frozenset()
 
 
 @pytest.mark.django_db

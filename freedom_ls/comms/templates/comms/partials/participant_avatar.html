@@ -1,5 +1,7 @@
+{% load comms_tags %}
 {% if other %}
-    <c-panel-avatar-chip :user="other" name_hidden="true" :picture_url="other.profile_picture_url" />
+    {% messaging_name other as other_name %}
+    <c-panel-avatar-chip :name="other_name.text" user_id="{{ other.pk }}" initials="{{ other_name.initials }}" name_hidden="true" :picture_url="other.profile_picture_url" />
 {% else %}
     <c-panel-avatar-chip name="Deleted user" fallback_icon="user" name_hidden="true" />
 {% endif %}
