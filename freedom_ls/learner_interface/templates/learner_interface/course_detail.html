@@ -75,7 +75,7 @@
                         {% endif %}
                         {% if access_ended_at %}
                             <c-panel-callout tone="warning" data-testid="course-access-ended">
-                                Your access to this course ended on {% local_time access_ended_at %}. Your progress is saved. Ask your educator to restore it.
+                                Your access to this course ended on {% local_time access_ended_at %}, and your progress is saved. Ask your educator to restore it.
                             </c-panel-callout>
                         {% elif is_coming_soon and not is_registered %}
                             {% comment %}Coming-soon, not-registered: the shared
