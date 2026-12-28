@@ -76,7 +76,7 @@
                                  tabindex="-1"
                                  {% if focus == "mark_all" %}autofocus{% endif %}
                                  class="px-5 py-3 focus:outline-none">
-                                {% comment %}Success only as the result of "Mark all as read".{% endcomment %}
+                                {% comment %}Success reports the outcome of an action. On a plain visit, being up to date is only information.{% endcomment %}
                                 <c-panel-callout role="status"
                                                  tone="{% if focus == 'mark_all' %}success{% else %}info{% endif %}">
                                     You're up to date. Everything has been read.
