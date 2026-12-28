@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+from urllib.parse import urlencode, urlparse
+
 import pytest
 from playwright.sync_api import Page, expect
 from pytest_django.live_server_helper import LiveServer
@@ -10,6 +13,7 @@ from django.contrib.sites.models import Site
 from django.utils import timezone
 
 from freedom_ls.accounts.models import User
+from freedom_ls.accounts.tests.playwright_fixtures import LOGGED_IN_PASSWORD
 from freedom_ls.conftest import reverse_url
 from freedom_ls.content_engine.factories import CourseFactory
 from freedom_ls.organisations.utils import get_default_organisation
@@ -128,6 +132,33 @@ def _assert_back_leaves_the_course_after_a_cancelled_application(
     expect(page, "application: Back after cancelling").to_have_url(dashboard_url)
 
 
+def _assert_back_from_an_application_reached_by_signing_in_goes_to_the_course(
+    page: Page, live_server: LiveServer, user: User
+) -> None:
+    """Back used to return to the login page, which sent the learner here again."""
+    course = CourseFactory(
+        title="Sign In To Apply Course",
+        slug="sign-in-to-apply-course",
+        access_config={"access_type": "application_gated"},
+    )
+    apply_url = reverse_url(
+        live_server, "course_applications:apply", kwargs={"course_slug": course.slug}
+    )
+    login_url = reverse_url(live_server, "account_login")
+    page.context.clear_cookies()
+
+    page.goto(f"{login_url}?{urlencode({'next': urlparse(apply_url).path})}")
+    page.get_by_label("Email").fill(user.email)
+    page.get_by_label(re.compile(r"^Password")).fill(LOGGED_IN_PASSWORD)
+    page.get_by_role("button", name="Log in").click()
+    expect(page, "sign in: application page").to_have_url(apply_url)
+    page.get_by_role("link", name="Back").click()
+
+    expect(page, "sign in: Back from the application").to_have_url(
+        course_detail_url(live_server, course)
+    )
+
+
 def test_learner_browses_courses_they_have_applications_for(
     live_server: LiveServer,
     logged_in_page: Page,
@@ -139,6 +170,7 @@ def test_learner_browses_courses_they_have_applications_for(
     - An application row's title is as heavy as a course row's.
     - The link to a previous application stays on one line.
     - Cancelling an application leaves Back working.
+    - Back works on an application page reached by signing in.
     """
     page = logged_in_page
     create_dashboard_courses(logged_in_user)
@@ -152,4 +184,7 @@ def test_learner_browses_courses_they_have_applications_for(
     )
     _assert_back_leaves_the_course_after_a_cancelled_application(
         page, live_server, dashboard_url
+    )
+    _assert_back_from_an_application_reached_by_signing_in_goes_to_the_course(
+        page, live_server, logged_in_user
     )

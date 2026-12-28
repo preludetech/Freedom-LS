@@ -955,7 +955,9 @@ document.addEventListener("alpine:init", () => {
     // data-forward-path is the page this page's call to action leads to. A
     // learner returning from it, or from any page beneath it, has already been
     // here, so stepping back would only bounce them between the two pages;
-    // the href takes them to the dashboard instead.
+    // the href takes them to the dashboard instead. The same goes for a page
+    // that sends them straight back here, such as the login page once they are
+    // signed in, so the attribute takes several paths, separated by spaces.
     //
     // A modified click or a non-primary button is the browser's own gesture
     // (open in a new tab, and so on) and is left alone.
@@ -974,8 +976,8 @@ document.addEventListener("alpine:init", () => {
             const referrer = new URL(document.referrer, location.href);
             if (referrer.origin !== location.origin) return false;
             if (referrer.pathname === location.pathname) return false;
-            const forwardPath = this.$el.dataset.forwardPath;
-            return !(forwardPath && referrer.pathname.startsWith(forwardPath));
+            const bouncingPaths = (this.$el.dataset.forwardPath || "").split(" ").filter(Boolean);
+            return !bouncingPaths.some((path) => referrer.pathname.startsWith(path));
         },
     }));
 });
