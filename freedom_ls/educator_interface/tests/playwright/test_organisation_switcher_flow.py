@@ -1,6 +1,7 @@
 """The organisation switcher in a browser: a superuser creating the first
 organisation from the landing a site with no organisations shows, more from the
-switcher, and its popover with more organisations than fit on screen.
+switcher, and its popover with more organisations than fit on screen or in a
+box that scrolls.
 
 Where a fixed popover lands, whether its options can be reached and where
 focus goes when a dialog closes are layout and browser state the Django test
@@ -174,6 +175,46 @@ def _assert_a_long_list_opens_inside_the_viewport(page: Page, url: str) -> None:
     expect(last, "long list: last organisation out of reach").to_be_in_viewport()
 
 
+def _assert_only_a_popover_closes_when_its_box_scrolls(page: Page, url: str) -> None:
+    """Docked, the switcher's menu is a fixed popover, which a scroll of the
+    sidebar would leave behind its button, so it closes. In the navigation
+    sheet the menu scrolls with its button and stays open."""
+    for viewport in (_DESKTOP, QA_VIEWPORTS[0]):
+        where = f"box scroll at {viewport['width']}px"
+        docked = viewport["width"] >= _DOCKED_MIN_WIDTH
+        page.set_viewport_size(viewport)
+        page.goto(url)
+        if not docked:
+            sheet_toggle = page.get_by_role("button", name="Open navigation panel")
+            expect(sheet_toggle).to_have_attribute("aria-expanded", "false")
+            sheet_toggle.click()
+        switcher = page.get_by_role("button", name="Switch organisation")
+        expect(switcher).to_have_attribute("aria-expanded", "false")
+        switcher.click()
+        expect(switcher, f"{where}: menu not open").to_have_attribute(
+            "aria-expanded", "true"
+        )
+        # A scroll event is delivered with the next frame, so two frames later
+        # its listeners have run.
+        moved = switcher.evaluate(
+            """button => {
+                const box = button.closest('.side-panel-body');
+                box.style.maxHeight = '80px';
+                box.style.overflowY = 'auto';
+                const before = box.scrollTop;
+                box.scrollTop = before > 0 ? 0 : 40;
+                const moved = box.scrollTop !== before;
+                return new Promise(done => requestAnimationFrame(
+                    () => requestAnimationFrame(() => done(moved))
+                ));
+            }"""
+        )
+        assert moved, f"{where}: the box had nothing to scroll"
+        expect(switcher, f"{where}: wrong menu state").to_have_attribute(
+            "aria-expanded", "false" if docked else "true"
+        )
+
+
 def test_a_superuser_creates_the_first_organisation_then_more_from_the_switcher(
     live_server: LiveServer,
     superuser_logged_in_page: Page,
@@ -194,3 +235,4 @@ def test_a_superuser_creates_the_first_organisation_then_more_from_the_switcher(
         )
 
     _assert_a_long_list_opens_inside_the_viewport(page, learners_url)
+    _assert_only_a_popover_closes_when_its_box_scrolls(page, learners_url)

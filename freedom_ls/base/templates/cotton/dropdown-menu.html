@@ -43,7 +43,7 @@
          x-transition:leave-end="transform opacity-0 scale-95"
          style="display: none"{% endif %}
          x-on:click.away="closeOnClickAway"
-         x-on:scroll.window="closeOnScroll"
+         x-on:scroll.window.capture="closeOnScroll"
          x-on:keydown.escape.window.capture="onEscape"
          x-on:keydown.arrow-down.prevent="focusNextItem"
          x-on:keydown.arrow-up.prevent="focusPreviousItem"

@@ -334,6 +334,7 @@ document.addEventListener("alpine:init", () => {
     Alpine.data("dropdownMenu", () => ({
         open: false,
         scrollYAtOpen: 0,
+        boxesAtOpen: [],
         toggle(event) {
             if (this.open) {
                 this.close();
@@ -374,11 +375,29 @@ document.addEventListener("alpine:init", () => {
         },
         // A scroll event is delivered a frame after the scroll itself, so a
         // trigger the browser scrolled into view for the click would close
-        // the menu it had just opened. Only a scroll that moves the page
-        // away from where it was at open closes the menu.
-        closeOnScroll() {
-            if (window.scrollY === this.scrollYAtOpen) return;
-            this.close();
+        // the menu it had just opened. Only a scroll that moves the page, or
+        // a box around the button, away from where it was at open closes the
+        // menu. The menu's own panel is not around the button. A panel laid
+        // out in flow scrolls with its button, so a box never parts the two.
+        closeOnScroll(event) {
+            const moved =
+                event.target instanceof Element
+                    ? getComputedStyle(this.$refs.menuPanel).position === "fixed" &&
+                      this.boxesAtOpen.some(
+                          ({ box, top, left }) =>
+                              box === event.target &&
+                              (box.scrollTop !== top || box.scrollLeft !== left)
+                      )
+                    : window.scrollY !== this.scrollYAtOpen;
+            if (moved) this.close();
+        },
+        rememberScroll() {
+            this.scrollYAtOpen = window.scrollY;
+            this.boxesAtOpen = [];
+            let box = this.$refs.menuButton.parentElement;
+            for (; box; box = box.parentElement) {
+                this.boxesAtOpen.push({ box, top: box.scrollTop, left: box.scrollLeft });
+            }
         },
         // Menu items keep their natural tab stop, so Tab still walks the menu
         // in DOM order; the arrow keys are an addition to that, not a
@@ -453,7 +472,7 @@ document.addEventListener("alpine:init", () => {
             // The panel is still display:none when the watcher fires, so it has no
             // height to flip against until the next tick.
             this.$watch("open", (isOpen) => {
-                if (isOpen) this.scrollYAtOpen = window.scrollY;
+                if (isOpen) this.rememberScroll();
                 this.$nextTick(() => this.positionMenu());
             });
             // Options that hx-get into a target outside this dropdown (e.g.
