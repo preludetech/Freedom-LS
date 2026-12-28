@@ -153,5 +153,6 @@ class LearnerQuickView(QuickView):
                 other=learner.user,
                 client_key=uuid4(),
                 recipient=learner.user if own.conversation is None else None,
+                email_pks=frozenset({learner.user_id}),
             ),
         }

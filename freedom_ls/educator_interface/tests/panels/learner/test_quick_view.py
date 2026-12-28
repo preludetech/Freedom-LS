@@ -494,6 +494,23 @@ class TestLearnerQuickViewMessageBox:
         link = tree.xpath("//a[normalize-space()='Open conversation']")[0]
         assert link.get("href").endswith(f"/learners/{learner.pk}/__tabs/messages")
 
+    def test_a_nameless_learners_messages_name_them_by_address(
+        self, role_holder_client
+    ):
+        organisation = OrganisationFactory()
+        learner = _learner_in(organisation)
+        learner.user.first_name = learner.user.last_name = ""
+        learner.user.save(update_fields=["first_name", "last_name"])
+        client, _ = _educator_with_conversation(
+            role_holder_client, organisation, learner, ["hello"]
+        )
+
+        response = _get_quick_view(client, organisation, f"learners/{learner.pk}")
+
+        tree = html.fromstring(f"<div>{response.content.decode()}</div>")
+        (entry,) = tree.xpath("//div[@id='quick-view-message-box']//li")
+        assert learner.user.email in entry.text_content()
+
     def test_leaves_refresh_events_unchanged(self):
         assert LearnerQuickView.refresh_events == (LEARNER_CHANGED,)
 

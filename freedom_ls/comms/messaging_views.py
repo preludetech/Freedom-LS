@@ -34,6 +34,7 @@ from freedom_ls.comms.messaging import (
     latest_page,
     mark_conversation_read,
     messages_after,
+    messaging_name,
     new_messages_announcement,
     other_participant,
     page_before,
@@ -204,6 +205,7 @@ def message_box_context(
     draft: str = "",
     alert: str = "",
     recipient: User | None = None,
+    email_pks: frozenset[int] = frozenset(),
 ) -> dict[str, object]:
     """What the quick-view message box partial needs.
 
@@ -218,6 +220,7 @@ def message_box_context(
     return {
         "conversation": conversation,
         "other": other,
+        "email_pks": email_pks,
         "box_entries": render_message_entries(messages, None),
         "composer": composer_context(
             client_key=client_key,
@@ -247,7 +250,11 @@ def read_only_thread_id(conversation: Conversation) -> str:
 
 
 def read_only_thread_context(
-    conversation: Conversation, *, other: User | None, older_url: str
+    conversation: Conversation,
+    *,
+    other: User | None,
+    older_url: str,
+    email_pks: frozenset[int] = frozenset(),
 ) -> dict[str, object]:
     """What the thread partial needs to show a conversation to someone who is
     not in it. Reads the latest page and nothing else: no read marker moves,
@@ -255,6 +262,7 @@ def read_only_thread_context(
     return {
         "conversation": conversation,
         "other": other,
+        "email_pks": email_pks,
         "read_only": True,
         "thread_id": read_only_thread_id(conversation),
         "older_url": older_url,
@@ -263,7 +271,10 @@ def read_only_thread_context(
 
 
 def thread_context(
-    request: HttpRequest, conversation: Conversation
+    request: HttpRequest,
+    conversation: Conversation,
+    *,
+    email_pks: frozenset[int] = frozenset(),
 ) -> dict[str, object]:
     """What the thread partial needs, and marks the conversation read.
 
@@ -285,6 +296,7 @@ def thread_context(
         "conversation": conversation,
         "just_read": just_read,
         "other": other,
+        "email_pks": email_pks,
         "decision": decision,
         "closed_heading": closed_heading,
         "closed_body": closed_body,
@@ -341,7 +353,10 @@ def _header_context(request: HttpRequest, other: User | None) -> dict[str, objec
 @messaging_view
 def thread(request: HttpRequest, pk: UUID) -> HttpResponse:
     conversation = participant_conversation(request, pk)
-    context = thread_context(request, conversation)
+    other = other_participant(conversation, cast("User", request.user))
+    context = thread_context(
+        request, conversation, email_pks=_email_pks(request, other)
+    )
     context.update(_page_context(request, conversation))
     context.update(_header_context(request, cast("User | None", context["other"])))
     return render(request, "comms/thread.html", context)
@@ -454,7 +469,10 @@ def _quick_view_box_response(
         conversation = cast("Conversation", result.conversation)
         other = other_participant(conversation, viewer)
         context = message_box_context(
-            conversation=conversation, other=other, client_key=uuid4()
+            conversation=conversation,
+            other=other,
+            client_key=uuid4(),
+            email_pks=_email_pks(request, other),
         )
         response = HttpResponse(
             render_to_string("comms/partials/message_box.html", context, request)
@@ -471,6 +489,7 @@ def _quick_view_box_response(
         draft=draft,
         alert=result.body_error or refusal_alert_copy(result.refusal, other),
         recipient=recipient,
+        email_pks=_email_pks(request, other),
     )
     return HttpResponse(
         render_to_string("comms/partials/message_box.html", context, request),
@@ -539,14 +558,22 @@ def _send_response(
         sent_to = cast("Conversation", result.conversation)
         if not is_htmx or recipient is not None:
             return _open_thread_response(request, sent_to)
+        other = other_participant(sent_to, viewer)
+        email_pks = _email_pks(request, other)
         cursor = decode_cursor(request.POST.get("after", ""))
         new = messages_after(sent_to, cursor) if cursor is not None else []
         if new:
-            body, _ = _appended_entries(request, sent_to, new, cursor)
+            body, _ = _appended_entries(
+                request, sent_to, new, cursor, email_pks=email_pks
+            )
         else:
             body = render_to_string(
                 "comms/partials/message_entry.html",
-                {"entry": entry_for_message(result.message), "conversation": sent_to},
+                {
+                    "entry": entry_for_message(result.message),
+                    "conversation": sent_to,
+                    "email_pks": email_pks,
+                },
                 request,
             )
             body += render_to_string(
@@ -558,7 +585,8 @@ def _send_response(
             "comms/partials/composer.html",
             {
                 "conversation": sent_to,
-                "other": other_participant(sent_to, viewer),
+                "other": other,
+                "email_pks": email_pks,
                 "composer": composer_context(client_key=uuid4(), conversation=sent_to),
                 "oob": True,
             },
@@ -579,25 +607,29 @@ def _send_response(
         conversation=conversation,
         recipient=recipient,
     )
+    if not is_htmx and conversation is None:
+        return _selected_recipient_page(
+            request, cast("User", recipient), composer, status=422
+        )
+    email_pks = _email_pks(request, other)
     context = {
         "conversation": conversation,
         "other": other,
+        "email_pks": email_pks,
         "recipient": recipient,
         "composer": composer,
     }
     if not is_htmx:
-        if conversation is None:
-            return _selected_recipient_page(
-                request, cast("User", recipient), composer, status=422
-            )
+        conversation = cast("Conversation", conversation)
         return render(
             request,
             "comms/thread.html",
             {
-                **thread_context(request, conversation),
+                **thread_context(request, conversation, email_pks=email_pks),
+                **context,
+                # After ``context``: the list's answer covers every row.
                 **_page_context(request, conversation),
                 **_header_context(request, other),
-                **context,
             },
             status=422,
         )
@@ -833,6 +865,7 @@ def older_page_response(
     *,
     older_url: str | None = None,
     thread_id: str = "thread",
+    email_pks: frozenset[int] = frozenset(),
 ) -> HttpResponse:
     """The page of messages older than ``cursor``, for prepending to the log.
 
@@ -848,13 +881,16 @@ def older_page_response(
     body = ""
     for entry in render_message_entries(older, None):
         body += render_to_string(
-            "comms/partials/message_entry.html", {"entry": entry}, request
+            "comms/partials/message_entry.html",
+            {"entry": entry, "email_pks": email_pks},
+            request,
         )
     if older and boundary_message is not None:
         body += render_to_string(
             "comms/partials/message_entry.html",
             {
                 "entry": render_message_entries([boundary_message], older[-1])[0],
+                "email_pks": email_pks,
                 "oob": True,
             },
             request,
@@ -880,12 +916,21 @@ def partial_thread_older(request: HttpRequest, pk: UUID) -> HttpResponse:
     cursor = decode_cursor(request.GET.get("before", ""))
     if cursor is None:
         return HttpResponseBadRequest("before must be a cursor")
-    return older_page_response(request, conversation, cursor)
+    other = other_participant(conversation, cast("User", request.user))
+    return older_page_response(
+        request, conversation, cursor, email_pks=_email_pks(request, other)
+    )
 
 
-def _incoming_announcement(incoming: list[Message]) -> str:
+def _incoming_announcement(
+    incoming: list[Message], *, email_pks: frozenset[int] = frozenset()
+) -> str:
     sender = incoming[-1].sender
-    name = sender.display_name if sender is not None else "Deleted user"
+    name = (
+        messaging_name(sender, email_visible=sender.pk in email_pks).in_sentence
+        if sender is not None
+        else "Deleted user"
+    )
     return new_messages_announcement(len(incoming), name)
 
 
@@ -894,6 +939,8 @@ def _appended_entries(
     conversation: Conversation,
     new: list[Message],
     cursor: tuple[datetime, UUID] | None,
+    *,
+    email_pks: frozenset[int] = frozenset(),
 ) -> tuple[str, bool]:
     """Log entries for ``new``, which follow the message ``cursor`` names.
 
@@ -905,7 +952,9 @@ def _appended_entries(
     body = ""
     for entry in render_message_entries(new, _boundary_message(conversation, cursor)):
         body += render_to_string(
-            "comms/partials/message_entry.html", {"entry": entry}, request
+            "comms/partials/message_entry.html",
+            {"entry": entry, "email_pks": email_pks},
+            request,
         )
     body += render_to_string(
         "comms/partials/thread_cursor.html",
@@ -920,7 +969,10 @@ def _appended_entries(
     )
     body += render_to_string(
         "comms/partials/thread_status.html",
-        {"announcement": _incoming_announcement(incoming), "oob": True},
+        {
+            "announcement": _incoming_announcement(incoming, email_pks=email_pks),
+            "oob": True,
+        },
         request,
     )
     return body, True
@@ -951,10 +1003,13 @@ def _thread_poll_response(
     if not new and not flipped:
         return HttpResponse(status=204)
 
+    email_pks = _email_pks(request, other)
     body = ""
     announce = False
     if new:
-        body, announce = _appended_entries(request, conversation, new, cursor)
+        body, announce = _appended_entries(
+            request, conversation, new, cursor, email_pks=email_pks
+        )
     if flipped and request.GET.get("draft") == "0":
         if decision.allowed:
             body += render_to_string(
@@ -962,6 +1017,7 @@ def _thread_poll_response(
                 {
                     "conversation": conversation,
                     "other": other,
+                    "email_pks": email_pks,
                     "composer": composer_context(
                         client_key=uuid4(), conversation=conversation
                     ),

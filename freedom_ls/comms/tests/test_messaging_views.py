@@ -23,6 +23,8 @@ from freedom_ls.accounts.factories import UserFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.comms.factories import ConversationFactory, MessageFactory
 from freedom_ls.comms.messaging import (
+    NAME_NOT_GIVEN,
+    THIS_PERSON,
     decode_cursor,
     encode_cursor,
     inbox_for,
@@ -2726,6 +2728,36 @@ class TestNamelessParticipant:
         (row,) = tree.cssselect("#conversation-list a")
         assert_person_shown(header, other, email_shown=staff)
         assert_person_shown(row, other, email_shown=staff)
+
+    @pytest.mark.parametrize("staff", [True, False])
+    @pytest.mark.parametrize("fetch", ["load_earlier", "thread_poll", "start_poll"])
+    def test_later_loads_of_their_messages_follow_the_rule(
+        self, nameless_pair, logged_in_client, fetch, staff
+    ) -> None:
+        user, other, conversation = nameless_pair(staff=staff)
+        newest = MessageFactory(conversation=conversation, sender=other)
+        url = {
+            "load_earlier": older_url(conversation, encode_cursor(newest)),
+            "thread_poll": poll_url(conversation),
+            "start_poll": start_poll_url(other.pk),
+        }[fetch]
+
+        response = logged_in_client(user).get(url, **HTMX)
+
+        assert response.status_code == 200
+        assert poll_tree(response).xpath("./li")
+        assert (other.email in response.content.decode()) is staff
+
+    def test_the_announcement_of_their_message_calls_them_this_person(
+        self, nameless_pair, logged_in_client
+    ) -> None:
+        user, _, conversation = nameless_pair(staff=False)
+
+        response = logged_in_client(user).get(poll_url(conversation), **HTMX)
+
+        (status,) = poll_tree(response).xpath("./*[@id='thread-status']")
+        assert str(THIS_PERSON) in status.text_content()
+        assert str(NAME_NOT_GIVEN) not in status.text_content()
 
     def test_the_list_query_count_does_not_grow_with_nameless_rows_for_staff(
         self, nameless_pair, logged_in_client, django_assert_max_num_queries

@@ -170,6 +170,27 @@ class TestOversight:
         first_ids, second_ids = ids_by_conversation
         assert first_ids & second_ids == set()
 
+    def test_earlier_messages_name_a_nameless_learner_and_educator_by_address(
+        self, msg_client_for, long_scene
+    ):
+        (organisation, educator, learner, conversation), _ = long_scene
+        for user in (educator, learner.user):
+            user.first_name = user.last_name = ""
+            user.save(update_fields=["first_name", "last_name"])
+        MessageFactory(conversation=conversation, sender=learner.user)
+        MessageFactory(conversation=conversation, sender=educator)
+        newest = MessageFactory(conversation=conversation, sender=learner.user)
+
+        response = msg_client_for(_msg_educator(organisation)).get(
+            _older_url(learner, conversation.pk, encode_cursor(newest)),
+            HTTP_HX_REQUEST="true",
+        )
+
+        tree = lxml.html.fromstring(f"<div>{response.content.decode()}</div>")
+        text = " ".join(li.text_content() for li in tree.xpath("./li"))
+        assert educator.email in text
+        assert learner.user.email in text
+
     def test_the_older_endpoint_is_404_for_a_cohort_admin(
         self, msg_client_for, long_scene
     ):

@@ -113,6 +113,22 @@ class TestLearnerMessagesTab:
         assert "for me" in text
         assert "for them" not in text
 
+    def test_a_nameless_learners_messages_name_them_by_address(self, msg_client_for):
+        organisation = OrganisationFactory()
+        educator = _msg_educator(organisation)
+        learner = _msg_learner(
+            organisation, first_name="", last_name="", email="zq@example.com"
+        )
+        conversation = _msg_conversation(educator, learner.user)
+        message = MessageFactory(conversation=conversation, sender=learner.user)
+
+        document = _tab_document(msg_client_for(educator), learner)
+
+        (log,) = document.xpath("//*[@id='thread-log']")
+        (entry,) = log.xpath(f"./li[@id='msg-{message.pk}']")
+        assert learner.user.email in entry.text_content()
+        assert learner.user.email in log.get("aria-label")
+
     def test_opening_the_tab_reads_the_thread_shown_without_a_header_of_its_own(
         self, msg_client_for
     ):
@@ -396,6 +412,25 @@ class TestOversight:
         assert subject_key(learner) in entry.subjects
         history = _learner_page(client, learner, "history").text_content()
         assert audit_actions()["conversation.viewed"].label in history
+
+    def test_a_nameless_learner_and_educator_are_both_named_by_address(
+        self, msg_client_for, scene
+    ):
+        organisation, educator, learner, conversation = scene
+        for user in (educator, learner.user):
+            user.first_name = user.last_name = ""
+            user.save(update_fields=["first_name", "last_name"])
+        MessageFactory(conversation=conversation, sender=learner.user)
+
+        response = _open_conversation(
+            msg_client_for(_msg_educator(organisation)), learner, conversation.pk
+        )
+
+        page = lxml.html.fromstring(response.content.decode())
+        (log,) = page.xpath("//*[@role='log']")
+        text = log.text_content()
+        assert educator.email in text
+        assert learner.user.email in text
 
     def test_a_site_admin_is_named_as_one(
         self, msg_client_for, scene, mock_site_context

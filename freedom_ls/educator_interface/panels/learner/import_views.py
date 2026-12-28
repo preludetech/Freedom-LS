@@ -57,7 +57,10 @@ from freedom_ls.educator_interface.learner_import import (
     error_rows,
     run_learner_import,
 )
-from freedom_ls.educator_interface.messaging import other_educator_conversations
+from freedom_ls.educator_interface.messaging import (
+    other_educator_conversations,
+    participant_pks,
+)
 from freedom_ls.educator_interface.panels.common.ids import uuid_or_404
 from freedom_ls.educator_interface.panels.common.request import (
     OrganisationScopedRequest,
@@ -138,6 +141,7 @@ def partial_oversight_thread_older(
         cursor,
         older_url=request.path,
         thread_id=read_only_thread_id(conversation),
+        email_pks=participant_pks(conversation),
     )
 
 

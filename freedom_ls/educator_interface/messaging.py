@@ -59,6 +59,11 @@ def own_conversation_with(request: HttpRequest, learner: Learner) -> OwnConversa
     return OwnConversation(conversation, decision.allowed)
 
 
+def participant_pks(conversation: Conversation) -> frozenset[int]:
+    """The user pks of the conversation's participants."""
+    return frozenset(conversation.participants.values_list("user_id", flat=True))
+
+
 def oversight_conversations_for(learner: Learner) -> QuerySet[Conversation]:
     """The learner's conversations whose other participant is one of their
     educators now, newest activity first, with an excerpt and the educator

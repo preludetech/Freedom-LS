@@ -34,6 +34,7 @@ from freedom_ls.educator_interface.messaging import (
     OwnConversation,
     other_educator_conversations,
     own_conversation_with,
+    participant_pks,
 )
 from freedom_ls.educator_interface.panels.common.ids import uuid_or_404
 from freedom_ls.learner_management.models import Learner
@@ -101,8 +102,14 @@ class LearnerMessagesPanel(Panel):
             own = self._own
         may_write = own.allowed or bool(alert)
         context["learner"] = learner
+        # This page shows the learner's address whatever the messaging policy
+        # says, so their messages may name them by it.
+        email_pks = frozenset({learner.user_id})
+        context["email_pks"] = email_pks
         if own.conversation is not None:
-            context.update(thread_context(self.request, own.conversation))
+            context.update(
+                thread_context(self.request, own.conversation, email_pks=email_pks)
+            )
             context.pop("back_url")
         else:
             context["other"] = learner.user
@@ -247,6 +254,8 @@ class ViewConversationAction(PanelAction):
             **read_only_thread_context(
                 conversation,
                 other=educator,
+                # Both sides are other people to the viewer.
+                email_pks=participant_pks(conversation),
                 older_url=reverse(
                     "educator_interface:oversight_thread_older",
                     kwargs={
