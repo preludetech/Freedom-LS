@@ -10,15 +10,17 @@ Read `Skill(ds:playwright-tests)` first for the flow rule and the generic mechan
 
 ## Fixtures
 
-- `logged_in_page` and `logged_in_user`: an email-verified learner. `logged_in_page` gets its session from `sign_in` (`freedom_ls/tests/playwright_fixtures.py`), with no form. The page starts on `about:blank`, so the test calls `page.goto(...)` first.
-- `educator_logged_in_page` and `cohort_admin_logged_in_page`: the educator and cohort-admin equivalents, also through `sign_in` (`freedom_ls/educator_interface/tests/playwright/conftest.py`).
-- `_login_via_ui`: drives the allauth form, for the sign-in test only.
-- `live_server_site` and `mock_site_context`: bind the live server's host to the test `Site` so site-aware queries resolve (`freedom_ls/conftest.py`).
+A conftest imports the signed-in page fixtures and `mock_site_context` by name: see "Shared fixtures" in `Skill(fls-dev:testing)` for how, and for their modules.
+
+- `logged_in_page`: a page signed in, without the form, as `logged_in_user`, an email-verified learner. The page starts on `about:blank`, so the test calls `page.goto(...)` first.
+- `login_via_ui`, in the same module as `logged_in_page`: drives the allauth form, for a test whose subject is signing in.
+- Educator, cohort-admin and superuser pages: `freedom_ls/educator_interface/tests/playwright_fixtures.py`.
+- `live_server_site` (`freedom_ls/conftest.py`): binds the test `Site` to the live server's host. The signed-in page fixtures already use it.
 - `QA_VIEWPORTS` and `assert_no_horizontal_overflow` (`freedom_ls/tests/playwright_helpers.py`): the layout check. A flow resizes one page through `QA_VIEWPORTS`, once per viewport.
 
 ## Why transaction=True and a session per test
 
-The browser uses its own database connection, so every browser test is `@pytest.mark.django_db(transaction=True)`. That flushes the database after each test and deletes the session row a reused cookie points at, so `sign_in` makes the session in the test, after its user exists. The `playwright_fixtures.py` module docstring has the full reasoning.
+The browser uses its own database connection, so every browser test is `@pytest.mark.django_db(transaction=True)`. That flushes the database after each test and deletes the session row a reused cookie points at, so `sign_in` makes the session in the test, after its user exists. The module docstring of `freedom_ls/tests/playwright_fixtures.py` has the full reasoning.
 
 ## Flow trade-off
 

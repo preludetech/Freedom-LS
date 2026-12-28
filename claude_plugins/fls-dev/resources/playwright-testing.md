@@ -11,4 +11,4 @@ FLS's own `uv run pytest` runs the `playwright` and `fls_internal` tests against
 ## Cross-references and reverse names
 
 - HTMX interaction guidance: `Skill(ds:htmx)` (htmx is `ds`-owned; there is no `fls-dev` overlay).
-- Sign-in: `sign_in` (`freedom_ls/tests/playwright_fixtures.py`) calls `force_login` with `ModelBackend`, because Axes's backend is first in `AUTHENTICATION_BACKENDS`. The cookie name comes from `SESSION_COOKIE_NAME`, which differs per worktree. The form login lives in `freedom_ls/accounts/tests/playwright/test_sign_in_flow.py`. The generic resource's `<login url name>` placeholder is allauth's unnamespaced `account_login`. The learner dashboard is `learner_interface:dashboard`; there is no `:home`. Enrollment/course wording in examples is generic e-learning illustration.
+- Sign-in: a test that needs a second user or a fresh context calls `sign_in` (`freedom_ls/tests/playwright_fixtures.py`). The generic resource's `<login url name>` placeholder is allauth's unnamespaced `account_login`. The learner dashboard is `learner_interface:dashboard`; there is no `:home`. Enrollment/course wording in examples is generic e-learning illustration.
