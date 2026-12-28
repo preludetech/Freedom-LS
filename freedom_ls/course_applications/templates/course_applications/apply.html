@@ -1,5 +1,5 @@
 {% extends "_base.html" %}
-{% load page_tags %}
+{% load accounts_tags page_tags %}
 
 {% block head_title %}Apply — {{ course.title }}{% endblock %}
 
@@ -18,7 +18,7 @@
                              data-testid="application-back"
                              x-data="historyBackLink"
                              x-on:click="goBack"
-                             data-forward-path="{% url 'account_login' %} {% url 'account_signup' %} {% url 'account_email_verification_sent' %} {% url 'accounts:complete_registration' %}">Back</c-back-link>
+                             data-forward-path="{% sign_in_paths %}">Back</c-back-link>
             {% endif %}
         {% endif %}
         <div class="space-y-6">

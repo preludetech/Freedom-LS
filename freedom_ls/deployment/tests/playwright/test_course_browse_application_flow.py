@@ -133,6 +133,18 @@ def _assert_back_leaves_the_course_after_a_cancelled_application(
     expect(page, "application: Back after cancelling").to_have_url(dashboard_url)
 
 
+def _sign_in_on_the_way_to(
+    page: Page, live_server: LiveServer, user: User, url: str
+) -> None:
+    """Sign out, then sign in through the form that leads on to `url`."""
+    page.context.clear_cookies()
+    login_url = reverse_url(live_server, "account_login")
+    page.goto(f"{login_url}?{urlencode({'next': urlparse(url).path})}")
+    page.get_by_label("Email").fill(user.email)
+    page.get_by_label(re.compile(r"^Password")).fill(LOGGED_IN_PASSWORD)
+    page.get_by_role("button", name="Log in").click()
+
+
 def _assert_back_from_an_application_reached_by_signing_in_goes_to_the_course(
     page: Page, live_server: LiveServer, user: User
 ) -> None:
@@ -147,13 +159,8 @@ def _assert_back_from_an_application_reached_by_signing_in_goes_to_the_course(
         live_server, "course_applications:apply", kwargs={"course_slug": course.slug}
     )
     detail_url = course_detail_url(live_server, course)
-    login_url = reverse_url(live_server, "account_login")
-    page.context.clear_cookies()
 
-    page.goto(f"{login_url}?{urlencode({'next': urlparse(apply_url).path})}")
-    page.get_by_label("Email").fill(user.email)
-    page.get_by_label(re.compile(r"^Password")).fill(LOGGED_IN_PASSWORD)
-    page.get_by_role("button", name="Log in").click()
+    _sign_in_on_the_way_to(page, live_server, user, apply_url)
     expect(page, "sign in: application page").to_have_url(apply_url)
     page.get_by_role("link", name="Back").click()
 
@@ -174,6 +181,46 @@ def _assert_back_from_an_application_reached_by_signing_in_goes_to_the_course(
     expect(page, "registration form: Back from the application").to_have_url(detail_url)
 
 
+def _assert_back_from_a_page_reached_by_signing_in_goes_to_the_dashboard(
+    page: Page, live_server: LiveServer, user: User, dashboard_url: str
+) -> None:
+    """Back on the course page and the application status page used to return to
+    the login page, which sent the learner to the same page again."""
+    course = CourseFactory(
+        title="Sign In To Read Course",
+        slug="sign-in-to-read-course",
+        access_config={"access_type": "application_gated"},
+    )
+    application = CourseApplication.objects.create(
+        user=user,
+        course=course,
+        organisation=get_default_organisation(course.site),
+        state=CourseApplication.State.SUBMITTED,
+        submitted_at=timezone.now(),
+    )
+    status_url = reverse_url(
+        live_server, "course_applications:status", kwargs={"pk": application.pk}
+    )
+    detail_url = course_detail_url(live_server, course)
+    course_url = reverse_url(
+        live_server,
+        "learner_interface:course_home",
+        kwargs={"course_slug": course.slug},
+    )
+
+    _sign_in_on_the_way_to(page, live_server, user, course_url)
+    expect(page, "sign in: course page").to_have_url(detail_url)
+    page.get_by_role("link", name="Back").click()
+
+    expect(page, "sign in: Back from the course page").to_have_url(dashboard_url)
+
+    _sign_in_on_the_way_to(page, live_server, user, status_url)
+    expect(page, "sign in: status page").to_have_url(status_url)
+    page.get_by_role("link", name="Back").click()
+
+    expect(page, "sign in: Back from the status page").to_have_url(dashboard_url)
+
+
 def test_learner_browses_courses_they_have_applications_for(
     live_server: LiveServer,
     logged_in_page: Page,
@@ -186,6 +233,7 @@ def test_learner_browses_courses_they_have_applications_for(
     - The link to a previous application stays on one line.
     - Cancelling an application leaves Back working.
     - Back works on an application page reached by signing in.
+    - Back leaves a course page and a status page reached by signing in.
     """
     page = logged_in_page
     create_dashboard_courses(logged_in_user)
@@ -202,4 +250,7 @@ def test_learner_browses_courses_they_have_applications_for(
     )
     _assert_back_from_an_application_reached_by_signing_in_goes_to_the_course(
         page, live_server, logged_in_user
+    )
+    _assert_back_from_a_page_reached_by_signing_in_goes_to_the_dashboard(
+        page, live_server, logged_in_user, dashboard_url
     )

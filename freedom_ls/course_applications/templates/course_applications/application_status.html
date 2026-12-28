@@ -1,5 +1,5 @@
 {% extends "_base.html" %}
-{% load page_tags static %}
+{% load accounts_tags page_tags static %}
 
 {% block head_title %}{{ application.get_state_display }} · Application — {{ application.course.title }}{% endblock %}
 
@@ -174,7 +174,8 @@ not yet proven.
             <c-back-link href="{{ page_url }}"
                          data-testid="application-back"
                          x-data="historyBackLink"
-                         x-on:click="goBack">Back</c-back-link>
+                         x-on:click="goBack"
+                         data-forward-path="{% sign_in_paths %}">Back</c-back-link>
         {% endif %}
         <div class="space-y-6">
             {% if application.is_email_verified %}

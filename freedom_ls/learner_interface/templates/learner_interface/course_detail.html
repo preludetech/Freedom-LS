@@ -1,6 +1,7 @@
 {% extends "_base.html" %}
 
 {% load static %}
+{% load accounts_tags %}
 {% load fls_base_filters %}
 {% load deadline_tags %}
 
@@ -29,11 +30,12 @@
             navigates by htmx into a #main-content this standalone page does not have.
             historyBackLink steps back through history when the learner came from another
             page on this site; otherwise the href takes them to the dashboard. The CTA's
-            target is the forward path: coming back from it is not coming from elsewhere.{% endcomment %}
+            target is a forward path: coming back from it is not coming from elsewhere.
+            So are the sign-in pages, which would send the learner back here.{% endcomment %}
             <c-back-link href="{% url 'learner_interface:dashboard' %}"
                          x-data="historyBackLink"
                          x-on:click="goBack"
-                         data-forward-path="{{ start_url|default:'' }}">Back</c-back-link>
+                         data-forward-path="{% sign_in_paths %} {{ start_url|default:'' }}">Back</c-back-link>
 
             {% include "content_engine/partials/course_details_hero.html" with extra_stats=extra_stats in_modal=False %}
 

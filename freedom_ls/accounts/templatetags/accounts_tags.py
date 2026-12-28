@@ -38,6 +38,22 @@ def url_with_next(context: template.Context, url_name: str, **query: str) -> str
     return f"{url}{'&' if '?' in url else '?'}{urlencode(extra)}"
 
 
+@register.simple_tag
+def sign_in_paths() -> str:
+    """The pages that send a signed-in person straight on to where they were going.
+
+    Space separated, for a Back link's `data-forward-path`: stepping back to one
+    of these would only return the learner to the page they are on.
+    """
+    url_names = (
+        "account_login",
+        "account_signup",
+        "account_email_verification_sent",
+        "accounts:complete_registration",
+    )
+    return " ".join(reverse(url_name) for url_name in url_names)
+
+
 @register.simple_tag(takes_context=True)
 def account_sidebar_entries(context: template.Context) -> list[CurrentSidebarEntry]:
     """The account area's sidebar entries, with the current page marked."""
