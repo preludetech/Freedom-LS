@@ -20,9 +20,5 @@ the answers dictionary, which a Django form field cannot supply.
                {% if field.errors %}aria-invalid="true" aria-describedby="{{ field.id_for_label }}_error"{% endif %}
                {% if field.value %}value="{{ field.value }}"{% endif %} />
     </div>
-    {% if field.errors %}
-        <p class="text-sm text-error" id="{{ field.id_for_label }}_error">
-            <span class="sr-only">Error: </span>{{ field.errors|join:" " }}
-        </p>
-    {% endif %}
+    {% include "panel_framework/partials/field_error.html" with field=field only %}
 </fieldset>

@@ -22,8 +22,29 @@
 
             {% include "course_applications/partials/claim_link_notice.html" with application=application %}
 
-            {% if required_answers_error %}
-                <c-callout tone="error">{{ required_answers_error }}</c-callout>
+            {% if not can_submit %}
+                <c-panel-callout-page tone="info">
+                    {% if application.state == application.State.WITHDRAWN %}
+                        <span data-testid="read-only-notice" data-notice="withdrawn">
+                        You withdrew this application, so it can no longer be changed.
+                        </span>
+                    {% elif application.state == application.State.SUBMITTED %}
+                        <span data-testid="read-only-notice" data-notice="submitted">
+                        This application has been submitted and is waiting for review.
+                        </span>
+                    {% else %}
+                        <span data-testid="read-only-notice" data-notice="decided">
+                        A decision has been made on this application, so it can no longer be changed.
+                        </span>
+                    {% endif %}
+                    <c-slot name="action">
+                        <c-button href="{% url 'course_applications:status' pk=application.pk %}" variant="secondary" size="small">
+                            Your application
+                        </c-button>
+                    </c-slot>
+                </c-panel-callout-page>
+            {% elif required_answers_error %}
+                <c-panel-callout-page tone="error" role="alert" data-testid="required-answers-error">{{ required_answers_error }}</c-panel-callout-page>
             {% endif %}
 
             {% for section in sections %}
@@ -83,25 +104,6 @@
                     {% csrf_token %}
                     <c-button type="submit">Submit application</c-button>
                 </form>
-            {% else %}
-                <c-callout tone="info">
-                    {% if application.state == application.State.WITHDRAWN %}
-                        <span data-testid="read-only-notice" data-notice="withdrawn">
-                        You withdrew this application, so it can no longer be changed.
-                        </span>
-                    {% elif application.state == application.State.SUBMITTED %}
-                        <span data-testid="read-only-notice" data-notice="submitted">
-                        This application has been submitted and is waiting for review.
-                        </span>
-                    {% else %}
-                        <span data-testid="read-only-notice" data-notice="decided">
-                        A decision has been made on this application, so it can no longer be changed.
-                        </span>
-                    {% endif %}
-                </c-callout>
-                <c-button href="{% url 'course_applications:status' pk=application.pk %}">
-                    Your application
-                </c-button>
             {% endif %}
         </div>
     </c-page>

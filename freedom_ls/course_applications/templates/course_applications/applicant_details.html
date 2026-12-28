@@ -10,9 +10,9 @@
             <h1>Your details</h1>
 
             {% if form.non_field_errors %}
-                <c-callout tone="error" title="We couldn't use those details" data-testid="details-errors">
+                <c-panel-callout-page tone="error" role="alert" title="We couldn't use those details" data-testid="details-errors">
                     {% for error in form.non_field_errors %}{{ error }} {% endfor %}
-                </c-callout>
+                </c-panel-callout-page>
             {% endif %}
 
             {# One submission at a time: a double-clicked Next must not make two applicants. #}

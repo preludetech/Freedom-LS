@@ -490,6 +490,11 @@ def _html(response: _MonkeyPatchedWSGIResponse) -> lxml.html.HtmlElement:
     return lxml.html.fromstring(response.content.decode())
 
 
+def _assert_one_error_alert(page: lxml.html.HtmlElement) -> None:
+    [alert] = page.xpath('//main//*[@role="alert"]')
+    assert alert.xpath('ancestor-or-self::*[@data-tone="error"]')
+
+
 def _detail_rows(page: lxml.html.HtmlElement) -> list[str]:
     """Which facts the details card lists, in order."""
     return [
@@ -1176,6 +1181,11 @@ class TestCheckYourAnswers:
         assert response.status_code == 422
         error = response.context["required_answers_error"]
         assert re.findall(r"\d+", error) == ["1"]
+        page = _html(response)
+        _assert_one_error_alert(page)
+        assert page.xpath(
+            '//*[@data-testid="required-answers-error"]//*[@role="alert"]'
+        )
         app.refresh_from_db()
         app.form_progress.refresh_from_db()
         assert app.state == CourseApplication.State.DRAFT
@@ -1417,6 +1427,7 @@ class TestApplicationFormPageMarkup:
         assert page.xpath('//*[@data-testid="read-only-notice"]/@data-notice') == [
             "submitted"
         ]
+        assert page.xpath('//*[@data-tone="info"]//*[@data-testid="read-only-notice"]')
         assert page.xpath('//*[starts-with(@name, "question_")][@disabled]')
         assert not page.xpath('//*[starts-with(@name, "question_")][not(@disabled)]')
 
@@ -1505,7 +1516,13 @@ class TestCheckYourAnswersWhenNotADraft:
         assert page.xpath('//*[@data-testid="read-only-notice"]/@data-notice') == [
             notice
         ]
-        assert reverse("course_applications:status", kwargs={"pk": app.pk}) in body
+        [callout] = page.xpath(
+            "//main//section[1]/preceding::*[@data-tone and "
+            'not(ancestor::*[@data-tone])][.//*[@data-testid="read-only-notice"]]'
+        )
+        assert callout.get("data-tone") == "info"
+        status_url = reverse("course_applications:status", kwargs={"pk": app.pk})
+        assert callout.xpath(f'.//a[@href="{status_url}"]')
 
 
 def _course_with_single_question(question_type: str, *, required: bool = False):
@@ -1782,7 +1799,19 @@ def test_details_step_invalid_post_is_422(client, gated_course):
 
     assert response.status_code == 422
     assert response.context["form"].has_error("email", code="invalid")
+    error_id = f"{response.context['form']['email'].auto_id}_error"
+    assert _html(response).xpath(f'//*[@id="{error_id}"]//*[@data-tone="error"]')
     assert not AnonymousApplicant.objects.exists()
+
+
+@pytest.mark.django_db
+def test_details_refused_as_a_whole_have_one_error_alert(client, gated_course):
+    response = _post_details(client, gated_course, fax_number="bot")
+
+    assert response.status_code == 422
+    page = _html(response)
+    _assert_one_error_alert(page)
+    assert page.xpath('//*[@data-testid="details-errors"][@data-tone="error"]')
 
 
 @pytest.mark.django_db
@@ -3463,7 +3492,10 @@ def test_expired_token_post_over_the_limit_sends_nothing_and_says_so(client, cla
         "expired",
         True,
     )
-    assert _html(response).xpath('//main//form[@method="post"]//button')
+    page = _html(response)
+    _assert_one_error_alert(page)
+    assert page.xpath('//*[@data-testid="resend-failed"][@data-tone="error"]')
+    assert page.xpath('//main//form[@method="post"]//button')
 
 
 def _refuse_every_send(*args: object, **kwargs: object) -> None:

@@ -52,9 +52,9 @@
                     {% if is_submitted %}Links to finish an application{% else %}Links to continue an application{% endif %} stop working after a few days.
                 </p>
                 {% if resend_failed %}
-                    <p class="text-error" role="alert">
+                    <c-panel-callout-page tone="error" role="alert" data-testid="resend-failed">
                         We couldn't send a new link just now. Try again in a little while.
-                    </p>
+                    </c-panel-callout-page>
                 {% endif %}
                 <form method="post">
                     {% csrf_token %}
