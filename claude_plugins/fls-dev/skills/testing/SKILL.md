@@ -1,6 +1,6 @@
 ---
 name: testing
-description: FLS test layout (mirroring, exemptions, conftest placement), the mandatory mock_site_context fixture and the marker taxonomy (which tests run where). Use alongside ds:testing when writing, moving or marking a test in the FreedomLS repo.
+description: FLS test layout (mirroring, exemptions, conftest placement), which apps a test may use, the shared fixtures, stand-in roles, the site context and the marker taxonomy (which tests run where). Use alongside ds:testing when writing, moving or marking a test in the FreedomLS repo.
 allowed-tools: Read, Grep, Glob
 ---
 
@@ -38,13 +38,15 @@ FLS keeps no test that searches source files to enforce a codebase-wide rule. Th
 
 ### Dependency direction
 
-`[tool.layers]` in `pyproject.toml` declares the app order, and `tests/test_layers.py` fails on a link that points up it, from production code, tests, factories or conftests. A targeted run does not select that test for an app change, so run it after adding a link between apps. If the order itself looks wrong, ask the user before changing it.
+`ds:testing` has the rule on which apps a test may use, and what to do with a test that needs another. FLS adds:
 
-`known_breaches`, in the same table, holds the upward links allowed for now. It only shrinks: remove a link's line with the link, and never add one.
+- An app the runtime code uses through another app counts.
+- Apps below `accounts` create users with `create_user_on` in `freedom_ls/tests/users.py`.
+- `scripts/check_layers.py` enforces the order in `[tool.layers]` (`pyproject.toml`) only. A link down the order to an app that is not a dependency passes it, so read the app's dependencies in `docs/app_structure.md`. Regenerate that file with `/ds:app_map` rather than editing it by hand: test selection reads it.
 
-`docs/app_structure.md` draws the links that exist, and test selection reads it. Regenerate it with `/ds:app_map` rather than editing it by hand.
+`tests/test_layers.py` runs the check over production code, tests, factories and conftests. A targeted run does not select that test for an app change, so run it after adding a link between apps. If the order itself looks wrong, ask the user before changing it.
 
-Mirroring is checked on demand by `check_test_mirroring.py` in the ds plugin. A spec that fixes a mirroring violation deletes its line from `test_organisation/mirroring_baseline.txt`. That file only shrinks too.
+Mirroring is checked on demand by `check_test_mirroring.py` in the ds plugin. A spec that fixes a mirroring violation deletes its line from `test_organisation/mirroring_baseline.txt`. That file only shrinks.
 
 ### Granting permissions in tests
 
@@ -52,29 +54,48 @@ Use `guardian.shortcuts.assign_perm(codename, user, obj)`, not `role_based_permi
 
 Where access resolves through role assignments, `assign_perm` grants nothing and the test uses `assign_object_role`. `learner_management.queries.organisations_accessible_to` is the case: it reads role assignments through `roles_granting`, and every `educator_interface` view and the base header-bar menu go through it.
 
-`reports/tests/test_admin.py` uses `assign_perm` next to an `assign_object_role` call. Whether a role maps to the right permissions is `base_roles`' own concern, tested in `base_roles/tests/`.
+Whether a role maps to the right permissions is `base_roles`' own concern, tested in `base_roles/tests/`.
 
 ### `conftest.py` vs. plain module
 
-Pattern to follow: `accounts/tests/conftest.py`, two fixtures plus the private `_seed_default_legal_docs`.
+A helper that tests import by hand goes in `helpers.py` beside the tests, as in `content_engine/tests/helpers.py`.
 
-A helper that tests import by hand goes in `helpers.py` beside the tests: `content_engine/tests/helpers.py`, `learner_progress/tests/helpers.py` and `educator_interface/tests/helpers.py` are examples. Shared modules for the whole suite live in `freedom_ls/tests/`: `site_context.py` (`site_context`, `drop_ambient_request`), `demo_content_fixtures.py` (module-scoped fixtures that import the shipped `demo_content/` tree) and `app_guards.py`. `factories.py` holds `SiteFactory`, the factory for the `Site` row itself: `Site` belongs to no FLS app, so any app's tests can import it without adding a dependency.
+### Shared fixtures
 
-### Fixture placement
+`freedom_ls/conftest.py` and `freedom_ls/tests/` use no app. A fixture shared across apps lives in a plain module in the lowest app that depends on everything it builds, and each consumer's `tests/conftest.py` imports it by name:
 
-`freedom_ls/conftest.py` holds the autouse `_disable_force_site_name`, `_isolate_media_root`, `_disable_preview_overrides` and `_clear_course_access_backend_cache` fixtures, the session-scoped autouse `fast_password_hasher` fixture (tests hash passwords with MD5, and the configured hashers stay after it so their hashes still verify), and the opt-in `mock_site_context` fixture, which many apps' fixtures build on. `mock_site_context` is not autouse; a test that needs it takes it as a parameter (see "`mock_site_context` fixture" below).
+| Module under `freedom_ls/` | What it holds |
+|---|---|
+| `site_aware_models/tests/site_context.py` | `mock_site_context`, `site_aware_request`, the `site_context` helpers |
+| `accounts/tests/fixtures.py` | legal document and profile picture fixtures |
+| `accounts/tests/playwright_fixtures.py` | `logged_in_user`, `logged_in_page` |
+| `content_engine/tests/fixtures.py` | `course_with_topic`, `article_with_image` |
+| `content_engine/tests/demo_content_fixtures.py` | module-scoped imports of the shipped `demo_content/` tree |
+| `organisations/tests/fixtures.py` | `pathless_logo_storage` |
+| `audit_log/tests/assertions.py` | audit entry assertions |
 
-A test that checks real hashing, such as an Argon2 hash or a hash prefix, opts in to the configured hashers with the non-autouse `production_password_hashers` fixture. It takes the fixture as a parameter, or a class or module applies `@pytest.mark.usefixtures("production_password_hashers")`. A concrete project turns MD5 off by defining its own `fast_password_hasher` after importing `freedom_ls.conftest`.
+pytest finds a fixture's own dependencies by name, so the conftest imports those too (`logged_in_page` needs `logged_in_user` and `mock_site_context`). A conftest fixture that takes an imported fixture needs `# noqa: F811`.
 
-`freedom_ls/conftest.py` imports the four Playwright fixtures (`playwright`, `reset_local_storage`, `logged_in_user`, `logged_in_page`) from `freedom_ls/tests/playwright_fixtures.py` by name, so they reach every app's `tests/playwright/` directory and any project that star-imports the module. A fixture shared across apps lives in a plain module in the lowest app that depends on everything it builds, and each consumer's `tests/conftest.py` imports it by name: `course_with_scored_quiz` and `sit_quiz` live in `learner_progress/tests/quiz_fixtures.py` and are imported by `learner_progress/tests/conftest.py` and `learner_interface/tests/conftest.py`.
+`staff_client`, in `freedom_ls/conftest.py`, sets no site context: the test asks for `mock_site_context` or `current_site` as well.
 
-### Stub-model technique
+A test that checks real password hashing takes `production_password_hashers`, because the suite hashes with MD5.
 
-`site_aware_models` and `role_based_permissions` still borrow downstream models in their tests and need the stub-model technique in `ds:testing`.
+### Stand-in roles
+
+No test outside `base_roles` relies on what the roles `base_roles` registers grant. An app gets stand-in roles when it may use `role_based_permissions` and its tests grant a role or reach code that reads one, which includes rendering a full page. Its `tests/conftest.py` defines a `role_definitions` fixture and imports the autouse `use_stand_in_roles` from `role_based_permissions/tests/role_fixtures.py`.
+
+- Return the set from `learner_management/tests/stand_in_roles.py`, or from `educator_interface/tests/stand_in_roles.py` for the educator side, extended where the app needs more.
+- Keep the role names, because runtime code names them.
+- Add only permissions of apps this one may use: the check counts a permission name as a link.
+- A module-level `load_base_config()` in a test still reads the shipped roles.
+
+### Cached settings loaders
+
+The cached loaders built from `COURSE_ACCESS_BACKEND`, `REGISTRATION_RULE_KINDS`, `MESSAGING_POLICY` and `DEADLINE_POLICY` clear themselves when a test overrides the setting, so a test needs no `cache_clear()` for them. A new loader of this kind connects the same way, with `clear_on_setting_change` (`freedom_ls/base/setting_caches.py`).
 
 ### The thin-wrapper rule
 
-Root-conftest fixtures that are correctly not thin: `course_with_topic` (two factory calls plus `.items.create(...)`) and `staff_client` (builds on `mock_site_context` and `logged_in_client`).
+Shared fixtures that are correctly not thin: `course_with_topic` and `staff_client`.
 
 ### Factory cross-app direction
 
@@ -82,18 +103,9 @@ The caller-side guard in FLS is `app_not_installed(...)`, shown in "Collection s
 
 ## `mock_site_context` fixture (mandatory for site-aware models)
 
-Any test that touches a site-aware model **must** take the `mock_site_context` fixture, and never sets `site` manually. The fixture sets the thread-local site context that `SiteAwareFactory` and the site-aware managers read.
+Any test that touches a site-aware model **must** take the `mock_site_context` fixture, and never sets `site` manually. The fixture sets the thread-local site context that `SiteAwareFactory` and the site-aware managers read. The app's `tests/conftest.py` imports it (see "Shared fixtures").
 
-```python
-def test_registered_learner_appears_in_cohort_roster(mock_site_context):
-    # Arrange
-    cohort = CohortFactory()
-    learner = UserFactory()
-    # Act
-    cohort.register(learner)
-    # Assert
-    assert learner in cohort.roster()
-```
+An app that may not use `site_aware_models` takes `current_site` from `freedom_ls/conftest.py` instead. It answers Django's own site lookups and gives no ambient request, so a test that needs a request builds one with `RequestFactory`.
 
 ## Marker taxonomy (downstream-distribution semantics)
 

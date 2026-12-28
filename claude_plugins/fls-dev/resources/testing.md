@@ -6,16 +6,9 @@ This addendum extends the `ds` testing resource (pulled in by `Skill(ds:testing)
 
 FLS default settings module is `config.settings_dev` (where the generic resource says "point pytest at your test settings module").
 
-## `mock_site_context` fixture — pervasive
+## Apps, fixtures and site context
 
-Any DB test touching a site-aware model must take the `mock_site_context` fixture; never manually set `site`.
-
-```python
-@pytest.mark.django_db
-def test_creation(mock_site_context):
-    instance = MyModelFactory()
-    assert instance.site is not None
-```
+`Skill(fls-dev:testing)` has which apps a test may use, where the shared fixtures live, the stand-in roles, and when a test takes `mock_site_context` or `current_site`.
 
 ## FLS module/model examples
 
