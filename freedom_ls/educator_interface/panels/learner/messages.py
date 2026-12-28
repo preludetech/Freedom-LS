@@ -203,7 +203,12 @@ class SendToLearnerAction(PanelAction):
             )
             response["HX-Trigger"] = CONVERSATION_CHANGED
             return response
-        alert = result.body_error or refusal_alert_copy(result.refusal, learner.user)
+        alert = result.body_error or refusal_alert_copy(
+            result.refusal,
+            learner.user,
+            # This page shows the learner's address whatever the policy says.
+            email_pks=frozenset({learner.user_id}),
+        )
         return render(
             request,
             panel.template_name,

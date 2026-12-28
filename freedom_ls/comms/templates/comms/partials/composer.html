@@ -1,3 +1,4 @@
+{% load comms_tags %}
 {% comment %}
 The composer form. It keeps the id #composer through every swap so a refused
 send can replace it in place, and the textarea keeps #message-body so htmx can
@@ -58,7 +59,7 @@ message.
         <input type="hidden" name="recipient" value="{{ composer.recipient.pk }}" />
     {% endif %}
     <label for="message-body" class="block text-sm font-medium text-on-surface">
-        Message to {% if other %}{{ other.display_name }}{% else %}Deleted user{% endif %}
+        Message to {% if other %}{% messaging_name other as other_name %}{{ other_name.in_sentence }}{% else %}Deleted user{% endif %}
     </label>
     <div class="mt-1">{% partial body %}</div>
     {% partial error %}

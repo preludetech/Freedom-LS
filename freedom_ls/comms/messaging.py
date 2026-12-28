@@ -390,7 +390,20 @@ def send_message(
     return SendResult(message=message, conversation=locked)
 
 
-def refusal_alert_copy(refusal: MessagingRefusal | None, other: User | None) -> str:
+def _name_in_copy(other: User, email_pks: frozenset[int]) -> MessagingName:
+    """The first name, or for someone without one what messaging shows."""
+    first_name = other.first_name.strip()
+    if first_name:
+        return MessagingName(first_name)
+    return messaging_name(other, email_visible=other.pk in email_pks)
+
+
+def refusal_alert_copy(
+    refusal: MessagingRefusal | None,
+    other: User | None,
+    *,
+    email_pks: frozenset[int] = frozenset(),
+) -> str:
     """The line shown above a composer whose send was refused."""
     if other is None:
         return str(
@@ -399,13 +412,16 @@ def refusal_alert_copy(refusal: MessagingRefusal | None, other: User | None) -> 
                 "Your text is still in the box."
             )
         )
-    name = other.first_name or other.display_name
+    name = _name_in_copy(other, email_pks)
+    if name.hidden:
+        # A sentence cannot start with "this person"; this line already does.
+        return unreachable_recipient_alert_copy()
     return str(
         _(
             "Not sent. %(name)s can't receive messages from you here. "
             "Your text is still in the box."
         )
-        % {"name": name}
+        % {"name": name.text}
     )
 
 
@@ -436,13 +452,16 @@ def closed_note_refusal(
 
 
 def closed_note_copy(
-    reason: MessagingRefusal | None, other: User | None
+    reason: MessagingRefusal | None,
+    other: User | None,
+    *,
+    email_pks: frozenset[int] = frozenset(),
 ) -> tuple[str, str]:
     """The heading and body of the note that stands in for a closed thread's composer."""
     heading = str(_("Replies are closed"))
     named = closed_note_refusal(reason, other)
     if other is not None and named is not None:
-        name = other.first_name or other.display_name
+        name = _name_in_copy(other, email_pks).in_sentence
         if named == MessagingRefusal.CLOSED_BY_CONFIGURATION:
             body = _(
                 "Messaging between you and %(name)s is closed here. "

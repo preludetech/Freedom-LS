@@ -288,7 +288,9 @@ def thread_context(
     shown = cast("list[Message]", page["thread_messages"])
     closed_heading, closed_body = ("", "")
     if not decision.allowed:
-        closed_heading, closed_body = closed_note_copy(decision.reason, other)
+        closed_heading, closed_body = closed_note_copy(
+            decision.reason, other, email_pks=email_pks
+        )
     just_read = bool(shown) and mark_conversation_read(
         user=viewer, conversation=conversation, up_to=shown[-1].created_at
     )
@@ -482,14 +484,16 @@ def _quick_view_box_response(
     other = (
         recipient if conversation is None else other_participant(conversation, viewer)
     )
+    email_pks = _email_pks(request, other)
     context = message_box_context(
         conversation=conversation,
         other=other,
         client_key=client_key,
         draft=draft,
-        alert=result.body_error or refusal_alert_copy(result.refusal, other),
+        alert=result.body_error
+        or refusal_alert_copy(result.refusal, other, email_pks=email_pks),
         recipient=recipient,
-        email_pks=_email_pks(request, other),
+        email_pks=email_pks,
     )
     return HttpResponse(
         render_to_string("comms/partials/message_box.html", context, request),
@@ -599,7 +603,10 @@ def _send_response(
     other = (
         recipient if conversation is None else other_participant(conversation, viewer)
     )
-    alert = result.body_error or refusal_alert_copy(result.refusal, other)
+    email_pks = _email_pks(request, other)
+    alert = result.body_error or refusal_alert_copy(
+        result.refusal, other, email_pks=email_pks
+    )
     composer = composer_context(
         client_key=client_key,
         draft=draft,
@@ -611,7 +618,6 @@ def _send_response(
         return _selected_recipient_page(
             request, cast("User", recipient), composer, status=422
         )
-    email_pks = _email_pks(request, other)
     context = {
         "conversation": conversation,
         "other": other,
@@ -1026,7 +1032,9 @@ def _thread_poll_response(
                 request,
             )
         else:
-            heading, note = closed_note_copy(decision.reason, other)
+            heading, note = closed_note_copy(
+                decision.reason, other, email_pks=email_pks
+            )
             body += render_to_string(
                 "comms/partials/closed_note.html",
                 {

@@ -326,6 +326,32 @@ class TestLearnerMessagesTab:
         assert "Welcome aboard" in textarea.text_content()
         assert not inbox_for(educator).exists()
 
+    def test_a_refused_send_to_a_nameless_learner_names_them_by_address(
+        self, msg_client_for, monkeypatch
+    ):
+        organisation = OrganisationFactory()
+        educator = _msg_educator(organisation)
+        learner = _msg_learner(
+            organisation, first_name="", last_name="", email="zq@example.com"
+        )
+        monkeypatch.setattr(
+            "freedom_ls.educator_interface.panels.learner.messages.send_message",
+            lambda **kwargs: SendResult(refusal=MessagingRefusal.NO_RELATIONSHIP),
+        )
+
+        response = msg_client_for(educator).post(
+            _send_url(learner),
+            {"body": "Welcome aboard", "client_key": str(uuid4())},
+            HTTP_HX_REQUEST="true",
+        )
+
+        assert response.status_code == 422
+        page = lxml.html.fromstring(response.content.decode())
+        (alert,) = page.xpath("//*[@id='composer']//*[@role='alert'][not(@x-show)]")
+        (label,) = page.xpath("//label[@for='message-body']")
+        assert learner.user.email in alert.text_content()
+        assert learner.user.email in label.text_content()
+
     def test_a_first_send_refused_after_starting_closed_keeps_the_draft_and_the_alert(
         self, msg_client_for, monkeypatch
     ):

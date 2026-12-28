@@ -1153,7 +1153,8 @@ class TestStartRefused:
     def test_a_stranger_is_refused_exactly_like_a_user_who_does_not_exist(
         self, mock_site_context, logged_in_client, settings
     ) -> None:
-        user, other, stranger = UserFactory(), UserFactory(), UserFactory()
+        user, other = UserFactory(), UserFactory()
+        stranger = UserFactory(first_name="Sam", last_name="Stranger")
         OnlyPolicy.only_pk = other.pk
         settings.MESSAGING_POLICY = f"{__name__}.OnlyPolicy"
         client = logged_in_client(user)
@@ -2471,7 +2472,8 @@ class TestRefusedFromTheQuickViewBox:
     def test_a_recipient_not_offered_replaces_only_the_alert(
         self, logged_in_client, mock_site_context
     ) -> None:
-        user, recipient = UserFactory(), UserFactory()
+        user = UserFactory()
+        recipient = UserFactory(first_name="Robin", last_name="Other")
 
         response = logged_in_client(user).post(
             reverse("conversations:start"),
@@ -2758,6 +2760,81 @@ class TestNamelessParticipant:
         (status,) = poll_tree(response).xpath("./*[@id='thread-status']")
         assert str(THIS_PERSON) in status.text_content()
         assert str(NAME_NOT_GIVEN) not in status.text_content()
+
+    @pytest.mark.parametrize(
+        ("request_name", "closed", "status"),
+        [
+            ("thread", False, 200),
+            ("thread", True, 200),
+            ("selected_person", False, 200),
+            ("send_with_missed_message", False, 200),
+            ("quick_view_send", False, 200),
+            ("refused_send", True, 422),
+            ("refused_send_without_javascript", True, 422),
+            ("refused_quick_view_send", True, 422),
+            ("poll_swapping_in_composer", False, 200),
+            ("poll_swapping_in_closed_note", True, 200),
+        ],
+    )
+    def test_no_answer_holds_their_address_for_a_viewer_who_is_not_staff(
+        self,
+        nameless_pair,
+        logged_in_client,
+        settings,
+        request_name,
+        closed,
+        status,
+    ) -> None:
+        user, other, conversation = nameless_pair(staff=False)
+        if closed:
+            settings.MESSAGING_POLICY = f"{__name__}.ClosedPolicy"
+        cursor = encode_cursor(Message.objects.get())
+        if request_name == "selected_person":
+            conversation.delete()
+        if request_name == "send_with_missed_message":
+            MessageFactory(conversation=conversation, sender=other)
+        client = logged_in_client(user)
+
+        def send(**headers):
+            data = {"body": "Hi", "client_key": str(uuid.uuid4()), "after": cursor}
+            return client.post(send_url(conversation), data, **headers)
+
+        def poll(composer: str):
+            url = poll_url(conversation, after=cursor, composer=composer)
+            return client.get(url, **HTMX)
+
+        requests = {
+            "thread": lambda: client.get(thread_url(conversation)),
+            "selected_person": lambda: client.get(selected_url(other)),
+            "send_with_missed_message": lambda: send(**HTMX),
+            "quick_view_send": lambda: send(**QUICK_VIEW),
+            "refused_send": lambda: send(**HTMX),
+            "refused_send_without_javascript": send,
+            "refused_quick_view_send": lambda: send(**QUICK_VIEW),
+            "poll_swapping_in_composer": lambda: poll("closed"),
+            "poll_swapping_in_closed_note": lambda: poll("open"),
+        }
+
+        response = requests[request_name]()
+
+        assert response.status_code == status
+        content = response.content.decode()
+        assert 'id="composer"' in content
+        assert other.email not in content
+
+    def test_the_log_and_composer_labels_call_them_this_person(
+        self, nameless_pair, logged_in_client
+    ) -> None:
+        user, _, conversation = nameless_pair(staff=False)
+
+        response = logged_in_client(user).get(thread_url(conversation))
+
+        tree = html.fromstring(response.content)
+        (label,) = tree.cssselect("label[for='message-body']")
+        log_label = tree.get_element_by_id("thread-log").get("aria-label")
+        for text in (log_label, label.text_content()):
+            assert str(THIS_PERSON) in text
+            assert str(NAME_NOT_GIVEN) not in text
 
     def test_the_list_query_count_does_not_grow_with_nameless_rows_for_staff(
         self, nameless_pair, logged_in_client, django_assert_max_num_queries

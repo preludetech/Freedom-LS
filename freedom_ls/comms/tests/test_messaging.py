@@ -48,6 +48,7 @@ from freedom_ls.comms.messaging import (
     reply_decisions,
     search_recipients,
     send_message,
+    unreachable_recipient_alert_copy,
     unread_conversation_count,
     visible_email_pks,
 )
@@ -731,6 +732,42 @@ class TestRefusalAlertCopy:
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("first_name", "last_name", "covered", "shown_as"),
+    [
+        ("  ", "Ngata", False, "Ngata"),
+        ("", "", True, "zq@example.com"),
+    ],
+)
+def test_copy_about_someone_without_a_first_name_names_them_as_messaging_does(
+    mock_site_context, first_name, last_name, covered, shown_as
+) -> None:
+    other = UserFactory(
+        first_name=first_name, last_name=last_name, email="zq@example.com"
+    )
+    email_pks = frozenset({other.pk}) if covered else frozenset()
+    reason = MessagingRefusal.NO_RELATIONSHIP
+
+    alert = refusal_alert_copy(reason, other, email_pks=email_pks)
+    _, note = closed_note_copy(reason, other, email_pks=email_pks)
+
+    assert shown_as in alert
+    assert shown_as in note
+
+
+@pytest.mark.django_db
+def test_copy_about_someone_hidden_calls_them_this_person(mock_site_context) -> None:
+    other = UserFactory(first_name="", last_name="")
+    reason = MessagingRefusal.NO_RELATIONSHIP
+
+    alert = refusal_alert_copy(reason, other)
+    _, note = closed_note_copy(reason, other)
+
+    assert alert == unreachable_recipient_alert_copy()
+    assert str(THIS_PERSON) in note
+
+
+@pytest.mark.django_db
 class TestInboxFor:
     def test_each_viewer_gets_their_own_read_marker(self, mock_site_context) -> None:
         user, other = UserFactory(), UserFactory()
@@ -1142,15 +1179,6 @@ class TestClosedNoteCopy:
         assert "Kai" in closed
         assert "Kai" in unrelated
         assert closed != unrelated
-
-    def test_a_blank_first_name_falls_back_to_the_display_name(
-        self, mock_site_context
-    ) -> None:
-        other = UserFactory(first_name="")
-
-        _, body = closed_note_copy(MessagingRefusal.NO_RELATIONSHIP, other)
-
-        assert other.display_name in body
 
     def test_inactive_and_same_user_share_the_generic_body(self) -> None:
         _, inactive = closed_note_copy(MessagingRefusal.INACTIVE_USER, None)
