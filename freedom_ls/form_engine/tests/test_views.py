@@ -578,6 +578,10 @@ def test_a_refused_upload_renders_its_reason_in_the_widget(
     )
 
     assert response.context["error"] == WRONG_KIND
+    document = lxml.html.fragment_fromstring(
+        response.content.decode(), create_parent="div"
+    )
+    assert document.cssselect('[data-tone="error"]')
 
 
 @pytest.mark.django_db
@@ -692,8 +696,10 @@ def test_an_invalid_answer_is_announced(mock_site_context):
 def test_both_errors_are_reported_together(mock_site_context):
     markup = _render_errors(required="Needs an answer.", rejected="Needs a valid one.")
 
-    assert 'data-testid="required-answers-error"' in markup
-    assert 'data-testid="rejected-answers-error"' in markup
+    document = lxml.html.fragment_fromstring(markup, create_parent="div")
+    [alert] = document.cssselect('[role="alert"]')
+    assert alert.cssselect('[data-testid="required-answers-error"]')
+    assert alert.cssselect('[data-testid="rejected-answers-error"]')
 
 
 @pytest.mark.django_db

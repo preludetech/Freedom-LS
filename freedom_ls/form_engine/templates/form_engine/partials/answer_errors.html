@@ -1,20 +1,15 @@
 {% comment %}
 Why a submission was refused. Belongs outside the <form>, above it: it is the
 page's answer to the submission just made, not a field of the next one. The
-error callout carries the alert role, and sitting outside the form is what
-lets it announce the refusal on the 422 re-render.
+one callout holds every reason and carries the alert role, and sitting outside
+the form is what lets it announce the refusal on the 422 re-render.
 
 Reads: required_answers_error, rejected_answers_error. Renders nothing when
 both are empty.
 {% endcomment %}
-{% if required_answers_error %}
-    <c-callout tone="error" title="Missing answers" data-testid="required-answers-error">
-        {{ required_answers_error }}
-    </c-callout>
-{% endif %}
-
-{% if rejected_answers_error %}
-    <c-callout tone="error" title="Invalid answers" data-testid="rejected-answers-error">
-        {{ rejected_answers_error }}
-    </c-callout>
+{% if required_answers_error or rejected_answers_error %}
+    <c-panel-callout-page tone="error" role="alert" title="{% if not rejected_answers_error %}Missing answers{% elif not required_answers_error %}Invalid answers{% else %}Missing and invalid answers{% endif %}">
+        {% if required_answers_error %}<p data-testid="required-answers-error">{{ required_answers_error }}</p>{% endif %}
+        {% if rejected_answers_error %}<p data-testid="rejected-answers-error">{{ rejected_answers_error }}</p>{% endif %}
+    </c-panel-callout-page>
 {% endif %}

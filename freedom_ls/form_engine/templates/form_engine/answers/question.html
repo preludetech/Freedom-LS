@@ -21,8 +21,6 @@ Reads: question, question_positions, existing_answers, sitting_path (for
             {% include "form_engine/answers/file.html" %}
         {% elif question.type == "short_text" or question.type == "long_text" or question.type == "number" or question.type == "date" or question.type == "time" or question.type == "email" or question.type == "url" or question.type == "phone" %}
             {% include "form_engine/answers/text.html" %}
-        {% else %}
-            <c-callout tone="error">ERROR! UNHANDLED FORM TYPE {{ question.type }}</c-callout>
         {% endif %}
     {% endwith %}
 </div>

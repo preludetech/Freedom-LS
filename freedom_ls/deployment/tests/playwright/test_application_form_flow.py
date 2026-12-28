@@ -70,7 +70,8 @@ def test_an_applicant_application_flow(
 
     Proves: the employer page appears for Yes and takes an answer; an oversize
     file is refused in the browser without any upload request; answering No
-    skips the employer page; a valid file attaches, survives leaving and
+    skips the employer page; a valid file attaches, refuses an oversize
+    replacement, survives leaving and
     returning, and can be removed and re-attached; the dashboard marks the
     draft unfinished with its rows aligned under the heading; a page can be
     edited from the check page; the review has no employer card after No;
@@ -130,6 +131,15 @@ def test_an_applicant_application_flow(
     expect(
         logged_in_page.get_by_text("id-scan.png"), "attached file named back"
     ).to_be_visible()
+
+    logged_in_page.get_by_label("Upload your ID").set_input_files(str(too_big))
+    expect(
+        logged_in_page.get_by_test_id("upload-oversized").locator(
+            '[data-tone="error"]'
+        ),
+        "oversize replacement error",
+    ).to_be_visible()
+    assert len(uploads) == 1, "oversize replacement triggered an upload request"
 
     # Leave and come back: the file has to still be attached. The dashboard
     # says the application is unfinished, and the status page -- the "View my

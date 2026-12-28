@@ -47,8 +47,14 @@ the question names its type instead of claiming nothing was attached.
      data-max-bytes="{{ limits.max_bytes }}"
      hx-encoding="multipart/form-data">
 
+    {% comment %}
+    Hidden while the oversized-file message shows: that one is about the file
+    picked last, so it is the only one still true.
+    {% endcomment %}
     {% if error %}
-        <p class="text-sm text-error">{{ error }}</p>
+        <div x-show="!oversized" x-transition>
+            <c-panel-callout-text tone="error" icon="false">{{ error }}</c-panel-callout-text>
+        </div>
     {% endif %}
     {% if notice %}
         <p class="text-sm text-muted">{{ notice }}</p>
@@ -88,11 +94,18 @@ the question names its type instead of claiming nothing was attached.
             {% partial file-picker-button %}
         {% endwith %}
         <p class="text-sm text-muted">JPEG, PNG or PDF, up to {{ limits.max_label }}.</p>
-        <p class="text-sm text-error" x-cloak x-show="oversized" x-transition>
-            That file is larger than {{ limits.max_label }}. Choose a smaller one.
-        </p>
     {% else %}
         <p class="text-sm text-muted" data-testid="no-file-attached">No file attached.</p>
+    {% endif %}
+
+    {% comment %}
+    Outside the branches above, since "Replace" can pick too large a file as
+    well as the empty picker can.
+    {% endcomment %}
+    {% if not read_only %}
+        <div x-show="oversized" x-cloak x-transition data-testid="upload-oversized">
+            <c-panel-callout-text tone="error" icon="false">That file is larger than {{ limits.max_label }}. Choose a smaller one.</c-panel-callout-text>
+        </div>
     {% endif %}
 </div>
 {% endif %}

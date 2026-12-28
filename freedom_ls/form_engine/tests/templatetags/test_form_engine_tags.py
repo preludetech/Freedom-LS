@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import lxml.html
 import pytest
 
 from django.contrib.sites.models import Site
@@ -15,6 +16,7 @@ from freedom_ls.form_engine.factories import (
     FormProgressFactory,
     FormQuestionFactory,
     QuestionAnswerFactory,
+    QuestionAnswerFileFactory,
     QuestionOptionFactory,
     served_paper_of,
 )
@@ -80,7 +82,7 @@ def test_answer_display_renders_through_a_template() -> None:
 
 # `form_engine/question.html` is the one rendering of a question, shared by the
 # exam runner and the application shell. These pin the type ladder: each type gets
-# its own input, and an unhandled type is called out rather than rendering blank.
+# its own input, and `form_engine/answers/question.html` draws each type's answer.
 
 
 def _render(
@@ -188,16 +190,93 @@ def test_short_text_question_renders_a_text_input_with_no_step(mock_site_context
     assert "step=" not in markup
 
 
+def _parse(markup: str) -> lxml.html.HtmlElement:
+    return lxml.html.fragment_fromstring(markup, create_parent="div")
+
+
 @pytest.mark.django_db
-def test_unhandled_question_type_is_called_out(mock_site_context):
+@pytest.mark.parametrize("question_type", QuestionType)
+def test_every_question_type_renders_a_control_named_for_the_question(
+    mock_site_context, question_type: QuestionType
+):
     page = FormPageFactory(order=0)
     question: FormQuestion = FormQuestionFactory(
-        form_page=page, type="not_a_real_type", order=0
+        form_page=page, type=question_type, order=0
     )
+    QuestionOptionFactory(question=question, order=0)
+
+    markup = render_to_string(
+        "form_engine/question.html",
+        {
+            "question": question,
+            "form_progress": FormProgressFactory(form=page.form),
+            "existing_answers": {},
+            "rejected_answers": {},
+        },
+    )
+
+    selector = (
+        'input[type="file"]'
+        if question_type == QuestionType.FILE_UPLOAD
+        else f'[name="question_{question.id}"]'
+    )
+    assert _parse(markup).cssselect(selector)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("question_type", QuestionType)
+def test_every_question_type_draws_its_answer(
+    mock_site_context, question_type: QuestionType
+):
+    page = FormPageFactory(order=0)
+    question: FormQuestion = FormQuestionFactory(
+        form_page=page, type=question_type, order=0
+    )
+    option = QuestionOptionFactory(question=question, order=0)
+    answer = QuestionAnswerFactory(
+        form_progress=FormProgressFactory(form=page.form),
+        question=question,
+        text_answer="1987-03-14",
+    )
+    answer.selected_options.add(option)
+    if question_type == QuestionType.FILE_UPLOAD:
+        QuestionAnswerFileFactory(answer=answer)
+
+    markup = render_to_string(
+        "form_engine/answers/question.html",
+        {"question": question, "existing_answers": {question.id: answer}},
+    )
+
+    assert _parse(markup).cssselect(
+        '[data-testid="text-answer"], [data-testid="answer-option"]'
+    )
+
+
+@pytest.mark.django_db
+def test_a_rejected_answer_shows_an_error_callout_under_the_question(
+    mock_site_context,
+):
+    question: FormQuestion = FormQuestionFactory(type="short_text")
+    rejected = RejectedAnswer(text="x", message="Too short.")
+
+    markup = _render(question, rejected_answers={question.id: rejected})
+
+    assert _parse(markup).cssselect(
+        f'#question_{question.id}_error [data-tone="error"]'
+    )
+
+
+@pytest.mark.django_db
+def test_a_required_checkbox_question_holds_a_hidden_error_callout(
+    mock_site_context,
+):
+    question: FormQuestion = FormQuestionFactory(type="checkboxes", required=True)
 
     markup = _render(question)
 
-    assert 'data-testid="unhandled-question-type"' in markup
+    [message] = _parse(markup).cssselect("[data-checkbox-required-message]")
+    assert message.get("hidden") is not None
+    assert message.cssselect('[data-tone="error"]')
 
 
 @pytest.mark.django_db
