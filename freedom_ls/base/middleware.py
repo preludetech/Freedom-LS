@@ -37,6 +37,9 @@ CALLOUT_TAGS = frozenset({LOCKED_ITEM_TAG})
 # costs them. It is not a callout tag: the message is still shown as a toast.
 PERSISTENT_TAG = "persistent"
 
+# Headers that make htmx load another page and drop this response's body.
+_LOADS_ANOTHER_PAGE = ("HX-Location", "HX-Redirect", "HX-Refresh")
+
 
 class HtmxMessagesMiddleware:
     """Append an OOB messages fragment to HTMX HTML responses.
@@ -67,9 +70,8 @@ class HtmxMessagesMiddleware:
         if 300 <= response.status_code < 400:
             return response
 
-        # A 204 carrying HX-Redirect is a redirect in HTMX's eyes: the queued
-        # messages belong to the page the browser loads next.
-        if response.has_header("HX-Redirect"):
+        # The queued messages belong to the page that loads next.
+        if any(response.has_header(header) for header in _LOADS_ANOTHER_PAGE):
             return response
 
         content_type = response.get("Content-Type", "")

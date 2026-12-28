@@ -17,7 +17,7 @@ from panel_framework.actions import (
 )
 from panel_framework.context import PanelContext
 
-from django.db.models import QuerySet
+from django.db.models import Model, QuerySet
 from django.http import Http404, HttpResponse
 from django.shortcuts import render
 
@@ -134,7 +134,7 @@ class CohortRegistrationDeactivation(ConfirmAction):
         raise NotImplementedError
 
     def success_response(
-        self, ctx: PanelContext, registration: CohortCourseRegistration
+        self, ctx: PanelContext, changed: Model | None
     ) -> HttpResponse:
         raise NotImplementedError
 

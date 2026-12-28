@@ -283,7 +283,10 @@ def test_a_removed_work_experience_entry_is_gone(signed_in, client):
         f"{_experience_url('remove_entry')}?entry={entry.pk}", headers=HTMX
     )
 
-    assert response.status_code == 204
+    # The answer carries a toast, and swaps nothing into the open dialog.
+    assert response.status_code == 200
+    assert response["HX-Reswap"] == "none"
+    assert response.content.count(b"data-severity") == 1
     assert not WorkExperience.objects.exists()
 
 
@@ -374,7 +377,10 @@ def test_a_removed_other_link_is_gone(signed_in, client):
         f"{_other_links_url('remove_entry')}?entry={link.pk}", headers=HTMX
     )
 
-    assert response.status_code == 204
+    # The answer carries a toast, and swaps nothing into the open dialog.
+    assert response.status_code == 200
+    assert response["HX-Reswap"] == "none"
+    assert response.content.count(b"data-severity") == 1
     assert not ProfileLink.objects.exists()
 
 

@@ -95,8 +95,9 @@ class DeactivateCourseCohortRegistrationAction(
         return cast(CohortCourseRegistration, row).cohort
 
     def success_response(
-        self, ctx: PanelContext, registration: CohortCourseRegistration
+        self, ctx: PanelContext, changed: Model | None
     ) -> HttpResponse:
+        registration = cast(CohortCourseRegistration, changed)
         return changed_response(
             {
                 REGISTRATION_CHANGED: [str(registration.pk)],

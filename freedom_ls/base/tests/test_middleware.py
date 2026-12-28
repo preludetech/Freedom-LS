@@ -252,7 +252,13 @@ class TestHtmxMessagesMiddleware:
 
         assert b"toast-region-" not in result.content
 
-    def test_htmx_redirect_header_on_a_204_leaves_the_message_queued(self) -> None:
+    @pytest.mark.parametrize(
+        ("header", "value"),
+        [("HX-Redirect", "/"), ("HX-Location", "/"), ("HX-Refresh", "true")],
+    )
+    def test_a_header_that_loads_another_page_leaves_the_message_queued(
+        self, header: str, value: str
+    ) -> None:
         factory = RequestFactory()
         request = _request_with_messages(
             factory,
@@ -260,7 +266,7 @@ class TestHtmxMessagesMiddleware:
             messages_to_queue=[(message_constants.WARNING, "Brought you back")],
         )
         response = HttpResponse(status=204, content_type="text/html")
-        response["HX-Redirect"] = "/"
+        response[header] = value
         middleware = HtmxMessagesMiddleware(_make_get_response(response))
 
         result = middleware(request)

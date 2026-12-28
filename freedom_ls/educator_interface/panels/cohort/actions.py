@@ -333,7 +333,7 @@ class DeactivateCohortRegistrationAction(
         return cast(Cohort, ctx.instance).course_registrations.all()
 
     def success_response(
-        self, ctx: PanelContext, registration: CohortCourseRegistration
+        self, ctx: PanelContext, changed: Model | None
     ) -> HttpResponse:
         # The courses tab, its count and the header's course stat all
         # re-render, which a panel refresh alone could not do for the header.

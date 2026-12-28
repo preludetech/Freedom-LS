@@ -10,7 +10,7 @@ import pytest
 from panel_framework.context import PanelContext
 
 from django.contrib.sites.models import Site
-from django.db.models import QuerySet
+from django.db.models import Model, QuerySet
 from django.http import Http404, HttpResponse
 from django.test import RequestFactory
 from django.utils import timezone
@@ -57,8 +57,9 @@ class _OneCohortDeactivation(CohortRegistrationDeactivation):
         return cast(Cohort, ctx.instance).course_registrations.all()
 
     def success_response(
-        self, ctx: PanelContext, registration: CohortCourseRegistration
+        self, ctx: PanelContext, changed: Model | None
     ) -> HttpResponse:
+        registration = cast(CohortCourseRegistration, changed)
         return HttpResponse(f"done {registration.pk}", status=299)
 
 

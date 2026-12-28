@@ -417,6 +417,8 @@ def _assert_deleting_a_cohort_fails_no_request(
     modal.get_by_role("button", name="Delete", exact=True).click()
     expect(modal).to_be_hidden()
     expect(page).to_have_url(interface_url(live_server, slug, "cohorts"))
+    # The message waits for the page the delete leads to.
+    expect(page.locator("#toast-region-polite [data-severity]")).to_have_count(1)
     expect(page.get_by_role("link", name="Year 9 Maths", exact=True)).to_be_visible()
     assert not Cohort.objects.filter(pk=cohort.pk).exists()
     page.remove_listener("response", record_failure)

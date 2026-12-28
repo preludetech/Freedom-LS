@@ -124,12 +124,14 @@ class ExtraAttemptsActionMixin(EducatorReasonMixin, ConfirmAction):
         except ValueError:
             return None
 
-    def success_response(self, ctx: PanelContext) -> HttpResponse:
+    def success_response(
+        self, ctx: PanelContext, changed: Model | None
+    ) -> HttpResponse:
         # The page re-renders in full, and the event tells any panel that
         # shows extra attempts outside it to refetch.
         response = navigation_response(current_page_within(ctx.request, ctx.page_url))
         response["HX-Trigger"] = build_hx_trigger(
-            {EXTRA_ATTEMPTS_CHANGED: [str(self.course_progress(ctx).pk)]},
+            {EXTRA_ATTEMPTS_CHANGED: [str(cast(CourseProgress, changed).pk)]},
             close_modal=True,
         )
         return response
@@ -177,7 +179,7 @@ class ExtraAttemptsActionMixin(EducatorReasonMixin, ConfirmAction):
             self.apply_change(ctx, form.cleaned_data, expected)
         except ExtraAttemptsError as error:
             return refusal_response(ctx, title=self.refused_title, message=str(error))
-        return self.success_response(ctx)
+        return self.success_response(ctx, self.course_progress(ctx))
 
 
 def _offered(decision: AttemptDecision | None, viewer: User, learner: Learner) -> bool:
