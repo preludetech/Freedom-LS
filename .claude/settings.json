@@ -115,7 +115,6 @@
       "Bash(/home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/compress_screenshots.sh:*)",
       "Bash(python3 /home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/measure_prompt_size.py:*)",
       "Bash(python3 /home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/check_diagrams.py:*)",
-      "Bash(python3 /home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/roadmap.py:*)",
       "Bash(/home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/export_mockup.sh:*)",
       "Bash(bash /home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/export_mockup.sh:*)",
       "Bash(/home/sheena/workspace/control_plane_plugins/plugins/sdd/scripts/delete_sdd_work_files.sh:*)",
