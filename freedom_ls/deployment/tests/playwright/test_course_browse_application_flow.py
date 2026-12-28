@@ -12,6 +12,7 @@ from pytest_django.live_server_helper import LiveServer
 from django.contrib.sites.models import Site
 from django.utils import timezone
 
+from freedom_ls.accounts.factories import SiteSignupPolicyFactory
 from freedom_ls.accounts.models import User
 from freedom_ls.accounts.tests.playwright_fixtures import LOGGED_IN_PASSWORD
 from freedom_ls.conftest import reverse_url
@@ -135,7 +136,8 @@ def _assert_back_leaves_the_course_after_a_cancelled_application(
 def _assert_back_from_an_application_reached_by_signing_in_goes_to_the_course(
     page: Page, live_server: LiveServer, user: User
 ) -> None:
-    """Back used to return to the login page, which sent the learner here again."""
+    """A sign-in step sends a learner who returns to it straight back to the
+    application, so Back goes to the course."""
     course = CourseFactory(
         title="Sign In To Apply Course",
         slug="sign-in-to-apply-course",
@@ -144,6 +146,7 @@ def _assert_back_from_an_application_reached_by_signing_in_goes_to_the_course(
     apply_url = reverse_url(
         live_server, "course_applications:apply", kwargs={"course_slug": course.slug}
     )
+    detail_url = course_detail_url(live_server, course)
     login_url = reverse_url(live_server, "account_login")
     page.context.clear_cookies()
 
@@ -154,9 +157,21 @@ def _assert_back_from_an_application_reached_by_signing_in_goes_to_the_course(
     expect(page, "sign in: application page").to_have_url(apply_url)
     page.get_by_role("link", name="Back").click()
 
-    expect(page, "sign in: Back from the application").to_have_url(
-        course_detail_url(live_server, course)
+    expect(page, "sign in: Back from the application").to_have_url(detail_url)
+
+    SiteSignupPolicyFactory(
+        site=course.site,
+        additional_registration_forms=[
+            "freedom_ls.accounts.tests._completion_view_fixtures.PhoneNumberForm"
+        ],
     )
+    page.get_by_role("link", name="Apply now").click()
+    page.get_by_label("Phone number").fill("+27 11 555 1234")
+    page.get_by_role("button", name="Save and continue").click()
+    expect(page, "registration form: application page").to_have_url(apply_url)
+    page.get_by_role("link", name="Back").click()
+
+    expect(page, "registration form: Back from the application").to_have_url(detail_url)
 
 
 def test_learner_browses_courses_they_have_applications_for(

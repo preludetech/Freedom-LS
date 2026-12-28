@@ -9,8 +9,8 @@
     <c-page width="narrow" class="{% if not previous_page_url %}pt-2 lg:pt-2{% endif %}">
         {% comment %}The details step's applicant goes back with "Previous", a step of that
         wizard, so only the signed-in page has a back link. A learner who has just signed
-        in or confirmed their address goes to the course, because those pages would send
-        them back here.{% endcomment %}
+        in, confirmed their address or completed their registration goes to the course,
+        because those pages would send them back here.{% endcomment %}
         {% if not previous_page_url %}
             {% page_link 'course_detail' course_slug=course.slug as page_url %}
             {% if page_url %}
@@ -18,7 +18,7 @@
                              data-testid="application-back"
                              x-data="historyBackLink"
                              x-on:click="goBack"
-                             data-forward-path="{% url 'account_login' %} {% url 'account_signup' %} {% url 'account_email_verification_sent' %}">Back</c-back-link>
+                             data-forward-path="{% url 'account_login' %} {% url 'account_signup' %} {% url 'account_email_verification_sent' %} {% url 'accounts:complete_registration' %}">Back</c-back-link>
             {% endif %}
         {% endif %}
         <div class="space-y-6">

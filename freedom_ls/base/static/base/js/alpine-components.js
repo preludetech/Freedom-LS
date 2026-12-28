@@ -948,14 +948,14 @@ document.addEventListener("alpine:init", () => {
     }));
 
     // A page's Back link. Stepping back through history returns the learner to
-    // whichever page sent them here; the link's href is the dashboard, used when
-    // there is no such page. document.referrer can be stale after an htmx-boosted
+    // whichever page sent them here; the link's href is used when there is no
+    // such page. document.referrer can be stale after an htmx-boosted
     // navigation, which is accepted.
     //
     // data-forward-path is the page this page's call to action leads to. A
     // learner returning from it, or from any page beneath it, has already been
     // here, so stepping back would only bounce them between the two pages;
-    // the href takes them to the dashboard instead. The same goes for a page
+    // the link follows its href instead. The same goes for a page
     // that sends them straight back here, such as the login page once they are
     // signed in, so the attribute takes several paths, separated by spaces.
     //
