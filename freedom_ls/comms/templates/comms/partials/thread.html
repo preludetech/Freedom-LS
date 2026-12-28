@@ -64,11 +64,10 @@ asks for newer messages.
     {% if read_only %}
         <div {% if embedded %}data-inset{% endif %}
              data-testid="thread-read-only-banner"
-             class="bg-surface-2 py-3{% if not embedded %} border-t border-border px-4{% endif %}">
-            <p role="status" class="m-0 flex items-start gap-2 text-sm">
-                <c-icon name="locked" class="size-5 shrink-0" />
+             class="py-3{% if not embedded %} border-t border-border px-4{% endif %}">
+            <c-panel-callout tone="info" role="status">
                 Read only. You are viewing this conversation as {{ viewer_role_label }}.
-            </p>
+            </c-panel-callout>
         </div>
     {% else %}
         {% include "comms/partials/thread_status.html" %}

@@ -578,14 +578,14 @@ def test_thread_composer_flow(
     page.route("**/messages/*/send/", lambda route: route.abort())
     box.fill("Flaky network")
     send.click()
-    alert = page.get_by_role("alert").filter(has_text="Not sent. Check your connection")
-    expect(alert).to_be_visible()
+    failed = page.get_by_test_id("composer-failed")
+    expect(failed.get_by_role("alert")).to_be_visible()
     assert _sent_bodies(conversation) == sent, "aborted request still stored a message"
 
     page.unroute("**/messages/*/send/")
-    alert.get_by_role("button", name="Retry").click()
+    failed.get_by_role("button", name="Retry").click()
     expect(page.locator("#thread-log").get_by_text("Flaky network")).to_have_count(1)
-    expect(alert).to_be_hidden()
+    expect(failed).to_be_hidden()
     sent.append("Flaky network")
     assert _sent_bodies(conversation) == sent, "Retry did not send exactly once"
     assert page.locator("#composer input[name=client_key]").input_value() != key, (
@@ -644,6 +644,16 @@ def test_thread_composer_flow(
     expect(page.locator("#composer").get_by_role("alert")).to_be_visible()
     expect(box, "refused send cleared the draft").to_have_value("Still my draft")
     assert _sent_bodies(conversation) == sent, "refused send stored a message"
+
+    # A lost connection after a refusal leaves only the line about the connection.
+    page.route("**/messages/*/send/", lambda route: route.abort())
+    send.click()
+    expect(failed, "lost connection after a refusal: no line").to_be_visible()
+    expect(
+        page.get_by_test_id("composer-alert"), "the refusal line stayed"
+    ).to_be_hidden()
+    expect(page.locator("#composer").get_by_role("alert")).to_have_count(1)
+    page.unroute("**/messages/*/send/")
 
 
 OFFSET_IN_LOG = (
@@ -736,14 +746,14 @@ def _check_a_failed_send_keeps_the_readers_place(page: Page) -> None:
     The caller is on the long thread's page.
     """
     log = page.locator("#thread-log")
-    failure = page.get_by_role("alert").filter(has_text="Not sent")
+    failure = page.get_by_test_id("composer-failed")
     log.evaluate("el => { el.scrollTop = el.scrollHeight; }")
     height_before = log.evaluate("el => el.clientHeight")
 
     page.route("**/messages/*/send/", lambda route: route.abort())
     page.get_by_role("textbox").fill("Never arrives")
     page.get_by_role("button", name="Send").click()
-    expect(failure, "failed send: no line").to_be_visible()
+    expect(failure.get_by_role("alert"), "failed send: no line").to_be_visible()
     assert log.evaluate("el => el.clientHeight") < height_before, (
         "failed send: the line took no height from the log"
     )

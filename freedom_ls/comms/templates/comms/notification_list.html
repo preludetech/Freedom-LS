@@ -73,12 +73,14 @@
                     <div class="mt-6 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
                         {% if not unread_count %}
                             <div id="notification-list-up-to-date"
-                                 role="status"
                                  tabindex="-1"
                                  {% if focus == "mark_all" %}autofocus{% endif %}
-                                 class="flex items-center gap-2 bg-success-light px-5 py-3 font-semibold text-on-success-light focus:outline-none">
-                                <c-icon name="success" class="size-5 shrink-0" />
-                                You're up to date. Everything has been read.
+                                 class="px-5 py-3 focus:outline-none">
+                                {% comment %}Success only as the result of "Mark all as read".{% endcomment %}
+                                <c-panel-callout role="status"
+                                                 tone="{% if focus == 'mark_all' %}success{% else %}info{% endif %}">
+                                    You're up to date. Everything has been read.
+                                </c-panel-callout>
                             </div>
                         {% endif %}
                         {% for heading, notifications in day_groups %}

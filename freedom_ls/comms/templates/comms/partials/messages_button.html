@@ -54,13 +54,13 @@ query; the sr-only label inside it is the button's accessible name.
         <div x-show="loading" class="htmx-request p-8">
             <c-loading-indicator />
         </div>
-        <div x-show="failed" role="alert" class="p-6 text-center text-sm text-on-surface">
-            Couldn't load your messages.
-            <button type="button"
-                    x-on:click="retry"
-                    class="mt-2 block w-full text-center font-medium text-primary hover:underline">
-                Try again
-            </button>
+        <div x-show="failed" class="p-6" data-testid="messages-load-failed">
+            <c-panel-callout tone="error">
+                Couldn't load your messages.
+                <div>
+                    <c-button type="button" variant="secondary" size="small" x-on:click="retry">Try again</c-button>
+                </div>
+            </c-panel-callout>
         </div>
         <div id="messages-panel"
              x-ref="content"

@@ -305,7 +305,7 @@ class TestLearnerMessagesTab:
 
         assert response.status_code == 422
         page = lxml.html.fromstring(response.content.decode())
-        assert page.xpath("//*[@role='alert'][not(@x-show)]")
+        assert page.cssselect("[data-testid='composer-alert'] [role='alert']")
         textarea = page.xpath("//textarea[@name='body']")[0]
         assert "Welcome aboard" in textarea.text_content()
         assert not inbox_for(educator).exists()
@@ -333,7 +333,7 @@ class TestLearnerMessagesTab:
 
         assert response.status_code == 422
         page = lxml.html.fromstring(response.content.decode())
-        assert page.xpath("//*[@role='alert'][not(@x-show)]")
+        assert page.cssselect("[data-testid='composer-alert'] [role='alert']")
         textarea = page.xpath("//textarea[@name='body']")[0]
         assert "Welcome aboard" in textarea.text_content()
 

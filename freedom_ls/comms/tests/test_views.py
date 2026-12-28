@@ -787,7 +787,9 @@ class TestFilter:
         tree = html.fromstring(centre.content)
         (banner,) = tree.cssselect("#notification-list-up-to-date")
         (button,) = tree.cssselect("[data-testid='notification-mark-all-read']")
-        assert banner.cssselect('svg[data-icon="success"]')
+        (callout,) = banner.cssselect("[data-tone]")
+        assert callout.get("data-tone") == "info"
+        assert callout.get("role") == "status"
         assert button.get("disabled") is not None
         assert _autofocused_ids(centre.content.decode()) == []
         assert _autofocused_ids(panel.content.decode()) == []
@@ -887,6 +889,10 @@ class TestFocusAfterMarking:
         assert _autofocused_ids(response.content.decode()) == [
             "notification-list-up-to-date"
         ]
+        tree = html.fromstring(response.content)
+        (callout,) = tree.cssselect("#notification-list-up-to-date [data-tone]")
+        assert callout.get("data-tone") == "success"
+        assert callout.get("role") == "status"
 
     def test_removing_a_row_from_the_unread_view_focuses_the_next_row(
         self, mock_site_context, logged_in_client

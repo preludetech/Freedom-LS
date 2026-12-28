@@ -255,7 +255,9 @@ class TestThreadPage:
         (composer,) = tree.xpath("//form[@id='composer']")
         button = composer.xpath(".//button[@type='submit']")[0]
         label = tree.xpath("//label[@for='message-body']")[0]
-        failed = composer.xpath(".//*[@x-show='failed']")[0]
+        (failed,) = composer.cssselect("[data-testid='composer-failed']")
+        assert failed.cssselect('[role="alert"][data-tone="error"]')
+        assert not composer.cssselect("[data-testid='composer-alert']")
         assert not tree.cssselect("[data-testid='thread-closed-note']")
         assert "Kai" in label.text_content()
         assert button.get("aria-label") == "Send"
@@ -265,7 +267,6 @@ class TestThreadPage:
         assert composer.get("data-max-length") == "2000"
         assert composer.get("data-counter-from") == "1800"
         assert composer.xpath(".//*[@aria-live='polite'][@x-show='showCounter']")
-        assert failed.get("role") == "alert"
         assert failed.xpath(".//button[@*[name()='x-on:click']='retry']")
         assert tree.xpath("//input[@id='composer-draft']")[0].get("value") == "0"
 
@@ -472,7 +473,7 @@ class TestSendRefused:
 
         tree = html.fromstring(f"<div>{response.content.decode()}</div>")
         composer = tree.xpath("//form[@id='composer']")[0]
-        (alert,) = composer.xpath(".//*[@role='alert'][not(@x-show)]")
+        (alert,) = composer.cssselect("[data-testid='composer-alert'] [role='alert']")
         assert response.status_code == 422
         assert response["HX-Retarget"] == "#composer"
         assert response["HX-Reswap"] == "outerHTML"
@@ -1096,7 +1097,7 @@ class TestStartSend:
         assert composer.xpath(".//input[@name='recipient']")[0].get("value") == str(
             other.pk
         )
-        assert composer.xpath(".//*[@role='alert'][not(@x-show)]")
+        assert composer.cssselect("[data-testid='composer-alert'] [role='alert']")
         assert Conversation.objects.count() == 0
 
     def test_a_plain_post_to_an_unknown_recipient_is_404(
@@ -1135,7 +1136,7 @@ class TestStartRefused:
         assert response["HX-Retarget"] == "#composer"
         assert composer.xpath(".//textarea")[0].text == "My draft"
         assert composer.xpath(".//input[@name='client_key']")[0].get("value") == key
-        assert composer.xpath(".//*[@role='alert'][not(@x-show)]")
+        assert composer.cssselect("[data-testid='composer-alert'] [role='alert']")
         assert Message.objects.count() == 0
 
     def test_a_stranger_is_refused_exactly_like_a_user_who_does_not_exist(
@@ -1157,7 +1158,9 @@ class TestStartRefused:
         assert refused.content == absent.content
         assert refused["HX-Retarget"] == "#composer-error"
         assert refused["HX-Reswap"] == "outerHTML"
-        assert tree.xpath("//*[@id='composer-error']//*[@role='alert'][not(@x-show)]")
+        assert tree.cssselect(
+            "#composer-error [data-testid='composer-alert'] [role='alert']"
+        )
         assert not tree.xpath("//textarea")
         assert name_of(stranger) not in refused.content.decode()
         assert Message.objects.count() == 0
@@ -1254,7 +1257,9 @@ class TestSelectedRecipient:
         assert list_links(response) == [(selected_url(other), "true")]
         assert tree.cssselect("#thread-log [data-testid='thread-no-messages']")
         assert tree.get_element_by_id("message-body").text == draft
-        assert tree.xpath("//*[@id='composer-error']//*[@role='alert'][not(@x-show)]")
+        assert tree.cssselect(
+            "#composer-error [data-testid='composer-alert'] [role='alert']"
+        )
         assert Conversation.objects.count() == 0
         assert Message.objects.count() == 0
 
@@ -1616,6 +1621,7 @@ class TestClosedThread:
         assert note.get("role") == "status"
         assert note.get("data-testid") == "thread-closed-note"
         assert note.get("data-refusal") == "closed_by_configuration"
+        assert note.cssselect('[data-tone="info"]')
         assert name_of(other) in note.text_content()
         assert "Earlier" in response.content.decode()
         assert state.get("value") == "closed"
@@ -2384,7 +2390,7 @@ class TestSendFromTheQuickViewBox:
         assert response.status_code == 422
         assert "HX-Retarget" not in response
         box = tree.xpath("//div[@id='quick-view-message-box']")[0]
-        assert box.xpath(".//*[@role='alert'][not(@x-show)]")
+        assert box.cssselect("[data-testid='composer-alert'] [role='alert']")
         assert box.xpath(".//textarea")[0].get("aria-invalid") == "true"
         assert box.xpath(".//input[@name='client_key']")[0].get("value") == key
 
@@ -2459,6 +2465,7 @@ class TestReadOnlyThread:
         assert "decision" not in context
         assert "visible words" in tree.text_content()
         assert "an organisation admin" in banner.text_content()
+        assert banner.cssselect('[data-tone="info"]')
         assert not tree.xpath("//*[@id='composer']")
         assert not tree.xpath("//*[@id='thread-cursor']")
         assert not tree.xpath("//*[@hx-trigger='refresh']")

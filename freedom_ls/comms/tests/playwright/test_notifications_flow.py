@@ -182,7 +182,7 @@ def test_notifications_flow(
     ).to_be_visible()
     page.get_by_role("button", name="Mark all as read").focus()
     page.keyboard.press("Enter")
-    banner = page.get_by_text("You're up to date. Everything has been read.")
+    banner = page.locator("#notification-list-up-to-date")
     expect(banner).to_be_focused()
     expect(
         page.locator("#notification-list ul").get_by_text("Unread", exact=True)
@@ -307,38 +307,43 @@ def _check_the_panels_open_one_at_a_time(page: Page) -> None:
 
 
 def _check_a_failed_reopen_recovers_with_try_again(
-    page: Page, page_errors: list[Exception]
+    page: Page,
+    page_errors: list[Exception],
+    button_id: str,
+    panel_id: str,
+    url_name: str,
+    failed_testid: str,
 ) -> None:
-    """The caller has already loaded the bell's panel once."""
-    bell = _bell(page)
-    list_ = page.locator("#notification-panel ul")
-    panel_url = f"**{reverse('comms:notification_panel')}*"
+    """The caller has already loaded this panel once."""
+    button = page.locator(button_id)
+    list_ = page.locator(f"{panel_id} ul")
+    panel_url = f"**{reverse(url_name)}*"
     # The last load's rows are still there, so wait for this open's own request.
     with page.expect_response(panel_url):
-        bell.click()
-    expect(list_, "bell panel: rows not shown").to_be_visible()
-    bell.click()
+        button.click()
+    expect(list_, f"{button_id}: rows not shown").to_be_visible()
+    button.click()
     page.route(panel_url, lambda route: route.fulfill(status=500))
 
-    bell.click()
+    button.click()
 
-    error = page.get_by_role("alert").filter(
-        has_text="Couldn't load your notifications"
-    )
-    expect(error, "failed reopen: no error").to_be_visible()
+    error = page.get_by_test_id(failed_testid)
+    expect(
+        error.get_by_role("alert"), f"{button_id}: failed reopen showed no error"
+    ).to_be_visible()
     expect(list_, "failed reopen: stale rows shown").to_be_hidden()
 
     page.unroute(panel_url)
-    page.get_by_role("button", name="Try again").click()
+    error.get_by_role("button", name="Try again").click()
 
     expect(list_, "Try again: rows not shown").to_be_visible()
     expect(error, "Try again: error still shown").to_be_hidden()
     assert page_errors == [], "failed reopen: the page raised an error"
-    assert page.locator("#notification-panel").evaluate(
+    assert page.locator(panel_id).evaluate(
         "el => el.closest('[popover]').matches(':popover-open')"
     ), "Try again: popover closed"
     page.keyboard.press("Escape")
-    expect(bell, "Escape left the bell open").to_have_attribute(
+    expect(button, f"{button_id}: Escape left the panel open").to_have_attribute(
         "aria-expanded", "false"
     )
 
@@ -460,7 +465,23 @@ def test_a_learner_uses_the_header_panels(
         page.locator("#notification-panel ul"),
     )
     _check_the_panels_open_one_at_a_time(page)
-    _check_a_failed_reopen_recovers_with_try_again(page, page_errors)
+    for button_id, panel_id, url_name, failed_testid in (
+        (
+            "#messages-button",
+            "#messages-panel",
+            "conversations:recent",
+            "messages-load-failed",
+        ),
+        (
+            "#notification-bell",
+            "#notification-panel",
+            "comms:notification_panel",
+            "notifications-load-failed",
+        ),
+    ):
+        _check_a_failed_reopen_recovers_with_try_again(
+            page, page_errors, button_id, panel_id, url_name, failed_testid
+        )
     _check_the_messages_panel_fits_every_viewport(page, inbox_url)
     _check_the_bell_panel_fits_a_short_screen(page, inbox_url)
     _check_the_bell_works_without_popover_support(page.context.new_page(), inbox_url)

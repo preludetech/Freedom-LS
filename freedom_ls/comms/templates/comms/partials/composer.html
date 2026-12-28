@@ -85,23 +85,21 @@ message.
 
 {% partialdef error %}
 <div id="composer-error">
+    {% comment %}
+    A lost connection hides the earlier refusal, so one line at a time says why
+    the message was not sent.
+    {% endcomment %}
     {% if composer.alert %}
-        <p role="alert" class="m-0 mt-1 flex items-center gap-1 text-sm text-error">
-            <c-icon name="error" class="size-4 shrink-0" />
-            <span>{{ composer.alert }}</span>
-        </p>
+        <div x-show="!failed" x-transition class="mt-1" data-testid="composer-alert">
+            <c-panel-callout-text tone="error" role="alert">{{ composer.alert }}</c-panel-callout-text>
+        </div>
     {% endif %}
-    <p x-show="failed" x-cloak role="alert" class="m-0 mt-1 flex items-center gap-1 text-sm text-error">
-        <c-icon name="error" class="size-4 shrink-0" />
-        <span>Not sent. Check your connection and try again.</span>
-        <button type="button"
-                x-on:click="retry"
-                title="Retry"
-                class="inline-flex size-7 items-center justify-center rounded-full text-error hover:bg-error-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]">
-            <c-icon name="retry" class="size-4" />
-            <span class="sr-only">Retry</span>
-        </button>
-    </p>
+    <div x-show="failed" x-cloak x-transition class="mt-1" data-testid="composer-failed">
+        <c-panel-callout-text tone="error" role="alert">
+            Not sent. Check your connection and try again.
+            <c-button type="button" variant="link" class="p-0 align-baseline" x-on:click="retry">Retry</c-button>
+        </c-panel-callout-text>
+    </div>
     <div role="status">{% include "comms/partials/request_error.html#answered" with line_class="mt-1" %}</div>
 </div>
 {% endpartialdef %}
