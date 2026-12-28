@@ -11,11 +11,13 @@ from dataclasses import dataclass
 from typing import cast
 from unittest.mock import patch
 
+import lxml.html
 import pytest
 from pytest_django.fixtures import DjangoCaptureOnCommitCallbacks
 from pytest_mock import MockerFixture
 
 from django.http import HttpResponse
+from django.template.loader import render_to_string
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -32,7 +34,6 @@ from freedom_ls.form_engine.factories import (
     FormPageFactory,
     FormQuestionFactory,
 )
-from freedom_ls.learner_interface.views import EARLIER_RUN_MESSAGE
 from freedom_ls.learner_management.learner_actions import restart_course
 from freedom_ls.learner_progress.factories import CourseFormAttemptFactory
 from freedom_ls.learner_progress.models import CourseProgress, TopicProgress
@@ -125,7 +126,8 @@ def test_an_htmx_write_to_an_earlier_run_gets_a_422_and_writes_nothing(
     response = _send(client, course_slug, write, HTTP_HX_REQUEST="true")
 
     assert response.status_code == 422
-    assert response.content.decode() == EARLIER_RUN_MESSAGE
+    body = lxml.html.fragment_fromstring(response.content.decode().strip())
+    assert body.get("data-tone") == "error"
     assert CourseProgress._base_manager.filter(pk=record.pk).values().get() == before
     assert not TopicProgress._base_manager.filter(course_progress=record).exists()
 
@@ -176,3 +178,14 @@ def test_completing_the_new_run_fires_course_completed_with_the_new_records_id(
         "course.completed",
         str(new_record.pk),
     )
+
+
+def test_a_refusal_message_holding_markup_is_shown_as_text() -> None:
+    html = render_to_string(
+        "learner_interface/partials/refused_request.html",
+        {"message": "<b>closed</b>"},
+    )
+
+    body = lxml.html.fragment_fromstring(html.strip())
+    assert body.text_content().strip() == "<b>closed</b>"
+    assert not body.cssselect("b")

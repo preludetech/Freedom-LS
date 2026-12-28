@@ -290,6 +290,8 @@ def test_empty_submit_returns_422_and_writes_nothing(mock_site_context) -> None:
     response = _post_answer(client, course, question, [])
 
     assert (response.status_code, RevisionReview.objects.count()) == (422, 0)
+    html = response.content.decode()
+    assert lxml.html.fromstring(html).cssselect('[data-tone="error"]')
 
 
 @pytest.mark.django_db
@@ -571,8 +573,8 @@ def test_a_wrong_answer_is_fed_back_with_the_correct_one_and_a_link_to_revisit(
     assert _right_option(question).text in result.text_content()
     assert _option_result(html, _right_option(question)) == "correct"
     assert _option_result(html, chosen) == "wrong"
-    callout = html[html.index('data-testid="revision-result"') :]
-    link = re.search(rf'<a[^>]*href="{re.escape(href)}"[^>]*>.*?</a>', callout, re.S)
+    feedback = html[html.index('data-testid="revision-result"') :]
+    link = re.search(rf'<a[^>]*href="{re.escape(href)}"[^>]*>.*?</a>', feedback, re.S)
     assert link is not None
     assert 'data-variant="link"' in link.group(0)
     assert 'data-testid="revision-section-link"' in link.group(0)
@@ -735,21 +737,19 @@ def test_start_with_nothing_due_stores_a_session_of_bank_questions(
 @pytest.mark.parametrize(
     ("answer_correctly", "tone"), [(True, "success"), (False, "error")]
 )
-def test_feedback_puts_the_explanation_in_a_callout_of_the_results_tone(
+def test_feedback_shows_the_explanation_beside_a_result_in_its_tone(
     answer_correctly, tone, mock_site_context
 ) -> None:
     html = _feedback_html(
         explanation="Because **it is**.", answer_correctly=answer_correctly
     )
 
-    callout = re.search(
-        r'<div class="callout callout-(\w+)[^>]*data-testid="revision-result".*?'
-        r"<strong>it is</strong>",
-        html,
-        re.S,
-    )
-    assert callout is not None
-    assert callout.group(1) == tone
+    document = lxml.html.fromstring(html)
+    [result] = document.cssselect('[data-testid="revision-result"]')
+    assert result.get("data-tone") == tone
+    [explanation] = document.cssselect('[data-testid="revision-explanation"]')
+    assert explanation.cssselect("strong")
+    assert result not in explanation.iterancestors()
 
 
 def _option_result(html: str, option) -> str | None:

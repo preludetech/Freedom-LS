@@ -627,6 +627,8 @@ class TestCourseResume:
         response = client.post(_resume_url(course), headers=HTMX)
 
         assert response.status_code == 422
+        body = lxml.html.fragment_fromstring(response.content.decode().strip())
+        assert body.get("data-tone") == "error"
         assert CoursePause._base_manager.get().ended_at is None
 
     def test_nothing_paused_redirects_and_queues_no_message(

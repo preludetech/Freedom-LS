@@ -1645,6 +1645,7 @@ def test_an_ended_learner_is_told_their_access_ended_and_offered_no_action(
     [notice] = lxml.html.fromstring(response.content.decode()).cssselect(
         '[data-testid="course-access-ended"]'
     )
+    assert notice.get("data-tone") == "warning"
     assert "31 Mar 2026" in notice.text_content()
     assert response.context["start_url"] is None
     assert response.context["cta_label"] is None

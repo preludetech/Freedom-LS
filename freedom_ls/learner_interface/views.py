@@ -29,7 +29,6 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import escape
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
@@ -1277,8 +1276,7 @@ def course_resume(request: HttpRequest, course_slug: str) -> HttpResponse:
     try:
         pause = self_resume_course(record)
     except DeadlineActionError as error:
-        # htmx swaps this body in as HTML, so escape it in case a message ever carries input.
-        return HttpResponse(escape(str(error)), status=422)
+        return _refused_request(request, str(error))
     if pause is not None and pause.ended_at is not None:
         # Measured to the pause's own end, so the toast matches the shift the service recorded.
         days = pause.paused_days(pause.ended_at, site_time_zone(record.site))
@@ -1589,6 +1587,16 @@ class PlayerRoute(StrEnum):
 EARLIER_RUN_MESSAGE = "This course was restarted. Open it again to continue."
 
 
+def _refused_request(request: HttpRequest, message: str) -> HttpResponse:
+    """A 422 an HTMX target can show: why the request was refused."""
+    return render(
+        request,
+        "learner_interface/partials/refused_request.html",
+        {"message": message},
+        status=422,
+    )
+
+
 def refuse_earlier_run[**P](
     view: Callable[P, HttpResponse],
 ) -> Callable[P, HttpResponse]:
@@ -1607,7 +1615,7 @@ def refuse_earlier_run[**P](
             return view(*args, **kwargs)
         except EarlierRunError:
             if request.headers.get("HX-Request") == "true":
-                return HttpResponse(EARLIER_RUN_MESSAGE, status=422)
+                return _refused_request(request, EARLIER_RUN_MESSAGE)
             return redirect(
                 "learner_interface:course_home", course_slug=kwargs["course_slug"]
             )

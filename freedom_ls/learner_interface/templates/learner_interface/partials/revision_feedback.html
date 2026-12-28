@@ -1,8 +1,8 @@
 {% load form_engine_tags %}
 {% comment %}
 The marked question. Each option row is tinted with its result: the correct option green, a
-wrong pick red, the rest neutral. The result and the explanation sit in one callout in the
-result's tone, with the link back to the section the question tests.
+wrong pick red, the rest neutral. The result is a callout in its tone. The explanation and the
+link back to the section the question tests follow it in the normal text colour.
 {% endcomment %}
 <div id="revision-feedback" aria-live="polite" tabindex="-1" x-data="revisionFeedback" class="space-y-4" data-testid="revision-feedback">
     <div class="prose font-semibold">{{ question.rendered_question }}</div>
@@ -26,25 +26,23 @@ result's tone, with the link back to the section the question tests.
             {% endif %}
         {% endfor %}
     </ul>
-    <c-callout tone="{% if review.was_correct %}success{% else %}error{% endif %}" data-testid="revision-result">
-        <strong class="block font-semibold">
-            {% if review.was_correct %}
-                Correct.
-            {% elif correct_options|length == 1 %}
-                Not quite. The answer is {{ correct_options.0.text }}.
-            {% else %}
-                Not quite.
-            {% endif %}
-        </strong>
-        {% if question.explanation %}
-            <div class="prose" data-testid="revision-explanation">{{ question.rendered_explanation }}</div>
+    <c-panel-callout tone="{% if review.was_correct %}success{% else %}error{% endif %}" data-testid="revision-result">
+        {% if review.was_correct %}
+            Correct.
+        {% elif correct_options|length == 1 %}
+            Not quite. The answer is {{ correct_options.0.text }}.
+        {% else %}
+            Not quite.
         {% endif %}
-        {% for link in section_links %}
-            <div>
-                <c-button variant="link" class="px-0" icon_left="topic" href="{{ link.url }}" data-testid="revision-section-link">Revisit: {{ link.title }}</c-button>
-            </div>
-        {% endfor %}
-    </c-callout>
+    </c-panel-callout>
+    {% if question.explanation %}
+        <div class="prose" data-testid="revision-explanation">{{ question.rendered_explanation }}</div>
+    {% endif %}
+    {% for link in section_links %}
+        <div>
+            <c-button variant="link" class="px-0" icon_left="topic" href="{{ link.url }}" data-testid="revision-section-link">Revisit: {{ link.title }}</c-button>
+        </div>
+    {% endfor %}
     <div>
         <div class="flex items-center justify-between gap-3">
             {% if review.was_correct %}

@@ -30,7 +30,7 @@ form, its latest score and verdict, linking to its read-only results page.
                       hx-disabled-elt="find button"
                       class="mt-2 flex flex-col items-center gap-2">
                     <c-button type="submit">Resume course</c-button>
-                    <p id="course-resume-error" role="alert" class="text-sm text-error"></p>
+                    <div id="course-resume-error" aria-live="assertive"></div>
                 </form>
             {% endif %}
         </div>

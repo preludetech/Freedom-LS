@@ -164,12 +164,11 @@ def _a_wrong_answer_is_marked_and_next_moves_on(page: Page, card: Locator) -> No
     expect(feedback, "focus moves to the feedback").to_be_focused()
     result = feedback.get_by_test_id("revision-result")
     expect(result).to_contain_text("Not quite. The answer is Right 1.")
-    expect(result.get_by_text(EXPLANATION)).to_be_visible()
-    expect(result.get_by_role("link", name="Revisit: Write Errors")).to_be_visible()
-    # Each marked option carries its result as a tint; the unmarked callout does too.
+    expect(feedback.get_by_text(EXPLANATION)).to_be_visible()
+    expect(feedback.get_by_role("link", name="Revisit: Write Errors")).to_be_visible()
+    # Each marked option carries its result as a tint.
     assert _is_tinted(feedback.locator('li[data-result="wrong"]')), "wrong option"
     assert _is_tinted(feedback.locator('li[data-result="correct"]')), "right option"
-    assert _is_tinted(result), "result callout"
     # The option list shares the card's left edge instead of being indented.
     assert _box(feedback.locator("ul"))["x"] == _box(result)["x"], "option list indent"
     assert (
