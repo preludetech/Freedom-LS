@@ -55,13 +55,19 @@ def _login_errors_html(html: str) -> str:
 
 
 def _outermost_callouts(html: str) -> list[lxml.html.HtmlElement]:
-    """Each callout on the page, once: the elements with a tone that sit inside
-    no other such element."""
+    """Each callout the page is sent with a reason to show, once: the elements
+    with a tone that sit inside no other such element.
+
+    A callout under `x-show` waits for something to fail in the browser, as the
+    header's panels do on every signed-in page, so it is left out."""
     toned = lxml.html.fromstring(html).cssselect("[data-tone]")
     return [
         element
         for element in toned
-        if not any(outer.get("data-tone") for outer in element.iterancestors())
+        if not any(
+            outer.get("data-tone") or outer.get("x-show")
+            for outer in element.iterancestors()
+        )
     ]
 
 
