@@ -46,11 +46,23 @@ def _enclosing_div_html(html: str, marker_index: int) -> str:
 
 
 def _login_errors_html(html: str) -> str:
-    """The login page's error group (error callout and signup offer), or "" if absent."""
+    """The login page's error callout, with its action, or "" if absent. The
+    signup offer under the form is not part of it."""
     marker = html.find('data-testid="login-errors"')
     if marker == -1:
         return ""
     return _enclosing_div_html(html, marker)
+
+
+def _outermost_callouts(html: str) -> list[lxml.html.HtmlElement]:
+    """Each callout on the page, once: the elements with a tone that sit inside
+    no other such element."""
+    toned = lxml.html.fromstring(html).cssselect("[data-tone]")
+    return [
+        element
+        for element in toned
+        if not any(outer.get("data-tone") for outer in element.iterancestors())
+    ]
 
 
 def _toast_severities(html: str) -> list[str]:

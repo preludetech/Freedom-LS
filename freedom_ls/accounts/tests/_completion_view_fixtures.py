@@ -52,3 +52,23 @@ class AlwaysIncompleteForm(forms.Form):
 
     def save(self, user) -> None:
         pass
+
+
+class RefusedForm(forms.Form):
+    """Refuses every submission as a whole, and requires its one field."""
+
+    phone_number = forms.CharField(max_length=30, required=True)
+
+    @classmethod
+    def applies_to(cls, user) -> bool:
+        return not user.is_superuser
+
+    @classmethod
+    def is_complete(cls, user) -> bool:
+        return False
+
+    def clean(self) -> dict[str, object]:
+        raise forms.ValidationError("This submission is refused.")
+
+    def save(self, user) -> None:
+        pass

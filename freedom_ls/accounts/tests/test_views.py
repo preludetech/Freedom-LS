@@ -47,6 +47,7 @@ from freedom_ls.accounts.tests._auth_page_helpers import (
     _hrefs_to,
     _login_errors_html,
     _next_param,
+    _outermost_callouts,
     _toast_severities,
 )
 from freedom_ls.accounts.tests._completion_view_fixtures import STORED_PHONE_NUMBERS
@@ -67,6 +68,7 @@ if TYPE_CHECKING:
 
 
 PHONE_FORM_PATH = "freedom_ls.accounts.tests._completion_view_fixtures.PhoneNumberForm"
+REFUSED_FORM_PATH = "freedom_ls.accounts.tests._completion_view_fixtures.RefusedForm"
 
 
 @pytest.fixture
@@ -141,6 +143,28 @@ def test_posting_invalid_data_re_renders_with_errors(authed_client, site):
 
     assert response.status_code == 200
     assert user.pk not in STORED_PHONE_NUMBERS
+
+
+@pytest.mark.django_db
+def test_a_refused_form_shows_its_form_callout_above_the_fields(authed_client, site):
+    SiteSignupPolicyFactory(
+        site=site, additional_registration_forms=[REFUSED_FORM_PATH]
+    )
+    client, _ = authed_client
+
+    response = client.post(
+        reverse("accounts:complete_registration"),
+        {"RefusedForm-phone_number": ""},
+    )
+
+    page = lxml_html.fromstring(response.content.decode())
+    (field_error,) = page.cssselect("#id_RefusedForm-phone_number_error")
+    assert len(field_error.cssselect('[data-tone="error"]')) == 1
+    (form_callout,) = page.cssselect("fieldset [data-panel-callout-form]")
+    assert form_callout.get("data-tone") == "error"
+    (field,) = page.cssselect('input[name="RefusedForm-phone_number"]')
+    document_order = list(page.iter())
+    assert document_order.index(form_callout) < document_order.index(field)
 
 
 @pytest.mark.django_db
@@ -290,8 +314,18 @@ def _post_login(client: Client, *, login: str, password: str, next_url: str):
     )
 
 
+def _signup_offer_hrefs(html: str) -> list[str]:
+    """The signup links in the offer under the "Log in" button."""
+    offers = lxml_html.fromstring(html).cssselect('[data-testid="signup-offer"]')
+    return [
+        href
+        for offer in offers
+        for href in _hrefs_to(lxml_html.tostring(offer).decode(), "account_signup")
+    ]
+
+
 @pytest.mark.django_db
-def test_failed_login_shows_an_error_callout_then_the_signup_callout(
+def test_a_refused_login_shows_one_callout_that_offers_an_account(
     mock_site_context: object, apply_url: str
 ) -> None:
     response = _post_login(
@@ -300,23 +334,22 @@ def test_failed_login_shows_an_error_callout_then_the_signup_callout(
         password="wrong-password",  # pragma: allowlist secret
         next_url=apply_url,
     )
-    errors_html = _login_errors_html(response.content.decode())
-    errors = lxml_html.fromstring(errors_html)
-    error_callout, signup_callout = errors.cssselect("[data-tone]")
-    signup_hrefs = _hrefs_to(errors_html, "account_signup")
+    html = response.content.decode()
+    (callout,) = _outermost_callouts(html)
+    signup_hrefs = _hrefs_to(lxml_html.tostring(callout).decode(), "account_signup")
 
     assert response.status_code == 200
     assert response.context["form"].has_error(
         NON_FIELD_ERRORS, "email_password_mismatch"
     )
-    assert error_callout.get("data-tone") == "error"
-    assert signup_callout.get("data-tone") == "info"
-    assert _hrefs_to(lxml_html.tostring(error_callout).decode(), "account_signup") == []
-    assert _hrefs_to(lxml_html.tostring(signup_callout).decode(), "account_signup")
+    assert callout.get("data-testid") == "login-errors"
+    assert callout.get("data-tone") == "error"
+    assert len(callout.cssselect('[role="alert"]')) == 1
     assert len(signup_hrefs) == 1
     query = parse_qs(urlparse(signup_hrefs[0]).query)
     assert query.get("next") == [apply_url]
     assert query.get("email") == ["nobody@example.com"]
+    assert not lxml_html.fromstring(html).cssselect('[data-testid="signup-offer"]')
 
 
 @pytest.mark.django_db
@@ -349,17 +382,27 @@ def test_callout_is_identical_for_a_known_and_an_unknown_email(
 
 
 @pytest.mark.django_db
-def test_callout_shows_on_a_blank_submit(mock_site_context, apply_url):
+def test_a_blank_submit_shows_no_callout_and_offers_an_account(
+    mock_site_context, apply_url
+):
     response = _post_login(Client(), login="", password="", next_url=apply_url)
-    errors_html = _login_errors_html(response.content.decode())
-    signup_hrefs = _hrefs_to(errors_html, "account_signup")
+    html = response.content.decode()
+    (offer_href,) = _signup_offer_hrefs(html)
+    query = parse_qs(urlparse(offer_href).query)
 
-    assert len(signup_hrefs) == 1
-    assert "email" not in parse_qs(urlparse(signup_hrefs[0]).query)
+    assert _login_errors_html(html) == ""
+    assert query.get("next") == [apply_url]
+    assert "email" not in query
+    page = lxml_html.fromstring(html)
+    for field_id in ("id_login_error", "id_password_error"):
+        (error,) = page.cssselect(f"#{field_id}")
+        assert len(error.cssselect('[data-tone="error"]')) == 1
 
 
 @pytest.mark.django_db
-def test_callout_is_hidden_when_signups_closed(mock_site_context, apply_url):
+def test_a_refused_login_offers_no_account_when_signups_are_closed(
+    mock_site_context, apply_url
+):
     SiteSignupPolicyFactory(allow_signups=False)
 
     response = _post_login(
@@ -369,9 +412,10 @@ def test_callout_is_hidden_when_signups_closed(mock_site_context, apply_url):
         next_url=apply_url,
     )
 
-    errors_html = _login_errors_html(response.content.decode())
-    assert errors_html
-    assert _hrefs_to(errors_html, "account_signup") == []
+    html = response.content.decode()
+    (callout,) = _outermost_callouts(html)
+    assert callout.get("data-tone") == "error"
+    assert _hrefs_to(html, "account_signup") == []
 
 
 @pytest.mark.django_db
@@ -383,12 +427,45 @@ def test_unusable_email_does_not_break_the_link(mock_site_context, apply_url):
         next_url=apply_url,
     )
     html = response.content.decode()
-    errors_html = _login_errors_html(html)
 
     assert "<script>" not in html
-    signup_hrefs = _hrefs_to(errors_html, "account_signup")
-    assert len(signup_hrefs) == 1
-    assert parse_qs(urlparse(signup_hrefs[0]).query).get("email") == ['"><script>']
+    (offer_href,) = _signup_offer_hrefs(html)
+    assert parse_qs(urlparse(offer_href).query).get("email") == ['"><script>']
+
+
+@pytest.mark.django_db
+def test_signup_non_field_errors_are_one_alert(mock_site_context):
+    response = Client().post(
+        reverse("account_signup"),
+        {
+            "email": "bot@example.com",  # pragma: allowlist secret
+            "password1": "TestPass123!xyz",  # pragma: allowlist secret
+            "password2": "TestPass123!xyz",  # pragma: allowlist secret
+            "first_name": "Kim",
+            "last_name": "Ndlovu",
+            "accept_terms": "on",
+            "accept_privacy": "on",
+            "fax_number": "555",
+        },
+    )
+
+    (callout,) = _outermost_callouts(response.content.decode())
+    assert callout.get("data-tone") == "error"
+    assert len(callout.cssselect('[role="alert"]')) == 1
+
+
+@pytest.mark.django_db
+def test_an_unticked_consent_box_has_an_error_callout(
+    mock_site_context, site, legal_repo_mock
+):
+    SiteSignupPolicyFactory(site=site, require_terms_acceptance=True)
+
+    response = Client().post(reverse("account_signup"), {})
+
+    page = lxml_html.fromstring(response.content.decode())
+    for name in ("accept_terms", "accept_privacy"):
+        (error,) = page.cssselect(f"#id_{name}_error")
+        assert len(error.cssselect('[data-tone="error"]')) == 1
 
 
 # The page django-axes serves once a login attempt is locked out.

@@ -19,6 +19,11 @@
 
     {% for form in forms %}
         <fieldset class="space-y-3 border border-border rounded p-4">
+            {% if form.non_field_errors %}
+                <c-panel-callout-form tone="error">
+                    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                </c-panel-callout-form>
+            {% endif %}
             {% for field in form %}
                 <div class="space-y-1">
                     <label class="block font-medium" for="{{ field.id_for_label }}">
@@ -29,14 +34,9 @@
                     {% if field.help_text %}
                         <p class="text-sm text-muted">{{ field.help_text }}</p>
                     {% endif %}
-                    {% if field.errors %}
-                        <p class="text-error text-sm">{{ field.errors.0 }}</p>
-                    {% endif %}
+                    {% include "panel_framework/partials/field_error.html" with field=field only %}
                 </div>
             {% endfor %}
-            {% if form.non_field_errors %}
-                <p class="text-error text-sm">{{ form.non_field_errors.0 }}</p>
-            {% endif %}
         </fieldset>
     {% endfor %}
 

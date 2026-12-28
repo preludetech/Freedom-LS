@@ -20,9 +20,7 @@ asks for no consent. `form` is the bound or unbound form.
                     </a>
                 </span>
             </label>
-            {% if form.accept_terms.errors %}
-                <p class="text-error text-sm">{{ form.accept_terms.errors.0 }}</p>
-            {% endif %}
+            {% include "panel_framework/partials/field_error.html" with field=form.accept_terms only %}
         {% endif %}
 
         {% if form.accept_privacy %}
@@ -38,9 +36,7 @@ asks for no consent. `form` is the bound or unbound form.
                     </a>
                 </span>
             </label>
-            {% if form.accept_privacy.errors %}
-                <p class="text-error text-sm">{{ form.accept_privacy.errors.0 }}</p>
-            {% endif %}
+            {% include "panel_framework/partials/field_error.html" with field=form.accept_privacy only %}
         {% endif %}
     </div>
 {% endif %}

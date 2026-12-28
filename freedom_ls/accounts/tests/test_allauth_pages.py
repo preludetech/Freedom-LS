@@ -22,7 +22,12 @@ from django.test.utils import override_settings
 from django.urls import include, path, reverse
 
 from freedom_ls.accounts.factories import UserFactory
+from freedom_ls.accounts.forms import (
+    AccountResetPasswordKeyForm,
+    AccountSetPasswordForm,
+)
 from freedom_ls.accounts.models import User
+from freedom_ls.accounts.tests._auth_page_helpers import _outermost_callouts
 from freedom_ls.accounts.tests.password_validators import (
     EMAIL_SIMILARITY_VALIDATORS,
     similar_attributes,
@@ -369,3 +374,93 @@ def test_password_reset_cancel_is_quieter_than_the_change_password_button(
     assert primary.get("form") != "logout-from-stage"
     assert cancel.get("data-variant") == "secondary"
     assert cancel.get("type") == "submit"
+
+
+def _post_new_password(
+    client: Client, url: str, *, password1: str, password2: str
+) -> str:
+    """Post the new-password form at `url`, following the redirect that moves a
+    reset key out of the address first, and return the page."""
+    chain = client.get(url, follow=True).redirect_chain
+    response = client.post(
+        chain[-1][0] if chain else url,
+        {"password1": password1, "password2": password2},
+    )
+    return response.content.decode()
+
+
+@pytest.fixture
+def set_password_target(signed_in: tuple[Client, User]) -> tuple[Client, str]:
+    client, user = signed_in
+    user.set_unusable_password()
+    user.save()
+    client.force_login(user)
+    return client, reverse("account_set_password")
+
+
+@pytest.fixture
+def reset_from_key_target(db: None, mock_site_context: Site) -> tuple[Client, str]:
+    user = UserFactory()
+    url = reverse(
+        "account_reset_password_from_key",
+        kwargs={
+            "uidb36": user_pk_to_url_str(user),
+            "key": default_token_generator.make_token(user),
+        },
+    )
+    return Client(), url
+
+
+@override_settings(AUTH_PASSWORD_VALIDATORS=[])
+@pytest.mark.parametrize(
+    "target_fixture", ["set_password_target", "reset_from_key_target"]
+)
+def test_a_refused_new_password_has_an_error_callout_under_its_field(
+    request: pytest.FixtureRequest, target_fixture: str
+) -> None:
+    client, url = request.getfixturevalue(target_fixture)
+
+    html = _post_new_password(
+        client,
+        url,
+        password1="Tr0ub4dor&3-horse",  # pragma: allowlist secret
+        password2="a-different-password",  # pragma: allowlist secret
+    )
+
+    (error,) = lxml.html.fromstring(html).cssselect("#id_password2_error")
+    assert len(error.cssselect('[data-tone="error"]')) == 1
+
+
+def _refuse_as_a_whole(form: AccountSetPasswordForm) -> dict[str, object]:
+    form.add_error(None, "First refusal.")
+    form.add_error(None, "Second refusal.")
+    return form.cleaned_data
+
+
+@override_settings(AUTH_PASSWORD_VALIDATORS=[])
+@pytest.mark.parametrize(
+    ("target_fixture", "form_class"),
+    [
+        ("set_password_target", AccountSetPasswordForm),
+        ("reset_from_key_target", AccountResetPasswordKeyForm),
+    ],
+)
+def test_new_password_non_field_errors_are_one_alert(
+    request: pytest.FixtureRequest,
+    monkeypatch: pytest.MonkeyPatch,
+    target_fixture: str,
+    form_class: type[AccountSetPasswordForm] | type[AccountResetPasswordKeyForm],
+) -> None:
+    monkeypatch.setattr(form_class, "clean", _refuse_as_a_whole)
+    client, url = request.getfixturevalue(target_fixture)
+
+    html = _post_new_password(
+        client,
+        url,
+        password1="Tr0ub4dor&3-horse",  # pragma: allowlist secret
+        password2="Tr0ub4dor&3-horse",  # pragma: allowlist secret
+    )
+
+    (callout,) = _outermost_callouts(html)
+    assert callout.get("data-tone") == "error"
+    assert len(callout.cssselect('[role="alert"]')) == 1

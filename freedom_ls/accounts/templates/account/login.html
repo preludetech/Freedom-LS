@@ -8,23 +8,21 @@
 {% block content %}
     {% element h1 %}{% trans "Log in" %}{% endelement %}
 
-    {% if form.errors %}
-        <div data-testid="login-errors" class="space-y-3">
-            {% if form.non_field_errors %}
-                <c-callout tone="error">
-                    {% for error in form.non_field_errors %}
-                        <p>{{ error }}</p>
-                    {% endfor %}
-                </c-callout>
-            {% endif %}
-            {% if allow_signups %}
-                {% url_with_next "account_signup" email=form.data.login as signup_with_email_url %}
-                <c-callout tone="info" title="{% trans "New here?" %}">
-                    <p>{% trans "If you don't have an account yet, create one and you'll be sent straight back to where you were." %}</p>
-                    <c-button href="{{ signup_with_email_url }}" variant="primary" class="w-full">{% trans "Create an account" %}</c-button>
-                </c-callout>
-            {% endif %}
-        </div>
+    {% comment %}
+    The offer of an account carries the typed email, both on the callout and under
+    the form. With SOCIALACCOUNT_ONLY there is no signup URL to reverse.
+    {% endcomment %}
+    {% if not SOCIALACCOUNT_ONLY %}
+        {% url_with_next "account_signup" email=form.data.login as signup_with_email_url %}
+    {% endif %}
+
+    {% if form.non_field_errors %}
+        <c-panel-callout-page tone="error" role="alert" data-testid="login-errors">
+            {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+            <c-slot name="action">{% if allow_signups and signup_with_email_url %}
+                <c-button href="{{ signup_with_email_url }}" variant="secondary" size="small">{% trans "Create an account" %}</c-button>
+            {% endif %}</c-slot>
+        </c-panel-callout-page>
     {% endif %}
 
     {% if not SOCIALACCOUNT_ONLY %}
@@ -33,9 +31,7 @@
             {% slot body %}
                 {% csrf_token %}
                 {% for field in form.visible_fields %}
-                    {% if field.errors %}
-                        <p class="text-error text-sm">{{ field.errors.0 }}</p>
-                    {% endif %}
+                    {% include "panel_framework/partials/field_error.html" with field=field only %}
                     <p>
                         {{ field.label_tag }} {{ field }}
                     </p>
@@ -50,11 +46,10 @@
                     <c-button type="submit" variant="primary" class="w-full font-semibold">
                         {% trans "Log in" %}
                     </c-button>
-                    {# After a failed login the callout below makes the same offer, prefilled with the typed email. #}
-                    {% if allow_signups and signup_url and not form.errors %}
-                        <div class="border-t border-border pt-6 space-y-3 text-center">
+                    {% if allow_signups and signup_url and not form.non_field_errors %}
+                        <div class="border-t border-border pt-6 space-y-3 text-center" data-testid="signup-offer">
                             <p>{% trans "New here?" %}</p>
-                            <c-button href="{{ signup_url }}" variant="secondary" class="w-full font-semibold">
+                            <c-button href="{{ signup_with_email_url }}" variant="secondary" class="w-full font-semibold">
                                 {% trans "Create an account" %}
                             </c-button>
                         </div>
